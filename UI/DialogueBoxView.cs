@@ -51,6 +51,10 @@ namespace NovelForge.UI
                 yield break;
             }
 
+            // A click made before this line started (during a fade, or between commands) was meant for
+            // nothing on screen; acting on it would skip the line unseen.
+            (AdvanceInput as IDiscardableAdvanceInput)?.DiscardPending();
+
             if (secondsPerCharacter <= 0f)
             {
                 bodyText.text = text;

@@ -2,7 +2,7 @@ using UnityEngine.UI;
 
 namespace NovelForge.UI
 {
-    public class ButtonAdvanceInputSource : IAdvanceInputSource
+    public class ButtonAdvanceInputSource : IAdvanceInputSource, IDiscardableAdvanceInput
     {
         private bool _pending;
 
@@ -19,5 +19,7 @@ namespace NovelForge.UI
             _pending = false;
             return true;
         }
+
+        public void DiscardPending() => _pending = false;
     }
 }

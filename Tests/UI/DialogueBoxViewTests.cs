@@ -135,6 +135,26 @@ namespace NovelForge.UI.Tests
             Assert.AreEqual("Hi", view.bodyText.text);
         }
 
+        // A click while nothing waits for it (an actor fade, the frames between commands) must not skip
+        // the next line before the player has seen it.
+        [Test]
+        public void ShowText_IgnoresButtonClickMadeBeforeTheLineStarted()
+        {
+            var view = CreateView(new FakeDeltaTimeSource { DeltaTime = 1f }, null);
+            var button = CreateTracked("AdvanceButton").AddComponent<Button>();
+            var source = new ButtonAdvanceInputSource(button);
+            view.AdvanceInput = source;
+            view.secondsPerCharacter = 0f;
+
+            button.onClick.Invoke();
+            var routine = view.ShowText("Alice", Color.white, "Hi");
+            for (int i = 0; i < 5; i++)
+                Assert.IsTrue(routine.MoveNext(), "the line ended on a click made before it started");
+
+            button.onClick.Invoke();
+            Assert.IsFalse(routine.MoveNext());
+        }
+
         [Test]
         public void Awake_WiresButtonAdvanceInputSourceToRealButton()
         {
