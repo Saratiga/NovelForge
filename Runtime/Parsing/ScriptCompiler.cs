@@ -169,6 +169,17 @@ namespace NovelForge.Runtime
                     continue;
                 }
 
+                var narrationMatch = DslGrammar.NarrationLine.Match(line);
+                if (narrationMatch.Success)
+                {
+                    (string text, string explicitId) = ParseNarrationRest(narrationMatch.Groups[1].Value);
+                    if (text.Length == 0)
+                        throw new ParseException(lineNumber, "Narration line '>' has no text.");
+                    string lineId = AllocateId(explicitId, ref lineIdOrdinal, currentLabel, usedIds, lineNumber);
+                    commands.Add(Attach(new SayLineCommand(null, text, null, null, lineId), ref pendingComment));
+                    continue;
+                }
+
                 var dialogueMatch = DslGrammar.DialogueLine.Match(line);
                 if (dialogueMatch.Success)
                 {
@@ -239,6 +250,15 @@ namespace NovelForge.Runtime
             if (!usedIds.Add(id))
                 throw new ParseException(lineNumber, $"Duplicate localization id '{id}'.");
             return id;
+        }
+
+        // Only the @id tag: narration has no actor, so '#word' and a trailing 'left' stay part of the text.
+        private static (string text, string id) ParseNarrationRest(string rest)
+        {
+            var idMatch = DslGrammar.IdTag.Match(rest);
+            if (!idMatch.Success)
+                return (rest.Trim(), null);
+            return (rest.Remove(idMatch.Index, idMatch.Length).Trim(), idMatch.Groups[1].Value);
         }
 
         private static (string text, string emotion, string position, string id) ParseDialogueRest(string rest)

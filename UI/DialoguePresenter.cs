@@ -30,7 +30,12 @@ namespace NovelForge.UI
             string displayName = characterId;
             Color nameColor = Color.white;
 
-            if (library == null)
+            if (characterId == null)
+            {
+                // Narration: no speaker name and no actor.
+                displayName = string.Empty;
+            }
+            else if (library == null)
             {
                 Debug.LogError("NovelForge: DialoguePresenter is missing library — showing text without actor.");
             }

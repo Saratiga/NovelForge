@@ -93,5 +93,15 @@ namespace NovelForge.Editor.Tests
             StringAssert.Contains("->", result);
             StringAssert.DoesNotContain("&gt;", result);
         }
+
+        [Test]
+        public void NarrationLine_ColorsMarkerAndIdTagButNotHashWordsInText()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("> Room #3, again. @rain_1");
+
+            AssertColored(result, ">");
+            AssertColored(result, "@rain_1");
+            StringAssert.Contains(" Room #3, again. ", result);
+        }
     }
 }

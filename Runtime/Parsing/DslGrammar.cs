@@ -11,6 +11,9 @@ namespace NovelForge.Runtime
         public const string Identifier = "[A-Za-z_][A-Za-z0-9_]*";
 
         public static readonly Regex DialogueLine = new($@"^({Identifier}):\s+(.+)$", RegexOptions.Compiled);
+
+        // "> text [@id]" — a narrator line: no speaker name, no actor sprite.
+        public static readonly Regex NarrationLine = new(@"^>(.*)$", RegexOptions.Compiled);
         public static readonly Regex SetLine = new($@"^set\s+({Identifier})\s*(=|\+=|-=)\s*(.+)$", RegexOptions.Compiled);
         public static readonly Regex IfLine = new($@"^if\s+({Identifier})\s*(==|!=|>=|<=|>|<)\s*(.+)$", RegexOptions.Compiled);
 

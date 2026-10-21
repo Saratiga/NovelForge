@@ -199,5 +199,13 @@ namespace NovelForge.Runtime.Tests
         {
             Assert.IsNull(Run("music theme\nmusic stop\n").Scene.Music);
         }
+
+        [Test]
+        public void Narration_LeavesActorsUnchanged()
+        {
+            SceneState scene = Run("Alice: hi #happy left\n> Silence.\n").Scene;
+
+            CollectionAssert.AreEquivalent(new[] { "left" }, scene.Actors.Keys);
+        }
     }
 }

@@ -147,5 +147,46 @@ namespace NovelForge.Runtime.Tests
             var ex = Assert.Throws<ParseException>(() => Compile("wait abc\n"));
             Assert.AreEqual(1, ex.LineNumber);
         }
+
+        [Test]
+        public void Narration_CompilesToSayLineWithoutCharacterEmotionOrPosition()
+        {
+            var script = Compile("> Дождь шёл третьи сутки.\n");
+
+            var say = script.Commands[0] as SayLineCommand;
+            Assert.IsNotNull(say);
+            Assert.IsNull(say.CharacterId);
+            Assert.IsNull(say.Emotion);
+        }
+
+        [Test]
+        public void Narration_KeepsHashWordsAndTrailingPositionWordsAsText()
+        {
+            var script = Compile("> Room #3 was on the left\n");
+            var dialogue = new RecordingDialoguePresenter();
+
+            CoroutineTestUtil.RunToCompletion(script.Commands[0].Execute(new StoryContext { Dialogue = dialogue }, new StoryPointer()));
+
+            Assert.AreEqual(((string)null, "Room #3 was on the left", (string)null, (string)null), dialogue.Calls[0]);
+        }
+
+        [Test]
+        public void Narration_WithExplicitIdTag_UsesThatIdForTranslationLookup()
+        {
+            var script = Compile("> Rain. @rain_intro\n");
+            var dialogue = new RecordingDialoguePresenter();
+            var context = new StoryContext { Dialogue = dialogue, Localization = LocalizationTable.FromJson("{\"rain_intro\": \"Дождь.\"}") };
+
+            CoroutineTestUtil.RunToCompletion(script.Commands[0].Execute(context, new StoryPointer()));
+
+            Assert.AreEqual("Дождь.", dialogue.Calls[0].text);
+        }
+
+        [Test]
+        public void Narration_WithoutText_Throws()
+        {
+            var ex = Assert.Throws<ParseException>(() => Compile("label a\n>   \n"));
+            Assert.AreEqual(2, ex.LineNumber);
+        }
     }
 }

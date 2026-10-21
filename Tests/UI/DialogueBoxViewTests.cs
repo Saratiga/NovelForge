@@ -149,5 +149,29 @@ namespace NovelForge.UI.Tests
 
             Assert.IsTrue(view.AdvanceInput.ConsumeAdvanceRequest());
         }
+
+        [Test]
+        public void ShowText_EmptyName_HidesNamePlate()
+        {
+            var view = CreateView(new FakeDeltaTimeSource { DeltaTime = 1f }, new FakeAdvanceInputSource { Pending = true });
+            view.namePlate = CreateTracked("NamePlate");
+
+            CoroutineTestUtil.RunToCompletion(view.ShowText(string.Empty, Color.white, "Rain."));
+
+            Assert.IsFalse(view.namePlate.activeSelf);
+        }
+
+        [Test]
+        public void ShowText_NonEmptyName_ShowsNamePlateAgain()
+        {
+            var view = CreateView(new FakeDeltaTimeSource { DeltaTime = 1f }, new FakeAdvanceInputSource { Pending = true });
+            view.namePlate = CreateTracked("NamePlate");
+            CoroutineTestUtil.RunToCompletion(view.ShowText(string.Empty, Color.white, "Rain."));
+            view.AdvanceInput = new FakeAdvanceInputSource { Pending = true };
+
+            CoroutineTestUtil.RunToCompletion(view.ShowText("Alice", Color.red, "Hi"));
+
+            Assert.IsTrue(view.namePlate.activeSelf);
+        }
     }
 }

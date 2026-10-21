@@ -9,6 +9,7 @@ namespace NovelForge.UI
     public class DialogueBoxView : MonoBehaviour
     {
         [SerializeField] internal TMP_Text nameText;
+        [SerializeField] internal GameObject namePlate;
         [SerializeField] internal TMP_Text bodyText;
         [SerializeField] internal Button advanceButton;
         [SerializeField] internal float secondsPerCharacter = 0.02f;
@@ -39,6 +40,8 @@ namespace NovelForge.UI
             }
 
             nameText.text = speakerName;
+            if (namePlate != null)
+                namePlate.SetActive(!string.IsNullOrEmpty(speakerName));
             nameText.color = nameColor;
 
             if (AdvanceInput == null)

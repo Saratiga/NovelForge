@@ -58,6 +58,17 @@ namespace NovelForge.Editor
                 return Render(line, spans);
             }
 
+            var narrationMatch = DslGrammar.NarrationLine.Match(trimmed);
+            if (narrationMatch.Success)
+            {
+                spans.Add((indent, 1, KeywordColor));
+                Group restGroup = narrationMatch.Groups[1];
+                var idTagMatch = DslGrammar.IdTag.Match(restGroup.Value);
+                if (idTagMatch.Success)
+                    spans.Add((indent + restGroup.Index + idTagMatch.Index, idTagMatch.Length, TagColor));
+                return Render(line, spans);
+            }
+
             var dialogueMatch = DslGrammar.DialogueLine.Match(trimmed);
             if (dialogueMatch.Success)
             {

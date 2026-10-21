@@ -315,5 +315,19 @@ namespace NovelForge.UI.Tests
             Assert.IsNull(left.spriteRenderer.sprite);
             Assert.IsNull(right.spriteRenderer.sprite);
         }
+
+        [Test]
+        public void ShowLine_NullCharacterId_ShowsTextWithEmptyNameAndNoError()
+        {
+            var dialogueBox = CreateDialogueBox();
+            var left = CreateActorView();
+            var presenter = CreatePresenter(CreateLibrary(), dialogueBox, left);
+
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine(null, "Rain.", null, null));
+
+            Assert.AreEqual(string.Empty, dialogueBox.nameText.text);
+            Assert.AreEqual("Rain.", dialogueBox.bodyText.text);
+            Assert.IsNull(left.spriteRenderer.sprite);
+        }
     }
 }

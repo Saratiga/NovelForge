@@ -162,5 +162,15 @@ namespace NovelForge.Editor.Tests
             string reserialized = GraphDocumentFormatter.Serialize(reparsed);
             Assert.AreEqual(serialized, reserialized);
         }
+
+        [Test]
+        public void Serialize_NodeWithNarrationAndStageCommands_RoundTripsExactly()
+        {
+            string source = "label a\n> Rain. @rain_1\nhide all\nmusic stop\njump b\n\nlabel b\n> Silence.\n";
+
+            var doc = GraphDocumentParser.Parse(source);
+
+            Assert.AreEqual(source, GraphDocumentFormatter.Serialize(doc));
+        }
     }
 }
