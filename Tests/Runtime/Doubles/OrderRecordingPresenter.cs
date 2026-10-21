@@ -20,6 +20,12 @@ namespace NovelForge.Runtime.Tests
             yield break;
         }
 
+        public IEnumerator HideCg()
+        {
+            Log.Add("cg:hide");
+            yield break;
+        }
+
         public IEnumerator PlayMusic(string trackId)
         {
             Log.Add($"music:{trackId}");

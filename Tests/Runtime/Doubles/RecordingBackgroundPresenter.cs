@@ -19,5 +19,13 @@ namespace NovelForge.Runtime.Tests
             CgCalls.Add(cgId);
             yield break;
         }
+
+        public int HideCgCount;
+
+        public IEnumerator HideCg()
+        {
+            HideCgCount++;
+            yield break;
+        }
     }
 }

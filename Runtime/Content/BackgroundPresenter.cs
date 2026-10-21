@@ -16,6 +16,7 @@ namespace NovelForge.Runtime
 
         private SpriteRenderer _activeBackgroundSlot;
         private int _backgroundFadeGeneration;
+        private int _cgFadeGeneration;
 
         public IEnumerator ShowBackground(string backgroundId)
         {
@@ -91,6 +92,7 @@ namespace NovelForge.Runtime
                 yield break;
             }
 
+            int generation = ++_cgFadeGeneration;
             cgSlot.sprite = sprite;
             SetAlpha(cgSlot, 0f);
 
@@ -100,15 +102,46 @@ namespace NovelForge.Runtime
                 t += TimeSource.DeltaTime;
                 SetAlpha(cgSlot, Mathf.Clamp01(t / cgFadeSeconds));
                 yield return null;
+                if (generation != _cgFadeGeneration)
+                    yield break;
             }
 
             SetAlpha(cgSlot, 1f);
+        }
+
+        public IEnumerator HideCg()
+        {
+            if (cgSlot == null)
+            {
+                Debug.LogError("NovelForge: BackgroundPresenter is missing cgSlot — skipping CG hide.");
+                yield break;
+            }
+
+            int generation = ++_cgFadeGeneration;
+            // Starts from the current alpha, not 1: a 'cg' fade-in may have been interrupted midway.
+            float startAlpha = cgSlot.color.a;
+            if (startAlpha > 0f)
+            {
+                float t = 0f;
+                while (t < cgFadeSeconds)
+                {
+                    t += TimeSource.DeltaTime;
+                    SetAlpha(cgSlot, startAlpha * (1f - Mathf.Clamp01(t / cgFadeSeconds)));
+                    yield return null;
+                    if (generation != _cgFadeGeneration)
+                        yield break;
+                }
+            }
+
+            SetAlpha(cgSlot, 0f);
+            cgSlot.sprite = null;
         }
 
         public void ResetView()
         {
             // Bumping the generation stops any fade still in flight from writing over the reset.
             _backgroundFadeGeneration++;
+            _cgFadeGeneration++;
             _activeBackgroundSlot = null;
             foreach (var slot in new[] { backgroundSlotA, backgroundSlotB, cgSlot })
             {

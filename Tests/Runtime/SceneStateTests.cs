@@ -33,6 +33,28 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void CgHide_ClearsCgAndKeepsBackground()
+        {
+            SceneState scene = Run("bg room\ncg sunset\ncg hide\n").Scene;
+
+            Assert.IsNull(scene.Cg);
+            Assert.AreEqual("room", scene.Background);
+        }
+
+        [Test]
+        public void Replay_AfterCgHide_DoesNotShowCg()
+        {
+            StoryContext played = Run("bg room\ncg sunset\ncg hide\n");
+            var recorder = new OrderRecordingPresenter();
+            var context = new StoryContext { Backgrounds = recorder };
+            context.Scene.CopyFrom(played.Scene);
+
+            CoroutineTestUtil.RunToCompletion(context.Scene.Replay(context));
+
+            CollectionAssert.AreEqual(new[] { "bg:room" }, recorder.Log);
+        }
+
+        [Test]
         public void Music_SetsMusic()
         {
             Assert.AreEqual("theme", Run("music theme\n").Scene.Music);

@@ -77,6 +77,29 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void CgHide_CallsHideCgInsteadOfShowingACg()
+        {
+            var backgrounds = new RecordingBackgroundPresenter();
+            var context = new StoryContext { Backgrounds = backgrounds };
+
+            CoroutineTestUtil.RunToCompletion(new ShowCgCommand("hide").Execute(context, new StoryPointer()));
+
+            Assert.AreEqual(1, backgrounds.HideCgCount);
+            CollectionAssert.IsEmpty(backgrounds.CgCalls);
+        }
+
+        [Test]
+        public void CgHide_NullBackgroundPresenter_LogsErrorStillClearsCgAndDoesNotThrow()
+        {
+            var context = new StoryContext();
+            context.Scene.Cg = "sunset";
+
+            LogAssert.Expect(LogType.Error, "NovelForge: no IBackgroundPresenter wired — skipping CG.");
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(new ShowCgCommand("hide").Execute(context, new StoryPointer())));
+            Assert.IsNull(context.Scene.Cg);
+        }
+
+        [Test]
         public void Wait_DelegatesToTimingPresenter()
         {
             var timing = new RecordingTimingPresenter();

@@ -239,5 +239,109 @@ namespace NovelForge.Runtime.Tests
             LogAssert.Expect(LogType.Error, "NovelForge: BackgroundPresenter is missing cgSlot — skipping CG.");
             Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.ShowCg("intro_cg")));
         }
+
+        private BackgroundPresenter CreatePresenterShowingCg(FakeDeltaTimeSource time, out Sprite cgSprite)
+        {
+            cgSprite = CreateSprite("intro_cg");
+            var library = CreateLibrary();
+            library.cgs = new[]
+            {
+                new BackgroundLibrary.Entry { id = "intro_cg", sprite = cgSprite },
+                new BackgroundLibrary.Entry { id = "outro_cg", sprite = CreateSprite("outro_cg") },
+            };
+            var presenter = CreatePresenter(library, new FakeDeltaTimeSource { DeltaTime = 1f });
+            CoroutineTestUtil.RunToCompletion(presenter.ShowCg("intro_cg"));
+            presenter.TimeSource = time;
+            return presenter;
+        }
+
+        [Test]
+        public void HideCg_FadesOutAndClearsSprite()
+        {
+            var presenter = CreatePresenterShowingCg(new FakeDeltaTimeSource { DeltaTime = 1f }, out _);
+
+            CoroutineTestUtil.RunToCompletion(presenter.HideCg());
+
+            Assert.AreEqual(0f, presenter.cgSlot.color.a, 0.001f);
+            Assert.IsNull(presenter.cgSlot.sprite);
+        }
+
+        [Test]
+        public void HideCg_HalfwayThroughFade_ReportsHalfAlpha()
+        {
+            var presenter = CreatePresenterShowingCg(new FakeDeltaTimeSource { DeltaTime = 0.05f }, out var cgSprite);
+
+            var routine = presenter.HideCg();
+            routine.MoveNext();
+
+            Assert.AreEqual(0.5f, presenter.cgSlot.color.a, 0.001f);
+            Assert.AreEqual(cgSprite, presenter.cgSlot.sprite);
+        }
+
+        [Test]
+        public void HideCg_LeavesBackgroundUntouched()
+        {
+            var bgSprite = CreateSprite("park_day");
+            var presenter = CreatePresenterShowingCg(new FakeDeltaTimeSource { DeltaTime = 1f }, out _);
+            presenter.library.backgrounds = new[] { new BackgroundLibrary.Entry { id = "park_day", sprite = bgSprite } };
+            CoroutineTestUtil.RunToCompletion(presenter.ShowBackground("park_day"));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowCg("intro_cg"));
+
+            CoroutineTestUtil.RunToCompletion(presenter.HideCg());
+
+            Assert.AreEqual(bgSprite, presenter.backgroundSlotB.sprite);
+            Assert.AreEqual(1f, presenter.backgroundSlotB.color.a, 0.001f);
+        }
+
+        [Test]
+        public void HideCg_NothingShown_FinishesWithoutError()
+        {
+            var presenter = CreatePresenter(CreateLibrary(), new FakeDeltaTimeSource { DeltaTime = 1f });
+
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.HideCg()));
+            Assert.AreEqual(0f, presenter.cgSlot.color.a, 0.001f);
+        }
+
+        [Test]
+        public void HideCg_MissingSlot_LogsErrorAndDoesNotThrow()
+        {
+            var presenter = CreatePresenter(CreateLibrary(), new FakeDeltaTimeSource { DeltaTime = 1f });
+            presenter.cgSlot = null;
+
+            LogAssert.Expect(LogType.Error, "NovelForge: BackgroundPresenter is missing cgSlot — skipping CG hide.");
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.HideCg()));
+        }
+
+        [Test]
+        public void ShowCg_AfterInterruptedHide_StaleHideDoesNotEraseNewCg()
+        {
+            var time = new FakeDeltaTimeSource { DeltaTime = 0.05f };
+            var presenter = CreatePresenterShowingCg(time, out _);
+            var staleHide = presenter.HideCg();
+            staleHide.MoveNext();
+
+            time.DeltaTime = 1f;
+            CoroutineTestUtil.RunToCompletion(presenter.ShowCg("outro_cg"));
+            CoroutineTestUtil.RunToCompletion(staleHide);
+
+            Assert.IsNotNull(presenter.cgSlot.sprite);
+            Assert.AreEqual(1f, presenter.cgSlot.color.a, 0.001f);
+        }
+
+        [Test]
+        public void HideCg_AfterInterruptedShow_StaleShowDoesNotBringCgBack()
+        {
+            var time = new FakeDeltaTimeSource { DeltaTime = 0.05f };
+            var presenter = CreatePresenterShowingCg(time, out _);
+            var staleShow = presenter.ShowCg("outro_cg");
+            staleShow.MoveNext();
+
+            time.DeltaTime = 1f;
+            CoroutineTestUtil.RunToCompletion(presenter.HideCg());
+            CoroutineTestUtil.RunToCompletion(staleShow);
+
+            Assert.AreEqual(0f, presenter.cgSlot.color.a, 0.001f);
+            Assert.IsNull(presenter.cgSlot.sprite);
+        }
     }
 }

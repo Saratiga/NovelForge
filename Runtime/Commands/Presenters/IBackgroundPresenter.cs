@@ -6,5 +6,6 @@ namespace NovelForge.Runtime
     {
         IEnumerator ShowBackground(string backgroundId);
         IEnumerator ShowCg(string cgId);
+        IEnumerator HideCg();
     }
 }
