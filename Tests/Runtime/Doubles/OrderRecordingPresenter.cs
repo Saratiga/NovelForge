@@ -26,6 +26,12 @@ namespace NovelForge.Runtime.Tests
             yield break;
         }
 
+        public IEnumerator StopMusic()
+        {
+            Log.Add("music:stop");
+            yield break;
+        }
+
         public IEnumerator PlaySfx(string clipId)
         {
             Log.Add($"sfx:{clipId}");

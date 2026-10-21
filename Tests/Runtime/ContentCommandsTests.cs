@@ -209,5 +209,17 @@ namespace NovelForge.Runtime.Tests
 
             Assert.AreEqual("Hello!", dialogue.Calls[0].text);
         }
+
+        [Test]
+        public void MusicStop_CallsStopMusicInsteadOfPlayingATrack()
+        {
+            var audio = new RecordingAudioPresenter();
+            var context = new StoryContext { Audio = audio };
+
+            CoroutineTestUtil.RunToCompletion(new PlayMusicCommand("stop").Execute(context, new StoryPointer()));
+
+            Assert.AreEqual(1, audio.StopCount);
+            CollectionAssert.IsEmpty(audio.MusicCalls);
+        }
     }
 }

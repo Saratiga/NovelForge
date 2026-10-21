@@ -193,5 +193,11 @@ namespace NovelForge.Runtime.Tests
             Assert.IsNull(scene.Music);
             CollectionAssert.IsEmpty(scene.Actors);
         }
+
+        [Test]
+        public void MusicStop_ClearsMusic()
+        {
+            Assert.IsNull(Run("music theme\nmusic stop\n").Scene.Music);
+        }
     }
 }

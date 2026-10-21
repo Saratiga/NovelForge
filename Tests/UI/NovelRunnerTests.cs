@@ -123,6 +123,11 @@ namespace NovelForge.UI.Tests
                 _log.Add($"music-done:{trackId}");
             }
 
+            public IEnumerator StopMusic()
+            {
+                yield break;
+            }
+
             public IEnumerator PlaySfx(string clipId)
             {
                 yield break;

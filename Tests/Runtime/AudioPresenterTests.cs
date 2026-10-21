@@ -240,5 +240,80 @@ namespace NovelForge.Runtime.Tests
 
             Assert.AreEqual(1, presenter.SfxVoicesForTesting.Count);
         }
+
+        private AudioPresenter CreatePresenterPlaying(string trackId, FakeDeltaTimeSource time, out AudioLibrary library)
+        {
+            library = CreateLibrary();
+            library.musicTracks = new[]
+            {
+                new AudioLibrary.Entry { id = "theme_calm", clip = CreateClip("theme_calm") },
+                new AudioLibrary.Entry { id = "theme_dark", clip = CreateClip("theme_dark") },
+            };
+            var presenter = CreatePresenter(library, new FakeDeltaTimeSource { DeltaTime = 1f });
+            CoroutineTestUtil.RunToCompletion(presenter.PlayMusic(trackId));
+            presenter.TimeSource = time;
+            return presenter;
+        }
+
+        [Test]
+        public void StopMusic_FadesOutThenStops()
+        {
+            var presenter = CreatePresenterPlaying("theme_calm", new FakeDeltaTimeSource { DeltaTime = 1f }, out _);
+
+            CoroutineTestUtil.RunToCompletion(presenter.StopMusic());
+
+            Assert.IsFalse(presenter.musicSourceA.isPlaying);
+            Assert.IsFalse(presenter.musicSourceB.isPlaying);
+        }
+
+        [Test]
+        public void StopMusic_HalfwayThroughFade_ReportsHalfVolume()
+        {
+            var presenter = CreatePresenterPlaying("theme_calm", new FakeDeltaTimeSource { DeltaTime = 0.05f }, out _);
+
+            var routine = presenter.StopMusic();
+            routine.MoveNext();
+
+            Assert.IsTrue(presenter.musicSourceB.isPlaying);
+            Assert.AreEqual(0.5f, presenter.musicSourceB.volume, 0.001f);
+        }
+
+        [Test]
+        public void StopMusic_NothingPlaying_FinishesWithoutError()
+        {
+            var presenter = CreatePresenter(CreateLibrary(), new FakeDeltaTimeSource { DeltaTime = 1f });
+
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.StopMusic()));
+            Assert.IsFalse(presenter.musicSourceA.isPlaying);
+        }
+
+        [Test]
+        public void PlayMusic_AfterInterruptedStop_StaleStopDoesNotSilenceNewTrack()
+        {
+            var time = new FakeDeltaTimeSource { DeltaTime = 0.05f };
+            var presenter = CreatePresenterPlaying("theme_calm", time, out _);
+            var staleStop = presenter.StopMusic();
+            staleStop.MoveNext();
+
+            time.DeltaTime = 1f;
+            CoroutineTestUtil.RunToCompletion(presenter.PlayMusic("theme_dark"));
+            CoroutineTestUtil.RunToCompletion(staleStop);
+
+            Assert.IsTrue(presenter.musicSourceA.isPlaying);
+            Assert.AreEqual(1f, presenter.musicSourceA.volume, 0.001f);
+        }
+
+        [Test]
+        public void PlayMusic_DuringStopFade_DoesNotRaiseFadingTrackVolume()
+        {
+            var time = new FakeDeltaTimeSource { DeltaTime = 0.05f };
+            var presenter = CreatePresenterPlaying("theme_calm", time, out _);
+            presenter.StopMusic().MoveNext();
+
+            time.DeltaTime = 0.01f;
+            presenter.PlayMusic("theme_dark").MoveNext();
+
+            Assert.LessOrEqual(presenter.musicSourceB.volume, 0.5f + 0.001f);
+        }
     }
 }

@@ -50,13 +50,15 @@ namespace NovelForge.Runtime
             to.volume = 0f;
             to.Play();
 
+            // Starts from the current volume, not 1: a 'music stop' fade may have been interrupted midway.
+            float fromStartVolume = from.volume;
             float t = 0f;
             while (t < musicCrossfadeSeconds)
             {
                 t += TimeSource.DeltaTime;
                 float ratio = Mathf.Clamp01(t / musicCrossfadeSeconds);
                 to.volume = ratio;
-                from.volume = 1f - ratio;
+                from.volume = fromStartVolume * (1f - ratio);
                 yield return null;
                 if (generation != _musicFadeGeneration)
                     yield break;
@@ -69,6 +71,39 @@ namespace NovelForge.Runtime
             from.Stop();
             from.volume = 1f;
             _activeMusicSource = to;
+        }
+
+        public IEnumerator StopMusic()
+        {
+            if (musicSourceA == null || musicSourceB == null)
+            {
+                Debug.LogError("NovelForge: AudioPresenter is missing musicSourceA/musicSourceB — skipping music stop.");
+                yield break;
+            }
+
+            int generation = ++_musicFadeGeneration;
+            if (!musicSourceA.isPlaying && !musicSourceB.isPlaying)
+                yield break;
+
+            float startA = musicSourceA.volume;
+            float startB = musicSourceB.volume;
+            float t = 0f;
+            while (t < musicCrossfadeSeconds)
+            {
+                t += TimeSource.DeltaTime;
+                float remaining = 1f - Mathf.Clamp01(t / musicCrossfadeSeconds);
+                musicSourceA.volume = startA * remaining;
+                musicSourceB.volume = startB * remaining;
+                yield return null;
+                if (generation != _musicFadeGeneration)
+                    yield break;
+            }
+
+            foreach (var source in new[] { musicSourceA, musicSourceB })
+            {
+                source.Stop();
+                source.volume = 1f;
+            }
         }
 
         public IEnumerator PlaySfx(string clipId)
