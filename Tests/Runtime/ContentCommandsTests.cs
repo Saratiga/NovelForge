@@ -89,6 +89,41 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Hide_DelegatesPositionToDialoguePresenter()
+        {
+            var dialogue = new RecordingDialoguePresenter();
+            var context = new StoryContext { Dialogue = dialogue };
+
+            CoroutineTestUtil.RunToCompletion(new HideActorCommand("left").Execute(context, new StoryPointer()));
+
+            CollectionAssert.AreEqual(new[] { "left" }, dialogue.HideCalls);
+            Assert.AreEqual(0, dialogue.HideAllCount);
+        }
+
+        [Test]
+        public void HideAll_DelegatesToDialoguePresenterHideAll()
+        {
+            var dialogue = new RecordingDialoguePresenter();
+            var context = new StoryContext { Dialogue = dialogue };
+
+            CoroutineTestUtil.RunToCompletion(new HideActorCommand("all").Execute(context, new StoryPointer()));
+
+            Assert.AreEqual(1, dialogue.HideAllCount);
+            CollectionAssert.IsEmpty(dialogue.HideCalls);
+        }
+
+        [Test]
+        public void Hide_NullDialoguePresenter_LogsErrorStillUpdatesSceneAndDoesNotThrow()
+        {
+            var context = new StoryContext();
+            context.Scene.Actors["left"] = new ActorState { CharacterId = "Alice", Emotion = "happy" };
+
+            LogAssert.Expect(LogType.Error, "NovelForge: no IDialoguePresenter wired — skipping hide.");
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(new HideActorCommand("left").Execute(context, new StoryPointer())));
+            CollectionAssert.IsEmpty(context.Scene.Actors);
+        }
+
+        [Test]
         public void SayLine_NullDialoguePresenter_LogsErrorAndDoesNotThrow()
         {
             var context = new StoryContext();

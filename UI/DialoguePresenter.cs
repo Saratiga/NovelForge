@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using NovelForge.Runtime;
 using UnityEngine;
 
@@ -86,6 +87,39 @@ namespace NovelForge.UI
             else
             {
                 yield return slotView.ShowSprite(sprite);
+            }
+        }
+
+        public IEnumerator HideActor(string position)
+        {
+            if (!TryFindSlot(position, out var slotView))
+            {
+                Debug.LogError($"NovelForge: no position slot registered for '{position}' — skipping hide.");
+                yield break;
+            }
+            if (slotView == null)
+            {
+                Debug.LogError($"NovelForge: position slot '{position}' has no ActorView assigned — skipping hide.");
+                yield break;
+            }
+            yield return slotView.HideSprite();
+        }
+
+        // Steps every slot's fade-out in the same frame, so all actors leave together.
+        public IEnumerator HideAllActors()
+        {
+            var fades = new List<IEnumerator>();
+            foreach (var slot in positionSlots)
+            {
+                if (slot.view != null)
+                    fades.Add(slot.view.HideSprite());
+            }
+
+            while (fades.Count > 0)
+            {
+                fades.RemoveAll(fade => !fade.MoveNext());
+                if (fades.Count > 0)
+                    yield return null;
             }
         }
 

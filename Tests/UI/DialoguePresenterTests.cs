@@ -265,5 +265,55 @@ namespace NovelForge.UI.Tests
             Assert.AreEqual(string.Empty, dialogueBox.nameText.text);
             Assert.AreEqual(string.Empty, dialogueBox.bodyText.text);
         }
+
+        private ActorView CreateShownActorView()
+        {
+            var view = CreateActorView();
+            CoroutineTestUtil.RunToCompletion(view.ShowSprite(CreateSprite()));
+            return view;
+        }
+
+        [Test]
+        public void HideActor_KnownSlot_FadesThatSlotOut()
+        {
+            var left = CreateShownActorView();
+            var presenter = CreatePresenter(CreateLibrary(), CreateDialogueBox(), left);
+
+            CoroutineTestUtil.RunToCompletion(presenter.HideActor("left"));
+
+            Assert.IsNull(left.spriteRenderer.sprite);
+        }
+
+        [Test]
+        public void HideActor_UnknownPosition_LogsErrorAndDoesNotThrow()
+        {
+            var presenter = CreatePresenter(CreateLibrary(), CreateDialogueBox(), CreateShownActorView());
+
+            LogAssert.Expect(LogType.Error, "NovelForge: no position slot registered for 'right' — skipping hide.");
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.HideActor("right")));
+        }
+
+        [Test]
+        public void HideAllActors_FadesEverySlotOutAtTheSameTime()
+        {
+            var left = CreateShownActorView();
+            var right = CreateShownActorView();
+            var presenter = CreatePresenter(CreateLibrary(), CreateDialogueBox(), left);
+            presenter.positionSlots = new[]
+            {
+                new DialoguePresenter.PositionSlot { position = "left", view = left },
+                new DialoguePresenter.PositionSlot { position = "right", view = right },
+            };
+            left.TimeSource = right.TimeSource = new FakeDeltaTimeSource { DeltaTime = 0.05f };
+
+            var routine = presenter.HideAllActors();
+            routine.MoveNext();
+
+            Assert.AreEqual(0.5f, left.spriteRenderer.color.a, 0.001f);
+            Assert.AreEqual(0.5f, right.spriteRenderer.color.a, 0.001f);
+            CoroutineTestUtil.RunToCompletion(routine);
+            Assert.IsNull(left.spriteRenderer.sprite);
+            Assert.IsNull(right.spriteRenderer.sprite);
+        }
     }
 }

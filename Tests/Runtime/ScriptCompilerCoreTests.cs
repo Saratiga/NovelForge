@@ -93,6 +93,34 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Hide_WithPosition_CompilesToHideActorCommandForThatPosition()
+        {
+            var script = Compile("hide left\n");
+
+            var hide = script.Commands[0] as HideActorCommand;
+            Assert.IsNotNull(hide);
+            Assert.AreEqual("left", hide.Position);
+            Assert.IsFalse(hide.HidesAll);
+        }
+
+        [Test]
+        public void Hide_All_CompilesToHideActorCommandThatHidesAll()
+        {
+            var script = Compile("hide all\n");
+
+            var hide = script.Commands[0] as HideActorCommand;
+            Assert.IsNotNull(hide);
+            Assert.IsTrue(hide.HidesAll);
+        }
+
+        [Test]
+        public void Hide_WithoutArgument_Throws()
+        {
+            var ex = Assert.Throws<ParseException>(() => Compile("label a\nhide\n"));
+            Assert.AreEqual(2, ex.LineNumber);
+        }
+
+        [Test]
         public void GenericCommand_Unknown_Throws()
         {
             var ex = Assert.Throws<ParseException>(() => Compile("frobnicate foo\n"));

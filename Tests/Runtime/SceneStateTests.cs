@@ -57,6 +57,35 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Hide_RemovesOnlyActorAtThatPosition()
+        {
+            SceneState scene = Run("Alice: hi #happy left\nBob: yo #sad right\nhide left\n").Scene;
+
+            CollectionAssert.AreEquivalent(new[] { "right" }, scene.Actors.Keys);
+        }
+
+        [Test]
+        public void HideAll_RemovesEveryActorIncludingUnpositioned()
+        {
+            SceneState scene = Run("Alice: hi #happy left\nBob: yo #sad\nhide all\n").Scene;
+
+            CollectionAssert.IsEmpty(scene.Actors);
+        }
+
+        [Test]
+        public void Replay_AfterHide_DoesNotShowHiddenActor()
+        {
+            StoryContext played = Run("Alice: hi #happy left\nBob: yo #sad right\nhide left\n");
+            var recorder = new OrderRecordingPresenter();
+            var context = new StoryContext { Dialogue = recorder };
+            context.Scene.CopyFrom(played.Scene);
+
+            CoroutineTestUtil.RunToCompletion(context.Scene.Replay(context));
+
+            CollectionAssert.AreEqual(new[] { "actor:Bob:sad:right" }, recorder.Log);
+        }
+
+        [Test]
         public void SayLine_WithoutEmotion_LeavesActorsUnchanged()
         {
             CollectionAssert.IsEmpty(Run("Alice: hi left\n").Scene.Actors);

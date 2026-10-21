@@ -37,6 +37,29 @@ namespace NovelForge.Runtime
             SetAlpha(1f);
         }
 
+        public IEnumerator HideSprite()
+        {
+            if (spriteRenderer == null)
+            {
+                Debug.LogError("NovelForge: ActorView is missing spriteRenderer — skipping.");
+                yield break;
+            }
+
+            if (spriteRenderer.sprite == null)
+                yield break;
+
+            float startAlpha = spriteRenderer.color.a;
+            float t = 0f;
+            while (t < fadeSeconds)
+            {
+                t += TimeSource.DeltaTime;
+                SetAlpha(startAlpha * (1f - Mathf.Clamp01(t / fadeSeconds)));
+                yield return null;
+            }
+
+            ResetView();
+        }
+
         public void ResetView()
         {
             if (spriteRenderer == null)

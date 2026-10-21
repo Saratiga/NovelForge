@@ -19,5 +19,20 @@ namespace NovelForge.Runtime.Tests
             ActorCalls.Add((characterId, emotion, position));
             yield break;
         }
+
+        public readonly List<string> HideCalls = new();
+        public int HideAllCount;
+
+        public IEnumerator HideActor(string position)
+        {
+            HideCalls.Add(position);
+            yield break;
+        }
+
+        public IEnumerator HideAllActors()
+        {
+            HideAllCount++;
+            yield break;
+        }
     }
 }

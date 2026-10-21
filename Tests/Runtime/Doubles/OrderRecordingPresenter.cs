@@ -43,5 +43,17 @@ namespace NovelForge.Runtime.Tests
             Log.Add($"actor:{characterId}:{emotion}:{position ?? "null"}");
             yield break;
         }
+
+        public IEnumerator HideActor(string position)
+        {
+            Log.Add($"hide:{position}");
+            yield break;
+        }
+
+        public IEnumerator HideAllActors()
+        {
+            Log.Add("hide:all");
+            yield break;
+        }
     }
 }

@@ -84,5 +84,53 @@ namespace NovelForge.Runtime.Tests
             LogAssert.Expect(LogType.Error, "NovelForge: ActorView is missing spriteRenderer — skipping.");
             Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(view.ShowSprite(CreateSprite())));
         }
+
+        [Test]
+        public void HideSprite_FadesOutThenClearsSprite()
+        {
+            var view = CreateView(new FakeDeltaTimeSource { DeltaTime = 1f });
+            CoroutineTestUtil.RunToCompletion(view.ShowSprite(CreateSprite()));
+
+            CoroutineTestUtil.RunToCompletion(view.HideSprite());
+
+            Assert.IsNull(view.spriteRenderer.sprite);
+            Assert.AreEqual(0f, view.spriteRenderer.color.a, 0.001f);
+        }
+
+        [Test]
+        public void HideSprite_HalfwayThroughFade_ReportsIntermediateAlpha()
+        {
+            var view = CreateView(new FakeDeltaTimeSource { DeltaTime = 1f });
+            CoroutineTestUtil.RunToCompletion(view.ShowSprite(CreateSprite()));
+            view.TimeSource = new FakeDeltaTimeSource { DeltaTime = 0.05f };
+
+            var routine = view.HideSprite();
+            routine.MoveNext();
+
+            Assert.AreEqual(0.5f, view.spriteRenderer.color.a, 0.001f);
+            Assert.IsNotNull(view.spriteRenderer.sprite);
+        }
+
+        [Test]
+        public void HideSprite_EmptySlot_FinishesWithoutWaiting()
+        {
+            var view = CreateView(new FakeDeltaTimeSource { DeltaTime = 0.01f });
+
+            Assert.IsFalse(view.HideSprite().MoveNext());
+        }
+
+        [Test]
+        public void ShowSprite_AfterHide_FadesInAgain()
+        {
+            var sprite = CreateSprite();
+            var view = CreateView(new FakeDeltaTimeSource { DeltaTime = 1f });
+            CoroutineTestUtil.RunToCompletion(view.ShowSprite(sprite));
+            CoroutineTestUtil.RunToCompletion(view.HideSprite());
+
+            CoroutineTestUtil.RunToCompletion(view.ShowSprite(sprite));
+
+            Assert.AreEqual(sprite, view.spriteRenderer.sprite);
+            Assert.AreEqual(1f, view.spriteRenderer.color.a, 0.001f);
+        }
     }
 }
