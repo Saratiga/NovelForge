@@ -16,8 +16,29 @@ namespace NovelForge.UI
             public TMP_Text label;
         }
 
+        // Every string the view shows, so a game can present them in its own language.
+        [Serializable]
+        public struct Texts
+        {
+            public string empty;
+            public string occupied;
+            public string notFound;
+            public string incompatible;
+            public string scriptMismatch;
+
+            public static Texts English => new()
+            {
+                empty = "Empty",
+                occupied = "Occupied",
+                notFound = "This slot is empty.",
+                incompatible = "This save is from an incompatible version.",
+                scriptMismatch = "This save belongs to a different story.",
+            };
+        }
+
         [SerializeField] internal SlotUI[] slots = Array.Empty<SlotUI>();
         [SerializeField] internal TMP_Text statusText;
+        [SerializeField] internal Texts texts = Texts.English;
 
         public event Action OnSaveCompleted;
         public event Action OnLoadSucceeded;
@@ -62,7 +83,7 @@ namespace NovelForge.UI
                 }
 
                 bool occupied = _controller.SlotExists(slot.slotId);
-                slot.label.text = occupied ? "Occupied" : "Empty";
+                slot.label.text = occupied ? texts.occupied : texts.empty;
                 slot.button.interactable = _saveMode || occupied;
 
                 string slotId = slot.slotId;
@@ -91,13 +112,13 @@ namespace NovelForge.UI
                         OnLoadSucceeded?.Invoke();
                         break;
                     case SaveLoadStatus.NotFound:
-                        SetStatus("This slot is empty.");
+                        SetStatus(texts.notFound);
                         break;
                     case SaveLoadStatus.Incompatible:
-                        SetStatus("This save is from an incompatible version.");
+                        SetStatus(texts.incompatible);
                         break;
                     case SaveLoadStatus.ScriptMismatch:
-                        SetStatus("This save belongs to a different story.");
+                        SetStatus(texts.scriptMismatch);
                         break;
                 }
             }

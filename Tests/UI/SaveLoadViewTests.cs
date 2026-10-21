@@ -148,6 +148,31 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void SlotLabelsAndMessagesComeFromTheConfiguredTexts()
+        {
+            var storage = new JsonSaveStorage(_directory);
+            var script = new ScriptCompiler().Compile("label start\nreturn\n");
+            var otherContext = new StoryContext();
+            new SaveLoadController(new PlaybackController(script, otherContext), otherContext, "other-story", storage).SaveTo("slot1");
+            var view = CreateView(out _, "slot1", "slot2");
+            view.texts = new SaveLoadView.Texts
+            {
+                empty = "Пусто",
+                occupied = "Занято",
+                notFound = "Слот пуст.",
+                incompatible = "Старая версия.",
+                scriptMismatch = "Это сохранение другой истории.",
+            };
+
+            view.ShowLoadMode();
+            Assert.AreEqual("Занято", view.slots[0].label.text);
+            Assert.AreEqual("Пусто", view.slots[1].label.text);
+
+            view.slots[0].button.onClick.Invoke();
+            Assert.AreEqual("Это сохранение другой истории.", view.statusText.text);
+        }
+
+        [Test]
         public void LoadMode_ScriptMismatch_ShowsDifferentStoryMessage()
         {
             var storage = new JsonSaveStorage(_directory);

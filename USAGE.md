@@ -147,7 +147,8 @@ CG и останавливает музыку. Поэтому следующая
   `.Playback`/`.Context` заполняются только после успешного `Prepare()`).
 - `SaveLoadView` — UGUI-компонент, показывающий фиксированную сетку именованных слотов
   в режиме Save или Load (`ShowSaveMode()`/`ShowLoadMode()`), отображая Occupied/Empty
-  для каждого слота.
+  для каждого слота. Все надписи и сообщения задаются полем `texts` (`SaveLoadView.Texts`:
+  `empty`, `occupied`, `notFound`, `incompatible`, `scriptMismatch`); по умолчанию — английские.
 
 Что хранит сохранение:
 
