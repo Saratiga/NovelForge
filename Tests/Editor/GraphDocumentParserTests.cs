@@ -175,5 +175,99 @@ namespace NovelForge.Editor.Tests
 
             CollectionAssert.IsEmpty(doc.GetUnreachableLabels());
         }
+
+        [Test]
+        public void GetUnreachableLabels_GosubInMiddleOfBlock_CountsAsReference_AndBodyIsUnchanged()
+        {
+            string source = "label start\ngosub helper\nAlice: Back.\nreturn\nlabel helper\nreturn\n";
+
+            var doc = GraphDocumentParser.Parse(source);
+
+            CollectionAssert.IsEmpty(doc.GetUnreachableLabels());
+            Assert.AreEqual("gosub helper\nAlice: Back.", doc.Nodes[0].Body);
+            Assert.IsTrue(doc.Nodes[0].EndsInReturn);
+        }
+
+        [Test]
+        public void GetUnreachableLabels_JumpInsideIf_CountsAsReference()
+        {
+            string source = "label start\nif seen == true\n  jump secret\nendif\nreturn\nlabel secret\nreturn\n";
+
+            var doc = GraphDocumentParser.Parse(source);
+
+            CollectionAssert.IsEmpty(doc.GetUnreachableLabels());
+        }
+
+        [Test]
+        public void GetUnreachableLabels_ChoicesInsideIfElse_CountAsReferences()
+        {
+            string source =
+                "label start\n" +
+                "if seen == true\n" +
+                "  choice\n" +
+                "    \"Left\" -> go_left\n" +
+                "else\n" +
+                "  choice\n" +
+                "    \"Right\" -> go_right\n" +
+                "endif\n" +
+                "return\n" +
+                "label go_left\nreturn\n" +
+                "label go_right\nreturn\n";
+
+            var doc = GraphDocumentParser.Parse(source);
+
+            CollectionAssert.IsEmpty(doc.GetUnreachableLabels());
+            CollectionAssert.IsEmpty(doc.Nodes[0].Choices);
+        }
+
+        [Test]
+        public void GetUnreachableLabels_ChoiceThatIsNotLastElement_CountsAsReference()
+        {
+            string source = "label start\nchoice\n  \"Go\" -> next\nset seen = true\nreturn\nlabel next\nreturn\n";
+
+            var doc = GraphDocumentParser.Parse(source);
+
+            CollectionAssert.IsEmpty(doc.GetUnreachableLabels());
+        }
+
+        [Test]
+        public void GetBrokenReferences_UndefinedTargetsInBody_AreReported()
+        {
+            string source =
+                "label start\n" +
+                "gosub missing_sub\n" +
+                "if seen == true\n" +
+                "  choice\n" +
+                "    \"x\" -> missing_choice\n" +
+                "endif\n" +
+                "return\n";
+
+            var doc = GraphDocumentParser.Parse(source);
+            var broken = doc.GetBrokenReferences();
+
+            Assert.AreEqual(2, broken.Count);
+            Assert.IsTrue(broken.Any(r => r.SourceLabel == "start" && r.TargetLabel == "missing_sub"));
+            Assert.IsTrue(broken.Any(r => r.SourceLabel == "start" && r.TargetLabel == "missing_choice"));
+        }
+
+        [Test]
+        public void GetReferencedLabels_ListsBodyAndTrailingTargetsOnceEach_InSourceOrder()
+        {
+            string source =
+                "label start\n" +
+                "// jump not_a_reference\n" +
+                "gosub helper\n" +
+                "if seen == true\n" +
+                "  jump secret\n" +
+                "endif\n" +
+                "gosub helper\n" +
+                "choice\n" +
+                "  \"A\" -> a\n" +
+                "  \"B\" @b_opt -> b\n";
+
+            var node = GraphDocumentParser.Parse(source).Nodes[0];
+
+            CollectionAssert.AreEqual(new[] { "helper", "secret", "a", "b" }, node.GetReferencedLabels());
+        }
     }
 }

@@ -96,7 +96,11 @@ public class ShakeCommand : Command
 - **Branch Graph** (`Window → NovelForge → Branch Graph`, либо правый клик на ассете
   `.nfscript` → **Open in Branch Graph**) — граф-узлы с чтением и записью поверх блоков
   `label` скрипта; правки сохраняются обратно в исходный текст с сохранением
-  комментариев.
+  комментариев. Рёбра графа рисуются только для завершающих `jump`/`gosub`/`choice`
+  блока. Проверки недостижимых меток и битых ссылок
+  (`GraphDocumentParser.Parse(text).GetUnreachableLabels()` / `GetBrokenReferences()`)
+  учитывают каждую ссылку в блоке: `gosub` посреди блока, `jump` внутри `if`, варианты
+  `choice` в ветках `if`/`else`. Эти вызовы удобно держать в EditMode-тесте игры.
 - **`NovelScriptImporter`** — `ScriptedImporter`, который компилирует каждый `.nfscript`
   при импорте и показывает синтаксические ошибки DSL как ошибки импорта Unity на точной
   строке.

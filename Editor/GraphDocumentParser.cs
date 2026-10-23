@@ -40,6 +40,43 @@ namespace NovelForge.Editor
             EndsInReturn = endsInReturn;
             LeadingComment = leadingComment;
         }
+
+        // Every label this block can transfer control to, wherever the reference sits: a
+        // gosub in the middle of Body, a jump inside if/endif, choice options in an if/else
+        // branch or a choice that isn't last, plus the trailing jump/gosub/choice. Each label
+        // once, in source order. Fall-through is not included — it depends on the next node
+        // (GraphDocument.GetFallThroughTarget). Derived from Body and the trailing fields
+        // rather than stored, so nodes the graph window rebuilds after an edit stay accurate.
+        public IReadOnlyList<string> GetReferencedLabels()
+        {
+            var seen = new HashSet<string>();
+            var labels = new List<string>();
+
+            if (!string.IsNullOrEmpty(Body))
+            {
+                foreach (string line in Body.Split('\n'))
+                {
+                    string trimmed = line.Trim();
+                    if (DslGrammar.TryParseJump(trimmed, out string target, out _))
+                    {
+                        if (seen.Add(target))
+                            labels.Add(target);
+                        continue;
+                    }
+                    Match option = DslGrammar.ChoiceOptionLine.Match(trimmed);
+                    if (option.Success && seen.Add(option.Groups[3].Value))
+                        labels.Add(option.Groups[3].Value);
+                }
+            }
+
+            if (TrailingJumpTarget != null && seen.Add(TrailingJumpTarget))
+                labels.Add(TrailingJumpTarget);
+            foreach (ChoiceOption choice in Choices)
+                if (seen.Add(choice.TargetLabel))
+                    labels.Add(choice.TargetLabel);
+
+            return labels;
+        }
     }
 
     public class GraphDocument
@@ -75,13 +112,9 @@ namespace NovelForge.Editor
 
             var broken = new List<(string, string)>();
             foreach (GraphNode node in Nodes)
-            {
-                if (node.TrailingJumpTarget != null && !defined.Contains(node.TrailingJumpTarget))
-                    broken.Add((node.LabelName, node.TrailingJumpTarget));
-                foreach (ChoiceOption choice in node.Choices)
-                    if (!defined.Contains(choice.TargetLabel))
-                        broken.Add((node.LabelName, choice.TargetLabel));
-            }
+                foreach (string target in node.GetReferencedLabels())
+                    if (!defined.Contains(target))
+                        broken.Add((node.LabelName, target));
             return broken;
         }
 
@@ -90,11 +123,7 @@ namespace NovelForge.Editor
             var referenced = new HashSet<string>();
             for (int i = 0; i < Nodes.Count; i++)
             {
-                GraphNode node = Nodes[i];
-                if (node.TrailingJumpTarget != null)
-                    referenced.Add(node.TrailingJumpTarget);
-                foreach (ChoiceOption choice in node.Choices)
-                    referenced.Add(choice.TargetLabel);
+                referenced.UnionWith(Nodes[i].GetReferencedLabels());
 
                 string fallThrough = GetFallThroughTarget(i);
                 if (fallThrough != null)
