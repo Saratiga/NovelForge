@@ -35,6 +35,9 @@ namespace NovelForge.UI
 
         public void Open()
         {
+            // Under an inactive screen it would open unseen and then cover whatever shows that screen next.
+            if (!gameObject.activeInHierarchy)
+                return;
             if (entryTemplate == null || panel == null || content == null)
             {
                 Debug.LogError("NovelForge: HistoryView is missing its panel, content or entry template — not opening.");

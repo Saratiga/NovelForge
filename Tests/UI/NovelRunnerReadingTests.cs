@@ -140,6 +140,26 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void Prepare_ClosesHistory()
+        {
+            NovelRunner runner = CreateRunner();
+            var history = _go.AddComponent<HistoryView>();
+            history.panel = new GameObject("Panel", typeof(RectTransform));
+            history.panel.transform.SetParent(_go.transform);
+            history.content = (RectTransform)history.panel.transform;
+            var template = new GameObject("Entry", typeof(RectTransform)).AddComponent<HistoryEntryView>();
+            template.transform.SetParent(history.content, false);
+            history.entryTemplate = template;
+            runner.history = history;
+            runner.Prepare();
+            history.Open();
+
+            runner.Prepare();
+
+            Assert.That(history.IsOpen, Is.False);
+        }
+
+        [Test]
         public void ScriptEnd_StopsSkip()
         {
             NovelRunner runner = CreateRunner();

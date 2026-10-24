@@ -165,6 +165,21 @@ namespace NovelForge.UI.Tests
             Assert.That(view.IsOpen, Is.False);
         }
 
+        // A panel under an inactive screen (a title screen hiding the gameplay UI) must not open unseen and then
+        // cover the next run.
+        [Test]
+        public void Open_UnderAnInactiveParent_DoesNothing()
+        {
+            var view = CreateView();
+            var screen = Node("Screen");
+            view.transform.SetParent(screen.transform, false);
+            screen.SetActive(false);
+
+            view.Open();
+
+            Assert.That(view.IsOpen, Is.False);
+        }
+
         [Test]
         public void CloseButton_Closes()
         {

@@ -49,6 +49,7 @@ namespace NovelForge.UI
             if (dialogue != null) dialogue.ResetView();
             if (backgrounds != null) backgrounds.ResetView();
             if (audio != null) audio.ResetView();
+            if (history != null) history.Close();
 
             NovelScriptAsset target = scriptToPlay != null ? scriptToPlay : script;
             if (target == null)
