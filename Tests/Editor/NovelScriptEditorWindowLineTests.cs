@@ -5,6 +5,19 @@ namespace NovelForge.Editor.Tests
 {
     public class NovelScriptEditorWindowLineTests
     {
+        [TestCase("a\nbb\nccc", 3, 5)]
+        [TestCase("a\r\nbb\r\nccc", 3, 7)]    // the text area holds the CRLFs, so they count
+        [TestCase("a\nbb\nccc", 1, 0)]
+        [TestCase("a\nbb\nccc", 0, 0)]
+        [TestCase("a\nbb\nccc", 99, 5)]      // past the end: start of the last line
+        public void CaretIndexOfLine(string text, int line, int expected) =>
+            Assert.That(NovelScriptEditorWindow.CaretIndexOfLine(text, line), Is.EqualTo(expected));
+
+        [TestCase(1, 15f, 300f, 0f)]
+        [TestCase(100, 15f, 300f, 99 * 15f - 150f)]   // the line sits mid-view
+        public void ScrollYForLine(int line, float lineHeight, float viewHeight, float expected) =>
+            Assert.That(NovelScriptEditorWindow.ScrollYForLine(line, lineHeight, viewHeight), Is.EqualTo(expected));
+
         // Check Script opens a script at an issue's line; the editor jumps there on its next repaint.
         [Test]
         public void Open_WithLine_QueuesTheJump()

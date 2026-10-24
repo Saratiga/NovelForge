@@ -38,6 +38,7 @@ namespace NovelForge.Editor
 
         // The line the window jumps to on its next repaint (0 for none): the caret can only move inside OnGUI.
         internal int PendingLine { get; private set; }
+        private int _pendingCaret = -1;
 
         internal static NovelScriptEditorWindow Open(string assetPath, int line = 0)
         {
@@ -108,6 +109,13 @@ namespace NovelForge.Editor
                 int line = PendingLine;
                 PendingLine = 0;
                 JumpToLine(line);
+            }
+            else if (_pendingCaret >= 0 && Event.current.type == EventType.Repaint
+                     && GUI.GetNameOfFocusedControl() == TextAreaControlName)
+            {
+                SetCaretPosition(_pendingCaret);
+                _pendingCaret = -1;
+                Repaint();
             }
         }
 
@@ -194,17 +202,33 @@ namespace NovelForge.Editor
             // and act on the caret position.
             _previewMode = false;
 
-            string[] lines = _text.Replace("\r\n", "\n").Split('\n');
-            int targetIndex = Mathf.Clamp(lineNumber - 1, 0, lines.Length - 1);
-
-            int caret = 0;
-            for (int i = 0; i < targetIndex; i++)
-                caret += lines[i].Length + 1;
-
+            // The text area does not scroll its enclosing view to the caret, so the view moves to the line itself.
+            _scrollPosition.y = ScrollYForLine(lineNumber, EditorStyles.textArea.lineHeight, position.height);
+            // The caret is set once the text area has taken focus: setting it in the same pass as the focus request
+            // is undone when the area starts editing.
+            _pendingCaret = CaretIndexOfLine(_text, lineNumber);
             EditorGUI.FocusTextInControl(TextAreaControlName);
-            SetCaretPosition(caret);
             Repaint();
         }
+
+        // Character index where a 1-based line starts in the text exactly as the text area holds it (CRLFs count).
+        internal static int CaretIndexOfLine(string text, int lineNumber)
+        {
+            int index = 0, lastLineStart = 0;
+            for (int line = 1; line < lineNumber; line++)
+            {
+                int newline = text.IndexOf('\n', index);
+                if (newline < 0)
+                    return lastLineStart;
+                index = newline + 1;
+                lastLineStart = index;
+            }
+            return index;
+        }
+
+        // Scroll offset that puts a 1-based line in the middle of a view of the given height.
+        internal static float ScrollYForLine(int lineNumber, float lineHeight, float viewHeight) =>
+            Mathf.Max(0f, (lineNumber - 1) * lineHeight - viewHeight / 2f);
 
         private void ShowAutocomplete()
         {

@@ -287,6 +287,7 @@ CG, персонажей и музыки проходят за кадр. Окн�
 должен быть в Editor-сборке тестов, которая на неё ссылается:
 
 ```csharp
+using System.Linq;
 using NovelForge.Editor;
 using NUnit.Framework;
 using UnityEditor;
@@ -299,6 +300,9 @@ Assert.That(report.Endings.Keys, Is.EquivalentTo(new[] { "good", "bad" }));
 
 Отдельные шаги тоже доступны: `StoryWalker.Explore`, `StoryWalker.RandomRuns`, `ScriptLineChecks.Find`.
 Номер строки любой команды скомпилированного скрипта — `NovelScript.LineOf(index)`.
+
+**С версии 0.3.0** `end` — ключевое слово: своя команда игры `[NovelCommand("end")]` больше не
+регистрируется (в консоль пишется ошибка), а каждая строка `end <слово>` в скриптах становится концом истории.
 
 ## Локализация
 
