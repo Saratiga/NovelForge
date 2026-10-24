@@ -19,7 +19,18 @@ namespace NovelForge.UI
         [SerializeField] internal DialogueBoxView dialogueBox;
         [SerializeField] internal PositionSlot[] positionSlots = Array.Empty<PositionSlot>();
 
-        public IEnumerator ShowLine(string characterId, string text, string emotion, string position)
+        // The run's reading state, handed on to the dialogue box, which decides how each line advances.
+        internal ReadingState Reading
+        {
+            get => dialogueBox != null ? dialogueBox.Reading : null;
+            set
+            {
+                if (dialogueBox != null)
+                    dialogueBox.Reading = value;
+            }
+        }
+
+        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead)
         {
             if (dialogueBox == null)
             {
@@ -52,7 +63,7 @@ namespace NovelForge.UI
                     yield return ShowActorSprite(character, characterId, emotion, position);
             }
 
-            yield return dialogueBox.ShowText(displayName, nameColor, text);
+            yield return dialogueBox.ShowText(displayName, nameColor, text, alreadyRead);
         }
 
         public IEnumerator ShowActor(string characterId, string emotion, string position)

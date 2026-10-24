@@ -10,5 +10,6 @@ namespace NovelForge.Runtime
         public IBackgroundPresenter Backgrounds { get; set; }
         public ITimingPresenter Timing { get; set; }
         public LocalizationTable Localization { get; set; }
+        public ReadingState Reading { get; set; }
     }
 }

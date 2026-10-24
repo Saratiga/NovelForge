@@ -16,7 +16,7 @@ namespace NovelForge.Runtime.Tests
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));
 
             Assert.AreEqual(1, dialogue.Calls.Count);
-            Assert.AreEqual(("Alice", "Привет!", "happy", "left"), dialogue.Calls[0]);
+            Assert.AreEqual(("Alice", "Привет!", "happy", "left", false), dialogue.Calls[0]);
         }
 
         [Test]

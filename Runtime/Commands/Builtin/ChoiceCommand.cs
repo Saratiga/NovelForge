@@ -28,8 +28,14 @@ namespace NovelForge.Runtime
                 yield break;
             }
 
+            // Skip never passes a choice: it stops before the options show, so the toggle and fades are already
+            // back to normal while the player decides. Auto waits for the pick and goes on after it.
+            if (context.Reading?.Mode == ReadingMode.Skip)
+                context.Reading.Mode = ReadingMode.Normal;
+
             int selected = -1;
-            yield return context.Choices.PresentChoices(ResolveTexts(context), i => selected = i);
+            IReadOnlyList<string> texts = ResolveTexts(context);
+            yield return context.Choices.PresentChoices(texts, i => selected = i);
 
             if (selected < 0 || selected >= _targetIndices.Length)
             {
@@ -38,6 +44,12 @@ namespace NovelForge.Runtime
             }
 
             pointer.Current = _targetIndices[selected];
+
+            if (context.Reading != null)
+            {
+                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Choice, Text = texts[selected] });
+                context.Reading.ReadLog?.Flush();
+            }
         }
 
         private IReadOnlyList<string> ResolveTexts(StoryContext context)

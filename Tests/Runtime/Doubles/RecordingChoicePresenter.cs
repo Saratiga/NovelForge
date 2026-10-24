@@ -8,10 +8,12 @@ namespace NovelForge.Runtime.Tests
     {
         public readonly List<IReadOnlyList<string>> Calls = new();
         public int NextSelection;
+        public Action OnPresent;
 
         public IEnumerator PresentChoices(IReadOnlyList<string> optionTexts, Action<int> onSelected)
         {
             Calls.Add(optionTexts);
+            OnPresent?.Invoke();
             onSelected(NextSelection);
             yield break;
         }

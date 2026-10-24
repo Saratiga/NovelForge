@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -5,12 +6,14 @@ namespace NovelForge.Runtime.Tests
 {
     public class RecordingDialoguePresenter : IDialoguePresenter
     {
-        public readonly List<(string characterId, string text, string emotion, string position)> Calls = new();
+        public readonly List<(string characterId, string text, string emotion, string position, bool alreadyRead)> Calls = new();
+        public Action OnShowLine;
         public readonly List<(string characterId, string emotion, string position)> ActorCalls = new();
 
-        public IEnumerator ShowLine(string characterId, string text, string emotion, string position)
+        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead)
         {
-            Calls.Add((characterId, text, emotion, position));
+            Calls.Add((characterId, text, emotion, position, alreadyRead));
+            OnShowLine?.Invoke();
             yield break;
         }
 

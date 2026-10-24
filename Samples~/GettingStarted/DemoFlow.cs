@@ -47,6 +47,7 @@ public class DemoFlow : MonoBehaviour
     {
         titleScreen.SetActive(true);
         gameplayUi.SetActive(false);
+        SetReadingKeys(false);
         saveLoadPanel.SetActive(false);
         loadGameButton.interactable = slotIds.Any(_storage.SlotExists);
     }
@@ -55,6 +56,7 @@ public class DemoFlow : MonoBehaviour
     {
         titleScreen.SetActive(false);
         gameplayUi.SetActive(true);
+        SetReadingKeys(true);
         runner.Prepare(story);
         _saveLoad = new SaveLoadController(runner.Playback, runner.Context, ScriptId, _storage);
         saveLoadView.Initialize(_saveLoad);
@@ -72,8 +74,19 @@ public class DemoFlow : MonoBehaviour
 
     private void OnOpenSave()
     {
+        // Auto and skip would keep turning lines behind the save panel; the save would hold an unseen line.
+        if (runner.Reading != null)
+            runner.Reading.Mode = ReadingMode.Normal;
         saveLoadPanel.SetActive(true);
         saveLoadView.ShowSaveMode();
+    }
+
+    // Wheel and Ctrl act only while the story is on screen.
+    private void SetReadingKeys(bool on)
+    {
+        var keys = runner.GetComponent<ReadingKeyboardInput>();
+        if (keys != null)
+            keys.enabled = on;
     }
 
     private void OnLoadSucceeded()
@@ -81,6 +94,7 @@ public class DemoFlow : MonoBehaviour
         saveLoadPanel.SetActive(false);
         titleScreen.SetActive(false);
         gameplayUi.SetActive(true);
+        SetReadingKeys(true);
         runner.Begin();
     }
 }

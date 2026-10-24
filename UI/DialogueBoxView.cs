@@ -13,9 +13,14 @@ namespace NovelForge.UI
         [SerializeField] internal TMP_Text bodyText;
         [SerializeField] internal Button advanceButton;
         [SerializeField] internal float secondsPerCharacter = 0.02f;
+        [SerializeField] internal float autoDelaySeconds = 1f;
+        [SerializeField] internal float autoSecondsPerCharacter = 0.04f;
+        [SerializeField] internal float skipLineSeconds = 0.05f;
 
+        // Its own Unity clock, never the runner's skipping one, so a skipped line still shows for skipLineSeconds.
         internal IDeltaTimeSource TimeSource = new UnityDeltaTimeSource();
         internal IAdvanceInputSource AdvanceInput;
+        internal ReadingState Reading;
 
         internal void Awake()
         {
@@ -31,7 +36,7 @@ namespace NovelForge.UI
                 bodyText.text = string.Empty;
         }
 
-        public IEnumerator ShowText(string speakerName, Color nameColor, string text)
+        public IEnumerator ShowText(string speakerName, Color nameColor, string text, bool alreadyRead = false)
         {
             if (nameText == null || bodyText == null)
             {
@@ -52,10 +57,17 @@ namespace NovelForge.UI
             }
 
             // A click made before this line started (during a fade, or between commands) was meant for
-            // nothing on screen; acting on it would skip the line unseen.
+            // nothing on screen; acting on it would skip the line unseen. In auto or skip it was meant to stop
+            // the mode, so it does that instead of being dropped.
+            if (Mode != ReadingMode.Normal && AdvanceInput.ConsumeAdvanceRequest())
+                StopMode();
             (AdvanceInput as IDiscardableAdvanceInput)?.DiscardPending();
 
-            if (secondsPerCharacter <= 0f)
+            // Skip stops at the first line it may not pass.
+            if (Mode == ReadingMode.Skip && !MaySkip(alreadyRead))
+                Reading.Mode = ReadingMode.Normal;
+
+            if (secondsPerCharacter <= 0f || Mode == ReadingMode.Skip)
             {
                 bodyText.text = text;
             }
@@ -79,9 +91,14 @@ namespace NovelForge.UI
 
                     if (AdvanceInput.ConsumeAdvanceRequest())
                     {
+                        // A click while auto or skip runs stops the mode; either way it completes the line.
+                        StopMode();
                         bodyText.text = text;
                         break;
                     }
+
+                    if (Mode == ReadingMode.Skip && MaySkip(alreadyRead))
+                        break;
 
                     yield return null;
                 }
@@ -89,8 +106,50 @@ namespace NovelForge.UI
                 bodyText.text = text;
             }
 
-            while (!AdvanceInput.ConsumeAdvanceRequest())
+            // The complete line waits for a click in Normal, for its reading time in Auto, for skipLineSeconds in
+            // Skip. The mode may change while it waits (a toggle, Ctrl), so it is read every frame.
+            float waited = 0f;
+            while (true)
+            {
+                ReadingMode mode = Mode;
+                if (AdvanceInput.ConsumeAdvanceRequest())
+                {
+                    if (mode == ReadingMode.Normal)
+                        yield break;
+                    // Stopping a mode must not also jump a line.
+                    StopMode();
+                    waited = 0f;
+                }
+                else if (mode == ReadingMode.Skip && !MaySkip(alreadyRead))
+                {
+                    Reading.Mode = ReadingMode.Normal;
+                }
+                else if (mode != ReadingMode.Normal)
+                {
+                    waited += TimeSource.DeltaTime;
+                    float due = mode == ReadingMode.Skip
+                        ? skipLineSeconds
+                        : autoDelaySeconds + autoSecondsPerCharacter * text.Length;
+                    if (waited >= due)
+                        yield break;
+                }
+                else
+                {
+                    waited = 0f;
+                }
+
                 yield return null;
+            }
+        }
+
+        private ReadingMode Mode => Reading?.Mode ?? ReadingMode.Normal;
+
+        private bool MaySkip(bool alreadyRead) => alreadyRead || (Reading != null && Reading.SkipUnread);
+
+        private void StopMode()
+        {
+            if (Reading != null)
+                Reading.Mode = ReadingMode.Normal;
         }
     }
 }
