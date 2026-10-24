@@ -1,0 +1,163 @@
+using System.Collections.Generic;
+using System.Linq;
+using NovelForge.Runtime;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace NovelForge.Editor.Tests
+{
+    public class ScriptCheckerTests
+    {
+        private readonly List<Object> _created = new();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (Object obj in _created)
+                Object.DestroyImmediate(obj);
+            _created.Clear();
+        }
+
+        private ScriptCheckProfile Profile(string source, int randomRuns = 50)
+        {
+            var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            asset.Source = source;
+            var profile = ScriptableObject.CreateInstance<ScriptCheckProfile>();
+            profile.script = asset;
+            profile.randomRuns = randomRuns;
+            _created.Add(asset);
+            _created.Add(profile);
+            return profile;
+        }
+
+        [Test]
+        public void NullProfile_OneCompileErrorAtLineZero()
+        {
+            ScriptCheckReport report = ScriptChecker.Run(null);
+
+            Assert.That(report.Issues.Single().Kind, Is.EqualTo(ScriptIssueKind.CompileError));
+            Assert.That(report.Issues.Single().Line, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ProfileWithoutScript_Same()
+        {
+            var profile = ScriptableObject.CreateInstance<ScriptCheckProfile>();
+            _created.Add(profile);
+
+            ScriptCheckReport report = ScriptChecker.Run(profile);
+
+            Assert.That(report.Issues.Single().Kind, Is.EqualTo(ScriptIssueKind.CompileError));
+            Assert.That(report.Endings, Is.Empty);
+        }
+
+        [Test]
+        public void CompileError_IsTheOnlyIssue()
+        {
+            ScriptCheckReport report = ScriptChecker.Run(Profile("label start\nbg nowhere\nend\n"));
+
+            ScriptIssue issue = report.Issues.Single();
+            Assert.That(issue.Kind, Is.EqualTo(ScriptIssueKind.CompileError));
+            Assert.That(issue.Line, Is.EqualTo(3));
+            Assert.That(report.Endings, Is.Empty);
+        }
+
+        [Test]
+        public void BrokenReferenceAndUnreachableLabel_AtTheLabelLine()
+        {
+            // The compiler rejects a jump to a missing label, so the graph check sees a broken gosub inside a
+            // choice-free block only when the compiler accepts it; an unreachable label is the case here.
+            ScriptCheckReport report = ScriptChecker.Run(Profile(
+                "label start\n" +   // 1
+                "> A\n" +           // 2
+                "end a\n" +         // 3
+                "\n" +              // 4
+                "// orphan\n" +     // 5
+                "label orphan\n" +  // 6
+                "> B\n" +           // 7
+                "end b\n"));        // 8
+
+            ScriptIssue unreachable = report.Issues.Single(i => i.Kind == ScriptIssueKind.UnreachableLabel);
+            Assert.That(unreachable.Line, Is.EqualTo(6));
+            StringAssert.Contains("orphan", unreachable.Message);
+        }
+
+        [Test]
+        public void CleanScript_EndingsAndWords()
+        {
+            ScriptCheckProfile profile = Profile(
+                "label start\n" +
+                "> Раз два.\n" +
+                "choice\n" +
+                "\"Влево\" -> a\n" +
+                "\"Вправо\" -> b\n" +
+                "label a\n" +
+                "> Три.\n" +
+                "end a\n" +
+                "label b\n" +
+                "> Три четыре пять.\n" +
+                "end b\n", randomRuns: 40);
+            profile.wordsPerMinute = 1;
+
+            ScriptCheckReport report = ScriptChecker.Run(profile);
+
+            Assert.That(report.Issues, Is.Empty, string.Join("\n", report.Issues));
+            Assert.That(report.Endings.Keys, Is.EquivalentTo(new[] { "a", "b" }));
+            Assert.That(report.Endings.Values.Sum(), Is.EqualTo(report.CompletedRuns));
+            Assert.That(report.CompletedRuns, Is.EqualTo(40));
+            Assert.That(report.MinWords, Is.EqualTo(3));
+            Assert.That(report.MaxWords, Is.EqualTo(5));
+            Assert.That(report.ReadingMinutes, Is.EqualTo(report.AverageWords));
+        }
+
+        [Test]
+        public void EndingFoundByWalkButNeverByRandomRuns_StillListedWithZero()
+        {
+            ScriptCheckReport report = ScriptChecker.Run(Profile(
+                "label start\nchoice\n\"A\" -> a\n\"B\" -> b\nlabel a\nend a\nlabel b\nend b\n", randomRuns: 0));
+
+            Assert.That(report.Endings.Keys, Is.EquivalentTo(new[] { "a", "b" }));
+            Assert.That(report.Endings.Values, Is.All.EqualTo(0));
+        }
+
+        [Test]
+        public void SameDeadEndOnManyPaths_ReportedOnce()
+        {
+            // Every choice combination falls off the end at the same line, with different variables each time.
+            ScriptCheckReport report = ScriptChecker.Run(Profile(
+                "label start\n" +
+                "choice\n\"A\" -> a1\n\"B\" -> b1\n" +
+                "label a1\nset x += 1\nlabel b1\n" +
+                "choice\n\"A\" -> a2\n\"B\" -> b2\n" +
+                "label a2\nset y += 1\nlabel b2\n" +
+                "if x > 5\nend never\nendif\n" +
+                "if y > 5\nend never\nendif\n" +
+                "> Обрыв.\n"));
+
+            Assert.That(report.Issues.Count(i => i.Kind == ScriptIssueKind.DeadEnd), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void IssuesAreOrderedByLine()
+        {
+            ScriptCheckReport report = ScriptChecker.Run(Profile(
+                "label start\nset a = 1\n> " + new string('а', 181) + "\nlabel orphan\n> x\n"));
+
+            Assert.That(report.Issues.Count, Is.GreaterThanOrEqualTo(3));
+            Assert.That(report.Issues.Select(i => i.Line), Is.Ordered);
+        }
+
+        [Test]
+        public void Defaults()
+        {
+            var profile = ScriptableObject.CreateInstance<ScriptCheckProfile>();
+            _created.Add(profile);
+
+            Assert.That(profile.MaxLineLength, Is.EqualTo(180));
+            Assert.That(profile.MaxChoiceLength, Is.EqualTo(60));
+            Assert.That(profile.WordsPerMinute, Is.EqualTo(150));
+            Assert.That(profile.RandomRuns, Is.EqualTo(500));
+            Assert.That(profile.Seed, Is.EqualTo(1));
+        }
+    }
+}
