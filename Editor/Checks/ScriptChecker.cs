@@ -21,7 +21,7 @@ namespace NovelForge.Editor
             }
             catch (ParseException e)
             {
-                return Only(new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Message));
+                return Only(new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Reason));
             }
 
             var issues = new List<ScriptIssue>();
@@ -45,7 +45,9 @@ namespace NovelForge.Editor
                 MinWords = runs.MinWords,
                 AverageWords = runs.AverageWords,
                 MaxWords = runs.MaxWords,
-                ReadingMinutes = profile.WordsPerMinute > 0 ? (int)Math.Round((double)runs.AverageWords / profile.WordsPerMinute) : 0,
+                ReadingMinutes = profile.WordsPerMinute > 0
+                    ? (int)Math.Round((double)runs.AverageWords / profile.WordsPerMinute, MidpointRounding.AwayFromZero)
+                    : 0,
                 CompletedRuns = runs.CompletedRuns,
             };
         }

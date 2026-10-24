@@ -140,11 +140,32 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void IssuesAreOrderedByLine()
         {
-            ScriptCheckReport report = ScriptChecker.Run(Profile(
-                "label start\nset a = 1\n> " + new string('а', 181) + "\nlabel orphan\n> x\n"));
+            // The walker's dead end (line 2) is found after the graph's unreachable label (line 3).
+            ScriptCheckReport report = ScriptChecker.Run(Profile("label start\nreturn\nlabel orphan\n> x\nend a\n"));
 
-            Assert.That(report.Issues.Count, Is.GreaterThanOrEqualTo(3));
-            Assert.That(report.Issues.Select(i => i.Line), Is.Ordered);
+            Assert.That(report.Issues.Select(i => i.Kind),
+                Is.EqualTo(new[] { ScriptIssueKind.DeadEnd, ScriptIssueKind.UnreachableLabel }));
+            Assert.That(report.Issues.Select(i => i.Line), Is.EqualTo(new[] { 2, 3 }));
+        }
+
+        [TestCase(2, 3)]   // 5 words at 2 per minute: 2.5 rounds half up
+        [TestCase(5, 1)]
+        [TestCase(0, 0)]   // no speed set: no estimate
+        public void ReadingMinutes_RoundHalfUp(int wordsPerMinute, int expected)
+        {
+            ScriptCheckProfile profile = Profile("label start\n> Раз два три четыре пять.\nend a\n", randomRuns: 1);
+            profile.wordsPerMinute = wordsPerMinute;
+
+            Assert.That(ScriptChecker.Run(profile).ReadingMinutes, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void CompileError_MessageDoesNotRepeatTheLine()
+        {
+            ScriptIssue issue = ScriptChecker.Run(Profile("label start\nend\n")).Issues.Single();
+
+            Assert.That(issue.ToString(), Does.Not.Contain("Line 2"));
+            StringAssert.StartsWith("line 2: ", issue.ToString());
         }
 
         [Test]
