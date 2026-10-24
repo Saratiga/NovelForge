@@ -62,6 +62,16 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void InvalidPath_LogsInsteadOfThrowing()
+        {
+            var storage = new JsonReadLogStorage(_directory + Path.DirectorySeparatorChar + "bad|<dir>");
+
+            LogAssert.Expect(LogType.Error, new Regex("NovelForge: .*read_lines"));
+            Assert.DoesNotThrow(() => storage.Save(new[] { "a" }));
+            Assert.That(storage.Load(), Is.Empty);
+        }
+
+        [Test]
         public void WriteFailure_LogsOnce()
         {
             Directory.CreateDirectory(Path.Combine(_directory, "read_lines.json"));

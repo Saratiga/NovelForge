@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NovelForge.Runtime
 {
@@ -51,15 +52,18 @@ namespace NovelForge.Runtime
 
         public void AddHistory(HistoryEntry entry)
         {
+            if (entry == null)
+                return;
             _history.Add(entry);
             TrimHistory();
         }
 
         public void RestoreHistory(IEnumerable<HistoryEntry> entries)
         {
+            // Copied first: the argument may be this very list. Nulls come from hand-edited saves.
+            var kept = entries == null ? new List<HistoryEntry>() : entries.Where(e => e != null).ToList();
             _history.Clear();
-            if (entries != null)
-                _history.AddRange(entries);
+            _history.AddRange(kept);
             TrimHistory();
         }
 

@@ -23,17 +23,18 @@ namespace NovelForge.Runtime
             _directory = directory;
         }
 
-        private string FilePath => Path.Combine(_directory, FileName);
+        private string FilePath => _directory + Path.DirectorySeparatorChar + FileName;
 
         public IEnumerable<string> Load()
         {
-            if (!File.Exists(FilePath))
-                return Array.Empty<string>();
             try
             {
+                if (!File.Exists(FilePath))
+                    return Array.Empty<string>();
                 return JsonConvert.DeserializeObject<string[]>(File.ReadAllText(FilePath)) ?? Array.Empty<string>();
             }
-            catch (Exception e) when (e is JsonException || e is IOException || e is UnauthorizedAccessException)
+            // Any failure at this file boundary (bad JSON, IO, a malformed persistentDataPath) only costs the log.
+            catch (Exception e)
             {
                 Debug.LogWarning($"NovelForge: could not read '{FilePath}', starting with no lines read — {e.Message}");
                 return Array.Empty<string>();
@@ -47,7 +48,7 @@ namespace NovelForge.Runtime
                 Directory.CreateDirectory(_directory);
                 File.WriteAllText(FilePath, JsonConvert.SerializeObject(keys));
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            catch (Exception e)
             {
                 if (_writeErrorLogged)
                     return;

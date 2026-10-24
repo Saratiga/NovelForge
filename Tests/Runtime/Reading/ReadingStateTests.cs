@@ -58,6 +58,34 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void HistoryLimit_DefaultsTo100()
+        {
+            Assert.That(new ReadingState("s", null).HistoryLimit, Is.EqualTo(100));
+        }
+
+        [Test]
+        public void NullEntries_AreIgnored()
+        {
+            var state = new ReadingState("s", null);
+
+            state.AddHistory(null);
+            state.RestoreHistory(new[] { Line("a"), null, Line("b") });
+
+            Assert.That(state.History.Select(e => e.Text), Is.EqualTo(new[] { "a", "b" }));
+        }
+
+        [Test]
+        public void RestoreHistory_FromItsOwnList_KeepsEntries()
+        {
+            var state = new ReadingState("s", null);
+            state.AddHistory(Line("a"));
+
+            state.RestoreHistory(state.History);
+
+            Assert.That(state.History.Select(e => e.Text), Is.EqualTo(new[] { "a" }));
+        }
+
+        [Test]
         public void NullReadLog_NothingIsRead()
         {
             var state = new ReadingState("s", null);
