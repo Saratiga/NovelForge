@@ -41,12 +41,6 @@ namespace NovelForge.Editor
             LeadingComment = leadingComment;
         }
 
-        // Every label this block can transfer control to, wherever the reference sits: a
-        // gosub in the middle of Body, a jump inside if/endif, choice options in an if/else
-        // branch or a choice that isn't last, plus the trailing jump/gosub/choice. Each label
-        // once, in source order. Fall-through is not included — it depends on the next node
-        // (GraphDocument.GetFallThroughTarget). Derived from Body and the trailing fields
-        // rather than stored, so nodes the graph window rebuilds after an edit stay accurate.
         // A block whose last content line is 'end <name>' finishes the story and falls through to nothing.
         public bool EndsInEnd
         {
@@ -66,6 +60,12 @@ namespace NovelForge.Editor
             }
         }
 
+        // Every label this block can transfer control to, wherever the reference sits: a
+        // gosub in the middle of Body, a jump inside if/endif, choice options in an if/else
+        // branch or a choice that isn't last, plus the trailing jump/gosub/choice. Each label
+        // once, in source order. Fall-through is not included — it depends on the next node
+        // (GraphDocument.GetFallThroughTarget). Derived from Body and the trailing fields
+        // rather than stored, so nodes the graph window rebuilds after an edit stay accurate.
         public IReadOnlyList<string> GetReferencedLabels()
         {
             var seen = new HashSet<string>();
