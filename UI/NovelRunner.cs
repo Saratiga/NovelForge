@@ -13,6 +13,9 @@ namespace NovelForge.UI
         [SerializeField] internal AudioPresenter audio;
         [SerializeField] internal BackgroundPresenter backgrounds;
         [SerializeField] internal TextAsset localizationJson;
+        [SerializeField] internal ReadingControlsView readingControls;
+        [SerializeField] internal HistoryView history;
+        [SerializeField] internal ReadingKeyboardInput readingKeyboard;
 
         public StoryContext Context { get; private set; }
         public PlaybackController Playback { get; private set; }
@@ -83,6 +86,9 @@ namespace NovelForge.UI
             };
             if (dialogue != null)
                 dialogue.Reading = reading;
+            if (history != null) history.Bind(reading);
+            if (readingControls != null) readingControls.Bind(reading);
+            if (readingKeyboard != null) readingKeyboard.Bind(reading);
             Playback = new PlaybackController(compiled, Context);
         }
 

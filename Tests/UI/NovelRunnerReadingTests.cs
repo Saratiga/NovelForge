@@ -98,6 +98,48 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void Prepare_BindsReadingViews()
+        {
+            NovelRunner runner = CreateRunner();
+            var controls = _go.AddComponent<ReadingControlsView>();
+            controls.skipToggle = new GameObject("Skip").AddComponent<UnityEngine.UI.Toggle>();
+            controls.skipToggle.transform.SetParent(_go.transform);
+            var history = _go.AddComponent<HistoryView>();
+            history.panel = new GameObject("Panel", typeof(RectTransform));
+            history.panel.transform.SetParent(_go.transform);
+            history.content = (RectTransform)history.panel.transform;
+            var template = new GameObject("Entry", typeof(RectTransform)).AddComponent<HistoryEntryView>();
+            template.transform.SetParent(history.content, false);
+            history.entryTemplate = template;
+            var keyboard = _go.AddComponent<ReadingKeyboardInput>();
+            keyboard.history = history;
+            runner.readingControls = controls;
+            runner.history = history;
+            runner.readingKeyboard = keyboard;
+            bool ctrl = false;
+            keyboard.CtrlHeld = () => ctrl;
+
+            runner.Prepare();
+            runner.Reading.Mode = ReadingMode.Skip;
+            Assert.That(controls.skipToggle.isOn, Is.True);
+
+            runner.Reading.Mode = ReadingMode.Normal;
+            runner.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, Text = "now" });
+            history.Open();
+            Assert.That(history.content.GetComponentsInChildren<HistoryEntryView>().Length, Is.EqualTo(1));
+
+            ctrl = true;
+            keyboard.Tick();
+            Assert.That(runner.Reading.Mode, Is.EqualTo(ReadingMode.Normal), "history is open, ctrl ignored");
+            history.Close();
+            ctrl = false;
+            keyboard.Tick();
+            ctrl = true;
+            keyboard.Tick();
+            Assert.That(runner.Reading.Mode, Is.EqualTo(ReadingMode.Skip));
+        }
+
+        [Test]
         public void PauseAndDestroy_FlushReadLog()
         {
             NovelRunner runner = CreateRunner();
