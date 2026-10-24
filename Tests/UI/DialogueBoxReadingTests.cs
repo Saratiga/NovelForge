@@ -143,6 +143,35 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void ClickBetweenLines_StopsSkip()
+        {
+            var view = CreateView(0.01f);
+            var button = new GameObject("Advance").AddComponent<UnityEngine.UI.Button>();
+            _spawned.Add(button.gameObject);
+            view.AdvanceInput = new ButtonAdvanceInputSource(button);
+            _reading.Mode = ReadingMode.Skip;
+
+            // The click lands while no line is waiting (a fade, a command between lines).
+            button.onClick.Invoke();
+            var routine = view.ShowText("Alice", Color.white, "Hi", alreadyRead: true);
+
+            Assert.That(Step(routine, 30), Is.False, "the stopping click must not advance");
+            Assert.That(_reading.Mode, Is.EqualTo(ReadingMode.Normal));
+        }
+
+        [Test]
+        public void Skip_UnreadLine_IsTyped()
+        {
+            var view = CreateView(0.01f);
+            _reading.Mode = ReadingMode.Skip;
+
+            var routine = view.ShowText("Alice", Color.white, "A long line", alreadyRead: false);
+            Step(routine, 1);
+
+            Assert.That(view.bodyText.text.Length, Is.LessThan("A long line".Length));
+        }
+
+        [Test]
         public void SkipStartedWhileWaiting_MovesOnFromReadLine()
         {
             var view = CreateView(0.01f);

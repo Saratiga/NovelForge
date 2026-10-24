@@ -57,7 +57,10 @@ namespace NovelForge.UI
             }
 
             // A click made before this line started (during a fade, or between commands) was meant for
-            // nothing on screen; acting on it would skip the line unseen.
+            // nothing on screen; acting on it would skip the line unseen. In auto or skip it was meant to stop
+            // the mode, so it does that instead of being dropped.
+            if (Mode != ReadingMode.Normal && AdvanceInput.ConsumeAdvanceRequest())
+                StopMode();
             (AdvanceInput as IDiscardableAdvanceInput)?.DiscardPending();
 
             // Skip stops at the first line it may not pass.
