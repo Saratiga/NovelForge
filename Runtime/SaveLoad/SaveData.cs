@@ -10,5 +10,7 @@ namespace NovelForge.Runtime
         public ScriptPosition[] CallStack;
         public Dictionary<string, object> Variables;
         public SceneState Scene;
+        // Optional: saves written before reading history existed have none and load with an empty history.
+        public List<HistoryEntry> History;
     }
 }
