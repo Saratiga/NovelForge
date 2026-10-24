@@ -16,7 +16,6 @@ namespace NovelForge.UI
         [SerializeField] internal Button closeButton;
 
         private ReadingState _reading;
-        private Color _bodyColor;
         private bool _wired;
 
         public bool IsOpen => panel != null && panel.activeSelf;
@@ -32,8 +31,6 @@ namespace NovelForge.UI
             _wired = true;
             if (closeButton != null)
                 closeButton.onClick.AddListener(Close);
-            if (entryTemplate != null && entryTemplate.bodyText != null)
-                _bodyColor = entryTemplate.bodyText.color;
         }
 
         public void Open()
@@ -49,7 +46,13 @@ namespace NovelForge.UI
             Rebuild();
             panel.SetActive(true);
             if (scroll != null)
+            {
+                // The new rows have no size until layout runs; without forcing it the list would open at the top.
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+                scroll.velocity = Vector2.zero;
                 scroll.verticalNormalizedPosition = 0f;
+            }
         }
 
         public void Close()
@@ -102,9 +105,11 @@ namespace NovelForge.UI
 
             if (row.bodyText == null)
                 return;
+            // Rows are fresh clones of the template, so only a choice row changes colour.
             bool choice = entry.Kind == HistoryEntryKind.Choice;
             row.bodyText.text = choice ? "→ " + entry.Text : entry.Text;
-            row.bodyText.color = choice ? row.choiceColor : _bodyColor;
+            if (choice)
+                row.bodyText.color = row.choiceColor;
         }
     }
 }

@@ -99,6 +99,24 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void LineRow_KeepsTemplateBodyColour_EvenWhenBoundBeforeTemplate()
+        {
+            var view = CreateView();
+            HistoryEntryView template = view.entryTemplate;
+            template.bodyText.color = Color.yellow;
+            view.entryTemplate = null;
+            var fresh = new ReadingState("story", null);
+            view.Bind(fresh);
+            view.entryTemplate = template;
+            fresh.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Choice, Text = "Yes" });
+            fresh.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, Text = "Rain." });
+
+            view.Open();
+
+            Assert.That(Rows(view)[1].bodyText.color, Is.EqualTo(Color.yellow));
+        }
+
+        [Test]
         public void UnknownSpeaker_ShowsRawId()
         {
             var view = CreateView();
