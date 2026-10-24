@@ -1,0 +1,104 @@
+using NUnit.Framework;
+using NovelForge.Runtime;
+using NovelForge.Runtime.Tests;
+using UnityEngine;
+
+namespace NovelForge.UI.Tests
+{
+    public class NovelRunnerReadingTests
+    {
+        private GameObject _go;
+        private GameObject _actor;
+        private MemoryReadLogStorage _storage;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_go != null)
+                Object.DestroyImmediate(_go);
+            if (_actor != null)
+                Object.DestroyImmediate(_actor);
+        }
+
+        private NovelRunner CreateRunner()
+        {
+            _go = new GameObject("NovelRunner");
+            var runner = _go.AddComponent<NovelRunner>();
+            runner.dialogue = _go.AddComponent<DialoguePresenter>();
+            runner.choices = _go.AddComponent<ChoiceView>();
+            runner.audio = _go.AddComponent<AudioPresenter>();
+            runner.backgrounds = _go.AddComponent<BackgroundPresenter>();
+            _actor = new GameObject("Actor");
+            var view = _actor.AddComponent<ActorView>();
+            runner.dialogue.positionSlots = new[] { new DialoguePresenter.PositionSlot { position = "left", view = view } };
+            _storage = new MemoryReadLogStorage();
+            runner.ReadLogStorage = _storage;
+            var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            asset.name = "story";
+            asset.Source = "label start\n> Hi @hi\nreturn\n";
+            runner.script = asset;
+            return runner;
+        }
+
+        [Test]
+        public void Prepare_CreatesReadingStateNamedAfterScript()
+        {
+            NovelRunner runner = CreateRunner();
+
+            runner.Prepare();
+            runner.Reading.MarkLineRead("hi");
+
+            Assert.That(runner.Context.Reading, Is.SameAs(runner.Reading));
+            Assert.That(runner.Reading.ReadLog.IsRead("story:hi"), Is.True);
+        }
+
+        [Test]
+        public void Prepare_StartsInNormalMode()
+        {
+            NovelRunner runner = CreateRunner();
+            runner.Prepare();
+            ReadingState first = runner.Reading;
+            first.Mode = ReadingMode.Skip;
+            first.AddHistory(new HistoryEntry { Text = "old" });
+            first.MarkLineRead("hi");
+
+            runner.Prepare();
+
+            Assert.That(runner.Reading, Is.Not.SameAs(first));
+            Assert.That(runner.Reading.Mode, Is.EqualTo(ReadingMode.Normal));
+            Assert.That(runner.Reading.History, Is.Empty);
+            Assert.That(runner.Reading.ReadLog, Is.SameAs(first.ReadLog));
+            Assert.That(runner.Reading.IsLineRead("hi"), Is.True);
+        }
+
+        [Test]
+        public void Prepare_SharesSkippingTimeSource()
+        {
+            NovelRunner runner = CreateRunner();
+
+            runner.Prepare();
+
+            var shared = runner.backgrounds.TimeSource as ReadingDeltaTimeSource;
+            Assert.That(shared, Is.Not.Null);
+            Assert.That(shared.State, Is.SameAs(runner.Reading));
+            Assert.That(runner.audio.TimeSource, Is.SameAs(shared));
+            Assert.That(runner.dialogue.positionSlots[0].view.TimeSource, Is.SameAs(shared));
+        }
+
+        [Test]
+        public void PauseAndDestroy_FlushReadLog()
+        {
+            NovelRunner runner = CreateRunner();
+            runner.Prepare();
+
+            runner.Reading.MarkLineRead("a");
+            runner.OnApplicationPause(true);
+            Assert.That(_storage.Saves.Count, Is.EqualTo(1));
+
+            // Edit Mode never sends OnDestroy to a script that was not awake, so the message is called directly.
+            runner.Reading.MarkLineRead("b");
+            runner.OnDestroy();
+            Assert.That(_storage.Saves.Count, Is.EqualTo(2));
+        }
+    }
+}
