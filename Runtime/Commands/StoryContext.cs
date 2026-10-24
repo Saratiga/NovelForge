@@ -11,5 +11,7 @@ namespace NovelForge.Runtime
         public ITimingPresenter Timing { get; set; }
         public LocalizationTable Localization { get; set; }
         public ReadingState Reading { get; set; }
+        // The name 'end' gave the ending, or null while the story has not ended through 'end'.
+        public string Ending { get; set; }
     }
 }

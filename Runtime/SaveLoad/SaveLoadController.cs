@@ -29,6 +29,7 @@ namespace NovelForge.Runtime
                 CallStack = Array.ConvertAll(snapshot.CallStack, script.ToPosition),
                 Variables = new Dictionary<string, object>(_context.Variables.Export()),
                 Scene = new SceneState(),
+                Ending = _context.Ending,
                 History = _context.Reading == null ? null : new List<HistoryEntry>(_context.Reading.History),
             };
             data.Scene.CopyFrom(_context.Scene);
@@ -61,6 +62,7 @@ namespace NovelForge.Runtime
 
             _context.Variables.Import(data.Variables);
             _context.Scene.CopyFrom(data.Scene);
+            _context.Ending = data.Ending;
             _context.Reading?.RestoreHistory(data.History);
             _playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = pointerIndex, CallStack = callStack });
             return result;

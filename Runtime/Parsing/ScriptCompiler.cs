@@ -72,6 +72,14 @@ namespace NovelForge.Runtime
                     continue;
                 }
 
+                if (DslGrammar.TryParseEnd(line, out string endingName))
+                {
+                    if (endingName == null)
+                        throw new ParseException(lineNumber, "'end' needs exactly one ending name, like 'end good'.");
+                    commands.Add(Attach(new EndCommand(endingName), ref pendingComment));
+                    continue;
+                }
+
                 if (line == "return")
                 {
                     commands.Add(Attach(new ReturnCommand(), ref pendingComment));

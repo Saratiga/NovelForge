@@ -32,7 +32,7 @@ namespace NovelForge.Runtime
 
         public static readonly IReadOnlyList<string> Keywords = Array.AsReadOnly(new[]
         {
-            "label", "jump", "gosub", "set", "if", "return", "else", "endif", "choice",
+            "label", "jump", "gosub", "set", "if", "return", "else", "endif", "choice", "end",
         });
 
         public static bool IsIdentifier(string text) => text != null && IdentifierOnly.IsMatch(text);
@@ -44,6 +44,18 @@ namespace NovelForge.Runtime
                 return false;
             name = trimmedLine.Substring("label ".Length).Trim();
             return name.Length > 0;
+        }
+
+        // True for any line whose first word is "end"; name is null unless the rest is exactly one identifier.
+        public static bool TryParseEnd(string trimmedLine, out string name)
+        {
+            name = null;
+            if (trimmedLine != "end" && !trimmedLine.StartsWith("end ", StringComparison.Ordinal))
+                return false;
+            string rest = trimmedLine.Substring("end".Length).Trim();
+            if (IsIdentifier(rest))
+                name = rest;
+            return true;
         }
 
         public static bool TryParseJump(string trimmedLine, out string target, out bool isGosub)
