@@ -41,6 +41,25 @@ namespace NovelForge.Editor
             LeadingComment = leadingComment;
         }
 
+        // A block whose last content line is 'end <name>' finishes the story and falls through to nothing.
+        public bool EndsInEnd
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Body))
+                    return false;
+                string[] lines = Body.Split('\n');
+                for (int i = lines.Length - 1; i >= 0; i--)
+                {
+                    string trimmed = lines[i].Trim();
+                    if (trimmed.Length == 0 || trimmed.StartsWith("//"))
+                        continue;
+                    return DslGrammar.TryParseEnd(trimmed, out string name) && name != null;
+                }
+                return false;
+            }
+        }
+
         // Every label this block can transfer control to, wherever the reference sits: a
         // gosub in the middle of Body, a jump inside if/endif, choice options in an if/else
         // branch or a choice that isn't last, plus the trailing jump/gosub/choice. Each label
@@ -98,7 +117,7 @@ namespace NovelForge.Editor
             if (nodeIndex < 0 || nodeIndex >= Nodes.Count - 1)
                 return null;
             GraphNode node = Nodes[nodeIndex];
-            if (node.EndsInReturn || node.TrailingJumpTarget != null || node.Choices.Count > 0)
+            if (node.EndsInReturn || node.EndsInEnd || node.TrailingJumpTarget != null || node.Choices.Count > 0)
                 return null;
             return Nodes[nodeIndex + 1].LabelName;
         }

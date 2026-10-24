@@ -1,0 +1,33 @@
+namespace NovelForge.Editor
+{
+    public enum ScriptIssueKind
+    {
+        CompileError,
+        BrokenReference,
+        UnreachableLabel,
+        ReadNeverSet,
+        SetNeverRead,
+        LongLine,
+        LongChoice,
+        MissingContent,
+        DeadEnd,
+        Loop,
+    }
+
+    // One problem a script check found, at a 1-based source line (0 when it has none).
+    public readonly struct ScriptIssue
+    {
+        public ScriptIssue(int line, ScriptIssueKind kind, string message)
+        {
+            Line = line;
+            Kind = kind;
+            Message = message;
+        }
+
+        public int Line { get; }
+        public ScriptIssueKind Kind { get; }
+        public string Message { get; }
+
+        public override string ToString() => $"line {Line}: {Message}";
+    }
+}

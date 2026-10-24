@@ -216,6 +216,7 @@ namespace NovelForge.Runtime.Tests
         [TestCase("label")]
         [TestCase("choice")]
         [TestCase("endif")]
+        [TestCase("end")]
         public void RegisterTypes_ReservedKeyword_LogsErrorAndSkips(string name)
         {
             var registry = new CommandRegistry();

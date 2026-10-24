@@ -20,6 +20,8 @@ namespace NovelForge.UI
         public StoryContext Context { get; private set; }
         public PlaybackController Playback { get; private set; }
         public ReadingState Reading => Context?.Reading;
+        // The ending the story reached through 'end'; null before that or when it ended without one.
+        public string Ending => Context?.Ending;
         /// <summary>
         /// Where lines read in any playthrough are kept; null means read_lines.json under persistentDataPath.
         /// Read once, on the first <see cref="Prepare"/>.

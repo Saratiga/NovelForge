@@ -140,6 +140,18 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void NovelRunner_ExposesEnding()
+        {
+            NovelRunner runner = CreateRunner();
+            runner.script.Source = "label start\nend good\n";
+            runner.Prepare();
+
+            CoroutineTestUtil.RunToCompletion(runner.RunAndNotify());
+
+            Assert.That(runner.Ending, Is.EqualTo("good"));
+        }
+
+        [Test]
         public void Prepare_ClosesHistory()
         {
             NovelRunner runner = CreateRunner();

@@ -40,9 +40,16 @@ namespace NovelForge.Runtime
             int lineIdOrdinal = 0;
 
             string[] lines = source.Replace("\r\n", "\n").Split('\n');
+            // Source line of every command, filled in for the commands each line produced. Taken at the top of an
+            // iteration, before 'choice' moves the loop index past its options.
+            var commandLines = new List<int>();
+            int currentLine = 0;
 
             for (int lineNumber = 1; lineNumber <= lines.Length; lineNumber++)
             {
+                while (commandLines.Count < commands.Count)
+                    commandLines.Add(currentLine);
+                currentLine = lineNumber;
                 string line = lines[lineNumber - 1].Trim();
 
                 if (line.Length == 0)
@@ -62,6 +69,14 @@ namespace NovelForge.Runtime
                     currentLabel = name;
                     lineIdOrdinal = 0;
                     pendingComment = null;
+                    continue;
+                }
+
+                if (DslGrammar.TryParseEnd(line, out string endingName))
+                {
+                    if (endingName == null)
+                        throw new ParseException(lineNumber, "'end' needs exactly one ending name, like 'end good'.");
+                    commands.Add(Attach(new EndCommand(endingName), ref pendingComment));
                     continue;
                 }
 
@@ -211,6 +226,9 @@ namespace NovelForge.Runtime
                 commands.Add(Attach(generic, ref pendingComment));
             }
 
+            while (commandLines.Count < commands.Count)
+                commandLines.Add(currentLine);
+
             if (blockStack.Count > 0)
                 throw new ParseException(lines.Length, "Unclosed 'if' block — missing 'endif'.");
 
@@ -233,7 +251,7 @@ namespace NovelForge.Runtime
                 }
             }
 
-            return new NovelScript(commands, labels);
+            return new NovelScript(commands, labels, commandLines);
         }
 
         private static Command Attach(Command command, ref string pendingComment)
@@ -253,7 +271,7 @@ namespace NovelForge.Runtime
         }
 
         // Only the @id tag: narration has no actor, so '#word' and a trailing 'left' stay part of the text.
-        private static (string text, string id) ParseNarrationRest(string rest)
+        internal static (string text, string id) ParseNarrationRest(string rest)
         {
             var idMatch = DslGrammar.IdTag.Match(rest);
             if (!idMatch.Success)
@@ -261,7 +279,7 @@ namespace NovelForge.Runtime
             return (rest.Remove(idMatch.Index, idMatch.Length).Trim(), idMatch.Groups[1].Value);
         }
 
-        private static (string text, string emotion, string position, string id) ParseDialogueRest(string rest)
+        internal static (string text, string emotion, string position, string id) ParseDialogueRest(string rest)
         {
             string emotion = null;
             string position = null;
