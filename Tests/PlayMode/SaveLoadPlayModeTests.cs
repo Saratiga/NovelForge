@@ -107,6 +107,8 @@ namespace NovelForge.PlayMode.Tests
             _runner.choices = root.AddComponent<ChoiceView>();
             _runner.audio = _audio;
             _runner.backgrounds = _backgrounds;
+            // Its own read log: the default file under persistentDataPath would leak read lines into other tests.
+            _runner.ReadLogStorage = new JsonReadLogStorage(_saveDirectory);
             var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
             asset.Source = Story;
             _spawned.Add(asset);
