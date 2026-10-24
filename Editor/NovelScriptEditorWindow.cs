@@ -32,16 +32,21 @@ namespace NovelForge.Editor
             if (EditorUtility.EntityIdToObject(instanceId) is not NovelScriptAsset)
                 return false;
 
-            Open(AssetDatabase.GetAssetPath(instanceId));
+            Open(AssetDatabase.GetAssetPath(instanceId), line);
             return true;
         }
 
-        private static void Open(string assetPath)
+        // The line the window jumps to on its next repaint (0 for none): the caret can only move inside OnGUI.
+        internal int PendingLine { get; private set; }
+
+        internal static NovelScriptEditorWindow Open(string assetPath, int line = 0)
         {
             if (OpenWindows.TryGetValue(assetPath, out var existing) && existing != null)
             {
+                existing.PendingLine = line > 0 ? line : 0;
                 existing.Focus();
-                return;
+                existing.Repaint();
+                return existing;
             }
 
             var window = CreateInstance<NovelScriptEditorWindow>();
@@ -51,8 +56,10 @@ namespace NovelForge.Editor
             window._isDirty = false;
             window._previewMode = false;
             window.UpdateTitle();
+            window.PendingLine = line > 0 ? line : 0;
             OpenWindows[assetPath] = window;
             window.Show();
+            return window;
         }
 
         private void UpdateTitle()
@@ -95,6 +102,13 @@ namespace NovelForge.Editor
             EditorGUILayout.EndScrollView();
 
             DrawErrorPanel();
+
+            if (PendingLine > 0 && Event.current.type == EventType.Repaint)
+            {
+                int line = PendingLine;
+                PendingLine = 0;
+                JumpToLine(line);
+            }
         }
 
         private void HandleKeyboardShortcuts()

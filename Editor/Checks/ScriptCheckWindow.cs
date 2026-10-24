@@ -57,7 +57,11 @@ namespace NovelForge.Editor
             using (new EditorGUI.DisabledScope(_profile == null))
             {
                 if (GUILayout.Button("Check"))
+                {
                     RunChecks();
+                    // The report adds controls the layout pass of this event did not have; start a fresh pass.
+                    GUIUtility.ExitGUI();
+                }
             }
 
             if (_report == null)
@@ -77,7 +81,11 @@ namespace NovelForge.Editor
                 foreach (ScriptIssue issue in issues)
                 {
                     if (GUILayout.Button(issue.ToString(), EditorStyles.label) && _profile != null && _profile.Script != null)
+                    {
                         AssetDatabase.OpenAsset(_profile.Script, issue.Line);
+                        // Opening another window mid-OnGUI breaks this pass's layout; end it here.
+                        GUIUtility.ExitGUI();
+                    }
                 }
             }
             EditorGUILayout.EndScrollView();
@@ -85,6 +93,7 @@ namespace NovelForge.Editor
 
         private void RunChecks()
         {
+            _report = null;
             try
             {
                 EditorUtility.DisplayProgressBar("Check Script", "Walking every branch…", 0.5f);

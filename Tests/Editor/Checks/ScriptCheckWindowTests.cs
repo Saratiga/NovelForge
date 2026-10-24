@@ -39,7 +39,7 @@ namespace NovelForge.Editor.Tests
         {
             string summary = ScriptCheckWindow.Summary(Report());
 
-            foreach (string part in new[] { "partner", "120", "steamer", "0", "9000", "12300", "15000", "82" })
+            foreach (string part in new[] { "partner (120)", "steamer (0)", "min 9000", "avg 12300", "max 15000", "82 min" })
                 StringAssert.Contains(part, summary);
         }
 
