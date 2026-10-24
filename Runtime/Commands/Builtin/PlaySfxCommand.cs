@@ -16,6 +16,9 @@ namespace NovelForge.Runtime
                 Debug.LogError("NovelForge: no IAudioPresenter wired — skipping sfx.");
                 yield break;
             }
+            // Skipping fires effects many times a second; silence beats a din.
+            if (context.Reading?.Mode == ReadingMode.Skip)
+                yield break;
             yield return context.Audio.PlaySfx(_clipId);
         }
     }

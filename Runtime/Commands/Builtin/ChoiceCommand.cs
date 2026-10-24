@@ -29,7 +29,8 @@ namespace NovelForge.Runtime
             }
 
             int selected = -1;
-            yield return context.Choices.PresentChoices(ResolveTexts(context), i => selected = i);
+            IReadOnlyList<string> texts = ResolveTexts(context);
+            yield return context.Choices.PresentChoices(texts, i => selected = i);
 
             if (selected < 0 || selected >= _targetIndices.Length)
             {
@@ -38,6 +39,15 @@ namespace NovelForge.Runtime
             }
 
             pointer.Current = _targetIndices[selected];
+
+            // Skip never passes a choice; auto waits for the pick and goes on after it.
+            if (context.Reading != null)
+            {
+                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Choice, Text = texts[selected] });
+                if (context.Reading.Mode == ReadingMode.Skip)
+                    context.Reading.Mode = ReadingMode.Normal;
+                context.Reading.ReadLog?.Flush();
+            }
         }
 
         private IReadOnlyList<string> ResolveTexts(StoryContext context)

@@ -44,7 +44,7 @@ namespace NovelForge.Runtime.Tests
             yield break;
         }
 
-        public IEnumerator ShowLine(string characterId, string text, string emotion, string position)
+        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead)
         {
             Log.Add($"line:{characterId}:{text}");
             yield break;

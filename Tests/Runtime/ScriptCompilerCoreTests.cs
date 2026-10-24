@@ -167,7 +167,7 @@ namespace NovelForge.Runtime.Tests
 
             CoroutineTestUtil.RunToCompletion(script.Commands[0].Execute(new StoryContext { Dialogue = dialogue }, new StoryPointer()));
 
-            Assert.AreEqual(((string)null, "Room #3 was on the left", (string)null, (string)null), dialogue.Calls[0]);
+            Assert.AreEqual(((string)null, "Room #3 was on the left", (string)null, (string)null, false), dialogue.Calls[0]);
         }
 
         [Test]

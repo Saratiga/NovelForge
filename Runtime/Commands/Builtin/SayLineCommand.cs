@@ -32,7 +32,16 @@ namespace NovelForge.Runtime
                 Debug.LogError("NovelForge: no IDialoguePresenter wired — skipping dialogue line.");
                 yield break;
             }
-            yield return context.Dialogue.ShowLine(_characterId, ResolveText(context), _emotion, _position);
+            string text = ResolveText(context);
+            bool alreadyRead = context.Reading?.IsLineRead(_lineId) ?? false;
+            yield return context.Dialogue.ShowLine(_characterId, text, _emotion, _position, alreadyRead);
+            // Recorded once the player moves on: a save points at the line on screen, which plays again after a
+            // load, so recording at the start would list it twice.
+            if (context.Reading != null)
+            {
+                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, CharacterId = _characterId, Text = text });
+                context.Reading.MarkLineRead(_lineId);
+            }
         }
 
         private string ResolveText(StoryContext context)

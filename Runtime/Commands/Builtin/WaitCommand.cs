@@ -16,6 +16,8 @@ namespace NovelForge.Runtime
                 Debug.LogError("NovelForge: no ITimingPresenter wired — skipping wait.");
                 yield break;
             }
+            if (context.Reading?.Mode == ReadingMode.Skip)
+                yield break;
             yield return context.Timing.Wait(_seconds);
         }
     }

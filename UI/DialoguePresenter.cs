@@ -19,7 +19,7 @@ namespace NovelForge.UI
         [SerializeField] internal DialogueBoxView dialogueBox;
         [SerializeField] internal PositionSlot[] positionSlots = Array.Empty<PositionSlot>();
 
-        public IEnumerator ShowLine(string characterId, string text, string emotion, string position)
+        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead)
         {
             if (dialogueBox == null)
             {
