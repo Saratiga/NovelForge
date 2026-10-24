@@ -8,19 +8,27 @@ namespace NovelForge.Runtime
         public const int FinishedOffset = int.MaxValue;
 
         private readonly List<(int start, string name)> _labelsByStart = new();
+        private readonly IReadOnlyList<int> _lines;
 
         public IReadOnlyList<Command> Commands { get; }
         public IReadOnlyDictionary<string, int> Labels { get; }
 
-        public NovelScript(IReadOnlyList<Command> commands, IReadOnlyDictionary<string, int> labels)
+        public NovelScript(IReadOnlyList<Command> commands, IReadOnlyDictionary<string, int> labels,
+            IReadOnlyList<int> lines = null)
         {
             Commands = commands;
             Labels = labels;
+            _lines = lines;
 
             foreach (var pair in labels)
                 _labelsByStart.Add((pair.Value, pair.Key));
             _labelsByStart.Sort((a, b) => a.start != b.start ? a.start.CompareTo(b.start) : string.CompareOrdinal(a.name, b.name));
         }
+
+        // The 1-based source line a command was compiled from; 0 when out of range or when the script was built
+        // without line information.
+        public int LineOf(int commandIndex) =>
+            _lines != null && commandIndex >= 0 && commandIndex < _lines.Count ? _lines[commandIndex] : 0;
 
         public ScriptPosition ToPosition(int commandIndex)
         {

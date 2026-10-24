@@ -40,9 +40,16 @@ namespace NovelForge.Runtime
             int lineIdOrdinal = 0;
 
             string[] lines = source.Replace("\r\n", "\n").Split('\n');
+            // Source line of every command, filled in for the commands each line produced. Taken at the top of an
+            // iteration, before 'choice' moves the loop index past its options.
+            var commandLines = new List<int>();
+            int currentLine = 0;
 
             for (int lineNumber = 1; lineNumber <= lines.Length; lineNumber++)
             {
+                while (commandLines.Count < commands.Count)
+                    commandLines.Add(currentLine);
+                currentLine = lineNumber;
                 string line = lines[lineNumber - 1].Trim();
 
                 if (line.Length == 0)
@@ -211,6 +218,9 @@ namespace NovelForge.Runtime
                 commands.Add(Attach(generic, ref pendingComment));
             }
 
+            while (commandLines.Count < commands.Count)
+                commandLines.Add(currentLine);
+
             if (blockStack.Count > 0)
                 throw new ParseException(lines.Length, "Unclosed 'if' block — missing 'endif'.");
 
@@ -233,7 +243,7 @@ namespace NovelForge.Runtime
                 }
             }
 
-            return new NovelScript(commands, labels);
+            return new NovelScript(commands, labels, commandLines);
         }
 
         private static Command Attach(Command command, ref string pendingComment)
