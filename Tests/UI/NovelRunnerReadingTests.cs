@@ -86,6 +86,18 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void Prepare_GivesDialogueBoxTheReadingState()
+        {
+            NovelRunner runner = CreateRunner();
+            var box = _go.AddComponent<DialogueBoxView>();
+            runner.dialogue.dialogueBox = box;
+
+            runner.Prepare();
+
+            Assert.That(box.Reading, Is.SameAs(runner.Reading));
+        }
+
+        [Test]
         public void PauseAndDestroy_FlushReadLog()
         {
             NovelRunner runner = CreateRunner();

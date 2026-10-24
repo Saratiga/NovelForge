@@ -81,6 +81,8 @@ namespace NovelForge.UI
                 Localization = localizationJson != null ? LocalizationTable.FromJson(localizationJson.text) : null,
                 Reading = reading,
             };
+            if (dialogue != null)
+                dialogue.Reading = reading;
             Playback = new PlaybackController(compiled, Context);
         }
 
