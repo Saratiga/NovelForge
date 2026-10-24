@@ -271,7 +271,7 @@ namespace NovelForge.Runtime
         }
 
         // Only the @id tag: narration has no actor, so '#word' and a trailing 'left' stay part of the text.
-        private static (string text, string id) ParseNarrationRest(string rest)
+        internal static (string text, string id) ParseNarrationRest(string rest)
         {
             var idMatch = DslGrammar.IdTag.Match(rest);
             if (!idMatch.Success)
@@ -279,7 +279,7 @@ namespace NovelForge.Runtime
             return (rest.Remove(idMatch.Index, idMatch.Length).Trim(), idMatch.Groups[1].Value);
         }
 
-        private static (string text, string emotion, string position, string id) ParseDialogueRest(string rest)
+        internal static (string text, string emotion, string position, string id) ParseDialogueRest(string rest)
         {
             string emotion = null;
             string position = null;
