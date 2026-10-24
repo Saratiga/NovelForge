@@ -140,6 +140,20 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void ScriptEnd_StopsSkip()
+        {
+            NovelRunner runner = CreateRunner();
+            runner.script.Source = "label start\nset seen = 1\n";
+            runner.Prepare();
+            runner.Reading.Mode = ReadingMode.Skip;
+
+            // Nested routines run depth-first, as Unity's coroutine engine runs them.
+            CoroutineTestUtil.RunToCompletion(runner.RunAndNotify());
+
+            Assert.That(runner.Reading.Mode, Is.EqualTo(ReadingMode.Normal));
+        }
+
+        [Test]
         public void PauseAndDestroy_FlushReadLog()
         {
             NovelRunner runner = CreateRunner();

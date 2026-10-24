@@ -138,6 +138,9 @@ namespace NovelForge.UI
         {
             yield return Context.Scene.Replay(Context, routine => StartCoroutine(routine));
             yield return Playback.RunAll();
+            // Skip ends with the story, so a toggle does not stay lit over the ending or the title.
+            if (Context.Reading != null && Context.Reading.Mode == ReadingMode.Skip)
+                Context.Reading.Mode = ReadingMode.Normal;
             OnFinished?.Invoke();
         }
     }
