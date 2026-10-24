@@ -49,8 +49,9 @@ Who writes:
 - `SayLineCommand` passes `alreadyRead` to the presenter, and after `ShowLine` returns (the player moved
   on) adds a `Line` entry and marks the line read. Recording after the line, not before, keeps a load
   from doubling the entry: a save points at the line on screen, which plays again after loading.
-- `ChoiceCommand` after a selection adds a `Choice` entry with the chosen text, sets `Skip` to `Normal`
-  and flushes the read log.
+- `ChoiceCommand` sets `Skip` to `Normal` before the options show (the player decides with the skip toggle
+  off and fades running normally), and after a selection adds a `Choice` entry with the chosen text and
+  flushes the read log.
 - `IDialoguePresenter.ShowLine(characterId, text, emotion, position, alreadyRead)` — breaking change to
   the interface; the package version goes from 0.1.0 to 0.2.0.
 

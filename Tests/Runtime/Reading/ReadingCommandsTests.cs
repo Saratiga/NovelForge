@@ -104,6 +104,35 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Choice_StopsSkipBeforeItIsShown()
+        {
+            var choices = new RecordingChoicePresenter();
+            ReadingMode modeOnScreen = ReadingMode.Skip;
+            choices.OnPresent = () => modeOnScreen = _reading.Mode;
+            var context = new StoryContext { Choices = choices, Reading = _reading };
+            _reading.Mode = ReadingMode.Skip;
+
+            Run(YesNo(), context);
+
+            Assert.That(modeOnScreen, Is.EqualTo(ReadingMode.Normal));
+        }
+
+        [Test]
+        public void Choice_RecordsLocalizedText()
+        {
+            var context = new StoryContext
+            {
+                Choices = new RecordingChoicePresenter { NextSelection = 1 },
+                Reading = _reading,
+                Localization = LocalizationTable.FromJson("{\"c_2\": \"Нет\"}"),
+            };
+
+            Run(YesNo(), context);
+
+            Assert.That(_reading.History[0].Text, Is.EqualTo("Нет"));
+        }
+
+        [Test]
         public void Choice_KeepsAutoMode()
         {
             var context = new StoryContext { Choices = new RecordingChoicePresenter(), Reading = _reading };
