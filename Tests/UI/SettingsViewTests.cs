@@ -83,6 +83,22 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void Bind_SetsSliderRangeToZeroOne()
+        {
+            SettingsView view = FullView();
+            view.musicVolume.minValue = 0f;
+            view.musicVolume.maxValue = 100f;
+            view.musicVolume.wholeNumbers = true;
+
+            view.Bind(_settings);
+
+            Assert.That(view.musicVolume.minValue, Is.EqualTo(0f));
+            Assert.That(view.musicVolume.maxValue, Is.EqualTo(1f));
+            Assert.That(view.musicVolume.wholeNumbers, Is.False);
+            Assert.That(view.musicVolume.value, Is.EqualTo(0.5f));
+        }
+
+        [Test]
         public void SliderChange_WritesSetting()
         {
             SettingsView view = FullView();

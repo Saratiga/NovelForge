@@ -42,6 +42,15 @@ namespace NovelForge.UI
             _settings = settings;
             if (fullScreen != null)
                 fullScreen.gameObject.SetActive(IsDesktop);
+            // Settings are 0..1; a slider left at another range in the scene would write wrong values.
+            foreach (Slider slider in new[] { textSpeed, autoSpeed, musicVolume, sfxVolume })
+            {
+                if (slider == null)
+                    continue;
+                slider.wholeNumbers = false;
+                slider.minValue = 0f;
+                slider.maxValue = 1f;
+            }
             Wire();
             ShowValues();
         }
