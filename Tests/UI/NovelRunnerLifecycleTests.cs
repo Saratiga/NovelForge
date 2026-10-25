@@ -63,6 +63,23 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void ThrowingBeforeChoice_StillShowsTheChoice()
+        {
+            NovelRunner runner = CreateRunner("label start\nchoice\n\"A\" -> a\nlabel a\nend done\n");
+            runner.Prepare();
+            var choices = new RecordingChoicePresenter();
+            runner.Context.Choices = choices;
+            runner.BeforeChoice += () => throw new System.InvalidOperationException("disk full");
+
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("NovelForge: .*BeforeChoice.*disk full"));
+            CoroutineTestUtil.RunToCompletion(runner.RunAndNotify());
+
+            Assert.That(choices.Calls, Has.Count.EqualTo(1));
+            Assert.That(runner.Ending, Is.EqualTo("done"));
+            Assert.That(runner.IsRunning, Is.False);
+        }
+
+        [Test]
         public void IsRunning_FalseAfterPrepare_TrueAfterBegin()
         {
             NovelRunner runner = CreateRunner("label start\nwait 1\n");

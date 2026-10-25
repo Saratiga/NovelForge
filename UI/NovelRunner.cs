@@ -131,7 +131,7 @@ namespace NovelForge.UI
                 Localization = localizationJson != null ? LocalizationTable.FromJson(localizationJson.text) : null,
                 Reading = reading,
                 Progress = Progress,
-                OnBeforeChoice = () => BeforeChoice?.Invoke(),
+                OnBeforeChoice = RaiseBeforeChoice,
             };
             if (dialogue != null)
                 dialogue.Reading = reading;
@@ -144,6 +144,19 @@ namespace NovelForge.UI
                 _ = Settings;
             else
                 ApplySettings();
+        }
+
+        // A failing subscriber (an autosave on a full disk) must not leave the player stuck before the options.
+        private void RaiseBeforeChoice()
+        {
+            try
+            {
+                BeforeChoice?.Invoke();
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"NovelForge: a BeforeChoice handler failed — {e.Message}");
+            }
         }
 
         private void ApplySettings()
