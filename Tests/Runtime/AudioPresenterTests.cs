@@ -315,5 +315,124 @@ namespace NovelForge.Runtime.Tests
 
             Assert.LessOrEqual(presenter.musicSourceB.volume, 0.5f + 0.001f);
         }
+            [Test]
+        public void MusicVolume_AppliesAfterCrossfade()
+        {
+            var presenter = CreatePresenter(LibraryWith("theme_calm"), new FakeDeltaTimeSource { DeltaTime = 1f });
+            presenter.MusicVolume = 0.5f;
+
+            CoroutineTestUtil.RunToCompletion(presenter.PlayMusic("theme_calm"));
+
+            Assert.AreEqual(0.5f, presenter.musicSourceB.volume, 0.001f);
+        }
+
+        [Test]
+        public void MusicVolume_HalfwayThroughCrossfade_IsScaled()
+        {
+            var presenter = CreatePresenter(LibraryWith("theme_calm"), new FakeDeltaTimeSource { DeltaTime = 0.05f });
+            presenter.MusicVolume = 0.5f;
+
+            var routine = presenter.PlayMusic("theme_calm");
+            routine.MoveNext();
+
+            Assert.AreEqual(0.25f, presenter.musicSourceB.volume, 0.001f);
+        }
+
+        [Test]
+        public void MusicVolume_ChangeWhilePlaying_AppliesAtOnce()
+        {
+            var presenter = CreatePresenterPlaying("theme_calm", new FakeDeltaTimeSource { DeltaTime = 1f }, out _);
+
+            presenter.MusicVolume = 0.25f;
+
+            Assert.AreEqual(0.25f, presenter.musicSourceB.volume, 0.001f);
+        }
+
+        [Test]
+        public void VolumeChangeDuringCrossfade_EndsAtNewVolume()
+        {
+            var time = new FakeDeltaTimeSource { DeltaTime = 0.05f };
+            var presenter = CreatePresenter(LibraryWith("theme_calm"), time);
+            var routine = presenter.PlayMusic("theme_calm");
+            routine.MoveNext();
+
+            presenter.MusicVolume = 0.3f;
+            Assert.AreEqual(0.15f, presenter.musicSourceB.volume, 0.001f);
+            CoroutineTestUtil.RunToCompletion(routine);
+
+            Assert.AreEqual(0.3f, presenter.musicSourceB.volume, 0.001f);
+        }
+
+        [Test]
+        public void VolumeChangeDuringStop_FadeFollowsNewVolume()
+        {
+            var presenter = CreatePresenterPlaying("theme_calm", new FakeDeltaTimeSource { DeltaTime = 0.05f }, out _);
+            var routine = presenter.StopMusic();
+            routine.MoveNext();
+
+            presenter.MusicVolume = 0.4f;
+
+            Assert.AreEqual(0.2f, presenter.musicSourceB.volume, 0.001f);
+        }
+
+        [Test]
+        public void StopMusic_ResetsToVolumeNotOne()
+        {
+            var presenter = CreatePresenterPlaying("theme_calm", new FakeDeltaTimeSource { DeltaTime = 1f }, out _);
+            presenter.MusicVolume = 0.6f;
+
+            CoroutineTestUtil.RunToCompletion(presenter.StopMusic());
+
+            Assert.AreEqual(0.6f, presenter.musicSourceA.volume, 0.001f);
+            Assert.AreEqual(0.6f, presenter.musicSourceB.volume, 0.001f);
+        }
+
+        [Test]
+        public void ResetView_KeepsVolume()
+        {
+            var presenter = CreatePresenterPlaying("theme_calm", new FakeDeltaTimeSource { DeltaTime = 1f }, out _);
+            presenter.MusicVolume = 0.6f;
+
+            presenter.ResetView();
+
+            Assert.AreEqual(0.6f, presenter.MusicVolume);
+            Assert.AreEqual(0.6f, presenter.musicSourceA.volume, 0.001f);
+            Assert.AreEqual(0.6f, presenter.musicSourceB.volume, 0.001f);
+        }
+
+        [Test]
+        public void Volumes_Clamped()
+        {
+            var presenter = CreatePresenter(CreateLibrary(), new FakeDeltaTimeSource { DeltaTime = 1f });
+
+            presenter.MusicVolume = 2f;
+            presenter.SfxVolume = -1f;
+
+            Assert.AreEqual(1f, presenter.MusicVolume);
+            Assert.AreEqual(0f, presenter.SfxVolume);
+        }
+
+        [Test]
+        public void SfxVolume_AppliesToVoices()
+        {
+            var library = CreateLibrary();
+            library.sfxClips = new[] { new AudioLibrary.Entry { id = "door_open", clip = CreateClip("door") } };
+            var presenter = CreatePresenter(library, new FakeDeltaTimeSource { DeltaTime = 0.001f });
+            presenter.SfxVolume = 0.4f;
+
+            var routine = presenter.PlaySfx("door_open");
+            routine.MoveNext();
+            Assert.AreEqual(0.4f, presenter.SfxVoicesForTesting[0].volume, 0.001f);
+
+            presenter.SfxVolume = 0.7f;
+            Assert.AreEqual(0.7f, presenter.SfxVoicesForTesting[0].volume, 0.001f);
+        }
+
+        private static AudioLibrary LibraryWith(string trackId)
+        {
+            var library = CreateLibrary();
+            library.musicTracks = new[] { new AudioLibrary.Entry { id = trackId, clip = CreateClip(trackId) } };
+            return library;
+        }
     }
 }
