@@ -68,6 +68,12 @@ namespace NovelForge.UI
         /// </summary>
         public ITimingPresenter Timing { get; set; } = new UnityTimingPresenter();
         public event Action OnFinished;
+        /// <summary>
+        /// Raised when the story reaches a choice, before the options show; the place an autosave belongs.
+        /// </summary>
+        public event Action BeforeChoice;
+        /// <summary>True from <see cref="Begin"/> until the run ends, <see cref="Stop"/> or the next Prepare.</summary>
+        public bool IsRunning { get; private set; }
 
         private ReadLog _readLog;
         private NovelSettings _settings;
@@ -79,6 +85,7 @@ namespace NovelForge.UI
             // A run still in progress (restart or load mid-story) must not keep drawing over
             // the new one or waiting on its choice buttons.
             StopAllCoroutines();
+            IsRunning = false;
             Context = null;
             Playback = null;
 
@@ -124,6 +131,7 @@ namespace NovelForge.UI
                 Localization = localizationJson != null ? LocalizationTable.FromJson(localizationJson.text) : null,
                 Reading = reading,
                 Progress = Progress,
+                OnBeforeChoice = () => BeforeChoice?.Invoke(),
             };
             if (dialogue != null)
                 dialogue.Reading = reading;
@@ -169,7 +177,11 @@ namespace NovelForge.UI
                 Begin();
         }
 
-        public void Stop() => StopAllCoroutines();
+        public void Stop()
+        {
+            StopAllCoroutines();
+            IsRunning = false;
+        }
 
         // Android may kill a backgrounded game without another callback, so the read log is written on pause.
         internal void OnApplicationPause(bool paused)
@@ -196,11 +208,13 @@ namespace NovelForge.UI
 
         internal IEnumerator RunAndNotify()
         {
+            IsRunning = true;
             yield return Context.Scene.Replay(Context, routine => StartCoroutine(routine));
             yield return Playback.RunAll();
             // Skip ends with the story, so a toggle does not stay lit over the ending or the title.
             if (Context.Reading != null && Context.Reading.Mode == ReadingMode.Skip)
                 Context.Reading.Mode = ReadingMode.Normal;
+            IsRunning = false;
             OnFinished?.Invoke();
         }
     }

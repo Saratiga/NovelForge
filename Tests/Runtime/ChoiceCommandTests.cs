@@ -81,5 +81,29 @@ namespace NovelForge.Runtime.Tests
 
             CollectionAssert.AreEqual(new[] { "Хорошо, спасибо!", "Not great..." }, choices.Calls[0]);
         }
+
+        [Test]
+        public void BeforeChoice_RaisedAfterSkipReset_BeforeOptions()
+        {
+            var choices = new RecordingChoicePresenter();
+            var reading = new ReadingState("story", new ReadLog(new MemoryReadLogStorage())) { Mode = ReadingMode.Skip };
+            var context = new StoryContext { Choices = choices, Reading = reading, Dialogue = new RecordingDialoguePresenter() };
+            NovelScript script = new ScriptCompiler().Compile("label start\n> Hi\nchoice\n\"A\" -> a\nlabel a\n> A\n");
+            var playback = new PlaybackController(script, context);
+            ReadingMode modeInCallback = ReadingMode.Skip;
+            int shownInCallback = -1, indexInCallback = -1;
+            context.OnBeforeChoice = () =>
+            {
+                modeInCallback = reading.Mode;
+                shownInCallback = choices.Calls.Count;
+                indexInCallback = playback.CurrentIndex;
+            };
+
+            CoroutineTestUtil.RunToCompletion(playback.RunAll());
+
+            Assert.That(modeInCallback, Is.EqualTo(ReadingMode.Normal));
+            Assert.That(shownInCallback, Is.EqualTo(0));
+            Assert.That(indexInCallback, Is.EqualTo(1));
+        }
     }
 }
