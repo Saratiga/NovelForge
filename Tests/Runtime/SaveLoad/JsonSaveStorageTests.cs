@@ -28,6 +28,39 @@ namespace NovelForge.Runtime.Tests
         private JsonSaveStorage CreateStorage() => new JsonSaveStorage(_directory);
 
         [Test]
+        public void FailedWrite_KeepsThePreviousSave()
+        {
+            var storage = CreateStorage();
+            storage.Save("slot", new SaveData { ScriptId = "first" });
+            storage.WriteText = (path, text) =>
+            {
+                File.WriteAllText(path, "{");
+                throw new IOException("disk full");
+            };
+
+            LogAssert.Expect(LogType.Error, new Regex("NovelForge: could not write save slot 'slot'"));
+            bool saved = storage.Save("slot", new SaveData { ScriptId = "second" });
+
+            Assert.That(saved, Is.False);
+            SaveLoadResult result = CreateStorage().Load("slot");
+            Assert.That(result.Status, Is.EqualTo(SaveLoadStatus.Success));
+            Assert.That(result.Data.ScriptId, Is.EqualTo("first"));
+            Assert.That(Directory.GetFiles(_directory), Has.Length.EqualTo(1));
+        }
+
+        [Test]
+        public void Save_OverExistingSlot_LeavesOnlyTheSlotFile()
+        {
+            var storage = CreateStorage();
+            storage.Save("slot", new SaveData { ScriptId = "first" });
+
+            storage.Save("slot", new SaveData { ScriptId = "second" });
+
+            Assert.That(storage.Load("slot").Data.ScriptId, Is.EqualTo("second"));
+            Assert.That(Directory.GetFiles(_directory), Has.Length.EqualTo(1));
+        }
+
+        [Test]
         public void Save_ThenLoad_ReturnsSuccessWithEquivalentData()
         {
             var storage = CreateStorage();

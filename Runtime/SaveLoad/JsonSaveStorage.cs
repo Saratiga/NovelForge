@@ -10,6 +10,8 @@ namespace NovelForge.Runtime
         public const int CurrentSchemaVersion = 2;
 
         private readonly string _directory;
+        // How a file is written; tests swap it to fail midway.
+        internal Action<string, string> WriteText = File.WriteAllText;
 
         public JsonSaveStorage() : this(Application.persistentDataPath)
         {
@@ -23,16 +25,33 @@ namespace NovelForge.Runtime
         public bool Save(string slotId, SaveData data)
         {
             data.SchemaVersion = CurrentSchemaVersion;
+            string path = PathFor(slotId);
+            string temporary = path + ".tmp";
             try
             {
                 Directory.CreateDirectory(_directory);
-                File.WriteAllText(PathFor(slotId), JsonConvert.SerializeObject(data));
+                // Written beside the slot and swapped in whole: a write that fails or is killed midway (an autosave
+                // on quit, a full disk) leaves the previous save as it was.
+                WriteText(temporary, JsonConvert.SerializeObject(data));
+                if (File.Exists(path))
+                    File.Replace(temporary, path, null);
+                else
+                    File.Move(temporary, path);
                 return true;
             }
             // An autosave on pause or quit must never throw; the caller learns from the result.
             catch (Exception e)
             {
                 Debug.LogError($"NovelForge: could not write save slot '{slotId}' — {e.Message}");
+                try
+                {
+                    if (File.Exists(temporary))
+                        File.Delete(temporary);
+                }
+                catch (Exception)
+                {
+                    // Only a leftover .tmp file; the slot itself is untouched.
+                }
                 return false;
             }
         }
