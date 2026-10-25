@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using NovelForge.Runtime;
+using NovelForge.Runtime.Tests;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -11,73 +13,108 @@ namespace NovelForge.UI.Tests
 {
     public class SaveLoadViewTests
     {
-        private readonly List<GameObject> _spawned = new();
+        private const string Source = "label start\n> A\n> B\nreturn\n";
+        private readonly List<UnityEngine.Object> _spawned = new();
         private string _directory;
+        private NovelRunner _runner;
+        private NovelScriptAsset _story;
+        private JsonSaveStorage _storage;
+
+        private class FakeThumbnails : ISaveThumbnailSource
+        {
+            public byte[] Bytes;
+            public byte[] Capture() => Bytes;
+        }
 
         [SetUp]
         public void SetUp()
         {
-            _directory = Path.Combine(Path.GetTempPath(), "NovelForgeSaveLoadViewTests_" + System.Guid.NewGuid());
+            _directory = Path.Combine(Path.GetTempPath(), "NovelForgeSaveLoadViewTests_" + Guid.NewGuid());
+            _storage = new JsonSaveStorage(_directory);
+            var go = new GameObject("NovelRunner");
+            _spawned.Add(go);
+            _runner = go.AddComponent<NovelRunner>();
+            _runner.ReadLogStorage = new MemoryReadLogStorage();
+            _runner.SettingsStorage = new MemorySettingsStorage();
+            _runner.ProgressStorage = new MemoryProgressStorage();
+            _story = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            _story.name = "story";
+            _story.Source = Source;
+            _spawned.Add(_story);
+            _runner.Prepare(_story);
         }
 
         [TearDown]
         public void TearDown()
         {
-            foreach (var go in _spawned)
-                Object.DestroyImmediate(go);
+            foreach (var spawned in _spawned)
+            {
+                if (spawned != null)
+                    UnityEngine.Object.DestroyImmediate(spawned);
+            }
             _spawned.Clear();
 
             if (Directory.Exists(_directory))
                 Directory.Delete(_directory, recursive: true);
         }
 
-        private (Button button, TMP_Text label) CreateSlotWidgets(string name)
+        private NovelSaves Saves(string scriptId = "test-script", ISaveThumbnailSource thumbnails = null) =>
+            new(_runner, _story, _storage, scriptId, thumbnails);
+
+        private SaveLoadView.SlotUI CreateSlot(string slotId, bool loadOnly = false, bool withExtras = false)
         {
-            var go = new GameObject(name);
+            var go = new GameObject($"Slot_{slotId}");
             _spawned.Add(go);
             var button = go.AddComponent<Button>();
             var labelGo = new GameObject("Label");
-            _spawned.Add(labelGo);
             labelGo.transform.SetParent(go.transform);
-            var label = labelGo.AddComponent<TextMeshProUGUI>();
-            return (button, label);
+            var slot = new SaveLoadView.SlotUI
+            {
+                slotId = slotId,
+                button = button,
+                label = labelGo.AddComponent<TextMeshProUGUI>(),
+                loadOnly = loadOnly,
+            };
+            if (withExtras)
+            {
+                var dateGo = new GameObject("Date");
+                dateGo.transform.SetParent(go.transform);
+                slot.date = dateGo.AddComponent<TextMeshProUGUI>();
+                var imageGo = new GameObject("Thumbnail");
+                imageGo.transform.SetParent(go.transform);
+                slot.thumbnail = imageGo.AddComponent<RawImage>();
+            }
+            return slot;
         }
 
-        private SaveLoadController CreateController()
-        {
-            var storage = new JsonSaveStorage(_directory);
-            var script = new ScriptCompiler().Compile("label start\nreturn\n");
-            var context = new StoryContext();
-            var playback = new PlaybackController(script, context);
-            return new SaveLoadController(playback, context, "test-script", storage);
-        }
-
-        private SaveLoadView CreateView(out SaveLoadController controller, params string[] slotIds)
+        private SaveLoadView CreateView(NovelSaves saves, params SaveLoadView.SlotUI[] slots)
         {
             var go = new GameObject("SaveLoadView");
             _spawned.Add(go);
             var view = go.AddComponent<SaveLoadView>();
-
             var statusGo = new GameObject("StatusText");
-            _spawned.Add(statusGo);
+            statusGo.transform.SetParent(go.transform);
             view.statusText = statusGo.AddComponent<TextMeshProUGUI>();
-
-            view.slots = new SaveLoadView.SlotUI[slotIds.Length];
-            for (int i = 0; i < slotIds.Length; i++)
-            {
-                (Button button, TMP_Text label) = CreateSlotWidgets($"Slot_{slotIds[i]}");
-                view.slots[i] = new SaveLoadView.SlotUI { slotId = slotIds[i], button = button, label = label };
-            }
-
-            controller = CreateController();
-            view.Initialize(controller);
+            view.slots = slots;
+            view.Initialize(saves);
             return view;
+        }
+
+        private SaveLoadView CreateView(params string[] slotIds) =>
+            CreateView(Saves(), Array.ConvertAll(slotIds, id => CreateSlot(id)));
+
+        private static byte[] Jpeg(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            byte[] bytes = texture.EncodeToJPG(75);
+            UnityEngine.Object.DestroyImmediate(texture);
+            return bytes;
         }
 
         [Test]
         public void ShowLoadMode_OnEmptyStorage_AllSlotsShowEmptyAndAreNotInteractable()
         {
-            var view = CreateView(out _, "slot1", "slot2");
+            var view = CreateView("slot1", "slot2");
 
             view.ShowLoadMode();
 
@@ -90,7 +127,7 @@ namespace NovelForge.UI.Tests
         [Test]
         public void ShowSaveMode_AllSlotsAreInteractable_RegardlessOfOccupancy()
         {
-            var view = CreateView(out _, "slot1", "slot2");
+            var view = CreateView("slot1", "slot2");
 
             view.ShowSaveMode();
 
@@ -101,23 +138,46 @@ namespace NovelForge.UI.Tests
         [Test]
         public void ClickingSlotInSaveMode_SavesAndRefreshesToOccupied_RaisesOnSaveCompleted()
         {
-            var view = CreateView(out SaveLoadController controller, "slot1");
+            var view = CreateView("slot1");
             view.ShowSaveMode();
             bool saveCompleted = false;
             view.OnSaveCompleted += () => saveCompleted = true;
 
             view.slots[0].button.onClick.Invoke();
 
-            Assert.IsTrue(controller.SlotExists("slot1"));
+            Assert.IsTrue(_storage.SlotExists("slot1"));
             Assert.AreEqual("Occupied", view.slots[0].label.text);
             Assert.IsTrue(saveCompleted);
         }
 
         [Test]
+        public void SaveFailure_KeepsPanelOpen()
+        {
+            File.WriteAllText(_directory, "a file where the directory should be");
+            try
+            {
+                var view = CreateView("slot1");
+                view.ShowSaveMode();
+                bool saveCompleted = false;
+                view.OnSaveCompleted += () => saveCompleted = true;
+
+                LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("NovelForge: could not write save slot"));
+                view.slots[0].button.onClick.Invoke();
+
+                Assert.IsFalse(saveCompleted);
+            }
+            finally
+            {
+                File.Delete(_directory);
+            }
+        }
+
+        [Test]
         public void ClickingOccupiedSlotInLoadMode_RaisesOnLoadSucceeded()
         {
-            var view = CreateView(out SaveLoadController controller, "slot1");
-            controller.SaveTo("slot1");
+            NovelSaves saves = Saves();
+            saves.Save("slot1");
+            var view = CreateView(saves, CreateSlot("slot1"));
             view.ShowLoadMode();
             bool loadSucceeded = false;
             view.OnLoadSucceeded += () => loadSucceeded = true;
@@ -130,13 +190,9 @@ namespace NovelForge.UI.Tests
         [Test]
         public void ClickingSlotInLoadMode_Incompatible_SetsStatusText_DoesNotRaiseOnLoadSucceeded()
         {
-            // A slot whose file exists but has the wrong SchemaVersion: SlotExists is still
-            // true (the file is there), so the button stays interactable — this exercises
-            // the Incompatible branch specifically, not the disabled-button short-circuit
-            // that ShowLoadMode_OnEmptyStorage already covers for a truly empty slot.
             Directory.CreateDirectory(_directory);
             File.WriteAllText(Path.Combine(_directory, "slot1.json"), "{\"SchemaVersion\":999,\"ScriptId\":\"x\"}");
-            var view = CreateView(out _, "slot1");
+            var view = CreateView("slot1");
             view.ShowLoadMode();
             bool loadSucceeded = false;
             view.OnLoadSucceeded += () => loadSucceeded = true;
@@ -150,11 +206,8 @@ namespace NovelForge.UI.Tests
         [Test]
         public void SlotLabelsAndMessagesComeFromTheConfiguredTexts()
         {
-            var storage = new JsonSaveStorage(_directory);
-            var script = new ScriptCompiler().Compile("label start\nreturn\n");
-            var otherContext = new StoryContext();
-            new SaveLoadController(new PlaybackController(script, otherContext), otherContext, "other-story", storage).SaveTo("slot1");
-            var view = CreateView(out _, "slot1", "slot2");
+            Saves("other-story").Save("slot1");
+            var view = CreateView("slot1", "slot2");
             view.texts = new SaveLoadView.Texts
             {
                 empty = "Пусто",
@@ -175,11 +228,8 @@ namespace NovelForge.UI.Tests
         [Test]
         public void LoadMode_ScriptMismatch_ShowsDifferentStoryMessage()
         {
-            var storage = new JsonSaveStorage(_directory);
-            var script = new ScriptCompiler().Compile("label start\nreturn\n");
-            var otherContext = new StoryContext();
-            new SaveLoadController(new PlaybackController(script, otherContext), otherContext, "other-story", storage).SaveTo("slot1");
-            var view = CreateView(out _, "slot1");
+            Saves("other-story").Save("slot1");
+            var view = CreateView("slot1");
             view.ShowLoadMode();
             bool loadSucceeded = false;
             view.OnLoadSucceeded += () => loadSucceeded = true;
@@ -197,10 +247,146 @@ namespace NovelForge.UI.Tests
             _spawned.Add(go);
             var view = go.AddComponent<SaveLoadView>();
             view.slots = new[] { new SaveLoadView.SlotUI { slotId = "slot1", button = null, label = null } };
-            view.Initialize(CreateController());
+            view.Initialize(Saves());
 
             LogAssert.Expect(LogType.Error, "NovelForge: SaveLoadView slot 'slot1' is missing button/label — skipping.");
             Assert.DoesNotThrow(() => view.ShowLoadMode());
+        }
+
+        [Test]
+        public void Date_ShownInLocalTime()
+        {
+            NovelSaves saves = Saves();
+            saves.Save("slot1");
+            DateTime savedAt = _storage.Load("slot1").Data.SavedAtUtc.Value;
+            var view = CreateView(saves, CreateSlot("slot1", withExtras: true), CreateSlot("slot2", withExtras: true));
+
+            view.ShowLoadMode();
+
+            Assert.AreEqual(savedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), view.slots[0].date.text);
+            Assert.AreEqual(string.Empty, view.slots[1].date.text);
+        }
+
+        [Test]
+        public void UndatedOldSave_ShowsNoDate()
+        {
+            NovelSaves saves = Saves();
+            saves.Save("slot1");
+            SaveData old = _storage.Load("slot1").Data;
+            old.SavedAtUtc = null;
+            _storage.Save("slot1", old);
+            var view = CreateView(saves, CreateSlot("slot1", withExtras: true));
+
+            view.ShowLoadMode();
+
+            Assert.AreEqual(string.Empty, view.slots[0].date.text);
+            Assert.AreEqual("Occupied", view.slots[0].label.text);
+        }
+
+        [Test]
+        public void Thumbnail_ShownAndReplaced()
+        {
+            NovelSaves saves = Saves(thumbnails: new FakeThumbnails { Bytes = Jpeg(320, 180) });
+            saves.Save("slot1");
+            var view = CreateView(saves, CreateSlot("slot1", withExtras: true), CreateSlot("slot2", withExtras: true));
+
+            view.ShowLoadMode();
+            Texture first = view.slots[0].thumbnail.texture;
+            Assert.IsNotNull(first);
+            Assert.AreEqual(320, first.width);
+            Assert.IsTrue(view.slots[0].thumbnail.gameObject.activeSelf);
+            Assert.IsFalse(view.slots[1].thumbnail.gameObject.activeSelf);
+
+            view.ShowLoadMode();
+
+            Assert.IsTrue(first == null, "the previous thumbnail texture is destroyed on refresh");
+            Assert.IsNotNull(view.slots[0].thumbnail.texture);
+        }
+
+        [Test]
+        public void LoadOnly_DisabledInSaveMode_EnabledInLoadModeWhenOccupied()
+        {
+            NovelSaves saves = Saves();
+            saves.Save("auto");
+            var view = CreateView(saves, CreateSlot("auto", loadOnly: true), CreateSlot("quick", loadOnly: true));
+
+            view.ShowSaveMode();
+            Assert.IsFalse(view.slots[0].button.interactable);
+            Assert.IsFalse(view.slots[1].button.interactable);
+
+            view.ShowLoadMode();
+            Assert.IsTrue(view.slots[0].button.interactable);
+            Assert.IsFalse(view.slots[1].button.interactable);
+            Assert.AreEqual("Autosave", view.slots[0].label.text);
+            Assert.AreEqual("Empty", view.slots[1].label.text);
+        }
+
+        [Test]
+        public void QuickSlot_UsesQuickLabel()
+        {
+            NovelSaves saves = Saves();
+            saves.Save("quick");
+            var view = CreateView(saves, CreateSlot("quick", loadOnly: true));
+
+            view.ShowLoadMode();
+
+            Assert.AreEqual("Quicksave", view.slots[0].label.text);
+        }
+
+        private SaveLoadView ViewWithChangedSlot(out NovelSaves saves)
+        {
+            saves = Saves();
+            saves.Save("slot1");
+            saves.Save("slot2");
+            _story.Source = Source.Replace("> A", "> Alpha");
+            return CreateView(saves, CreateSlot("slot1"), CreateSlot("slot2"));
+        }
+
+        [Test]
+        public void ScriptChanged_FirstClickWarns_SecondLoads()
+        {
+            var view = ViewWithChangedSlot(out _);
+            view.ShowLoadMode();
+            int loads = 0;
+            view.OnLoadSucceeded += () => loads++;
+
+            view.slots[0].button.onClick.Invoke();
+            Assert.AreEqual(0, loads);
+            Assert.AreEqual(SaveLoadView.Texts.English.scriptChanged, view.statusText.text);
+
+            view.slots[0].button.onClick.Invoke();
+            Assert.AreEqual(1, loads);
+        }
+
+        [Test]
+        public void ScriptChanged_OtherSlotClearsPending()
+        {
+            var view = ViewWithChangedSlot(out _);
+            view.ShowLoadMode();
+            int loads = 0;
+            view.OnLoadSucceeded += () => loads++;
+
+            view.slots[0].button.onClick.Invoke();
+            view.slots[1].button.onClick.Invoke();
+            view.slots[0].button.onClick.Invoke();
+
+            Assert.AreEqual(0, loads);
+        }
+
+        [Test]
+        public void Reopen_ClearsPending()
+        {
+            var view = ViewWithChangedSlot(out _);
+            view.ShowLoadMode();
+            int loads = 0;
+            view.OnLoadSucceeded += () => loads++;
+
+            view.slots[0].button.onClick.Invoke();
+            view.ShowLoadMode();
+            view.slots[0].button.onClick.Invoke();
+
+            Assert.AreEqual(0, loads);
+            Assert.AreEqual(SaveLoadView.Texts.English.scriptChanged, view.statusText.text);
         }
     }
 }
