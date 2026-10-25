@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -19,11 +20,21 @@ namespace NovelForge.Runtime
             _directory = directory;
         }
 
-        public void Save(string slotId, SaveData data)
+        public bool Save(string slotId, SaveData data)
         {
             data.SchemaVersion = CurrentSchemaVersion;
-            Directory.CreateDirectory(_directory);
-            File.WriteAllText(PathFor(slotId), JsonConvert.SerializeObject(data));
+            try
+            {
+                Directory.CreateDirectory(_directory);
+                File.WriteAllText(PathFor(slotId), JsonConvert.SerializeObject(data));
+                return true;
+            }
+            // An autosave on pause or quit must never throw; the caller learns from the result.
+            catch (Exception e)
+            {
+                Debug.LogError($"NovelForge: could not write save slot '{slotId}' — {e.Message}");
+                return false;
+            }
         }
 
         public SaveLoadResult Load(string slotId)
