@@ -110,6 +110,22 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void NewStorage_AfterAccess_LoadsFromIt()
+        {
+            NovelRunner runner = CreateRunner(Stored());
+            NovelSettings first = runner.Settings;
+            runner.Prepare();
+
+            runner.SettingsStorage = new MemorySettingsStorage { Initial = new SettingsData { MusicVolume = 0.25f } };
+
+            Assert.That(runner.Settings, Is.Not.SameAs(first));
+            Assert.That(runner.Settings.MusicVolume, Is.EqualTo(0.25f));
+            Assert.That(runner.audio.MusicVolume, Is.EqualTo(0.25f), "applied at once");
+            first.MusicVolume = 0.9f;
+            Assert.That(runner.audio.MusicVolume, Is.EqualTo(0.25f), "the old settings no longer drive the runner");
+        }
+
+        [Test]
         public void NoDialogueBox_NoErrors()
         {
             NovelRunner runner = CreateRunner(Stored());

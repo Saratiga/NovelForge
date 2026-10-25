@@ -41,6 +41,19 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void NewStorage_AfterAccess_LoadsFromIt()
+        {
+            NovelRunner runner = CreateRunner("label start\nend good\n");
+            PlayerProgress first = runner.Progress;
+            var storage = new MemoryProgressStorage { Initial = new ProgressData { Endings = new System.Collections.Generic.List<string> { "old" } } };
+
+            runner.ProgressStorage = storage;
+
+            Assert.That(runner.Progress, Is.Not.SameAs(first));
+            Assert.That(runner.Progress.HasEnding("old"), Is.True);
+        }
+
+        [Test]
         public void Runner_RecordsEnding()
         {
             NovelRunner runner = CreateRunner("label start\nend good\n");

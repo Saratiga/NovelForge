@@ -28,15 +28,36 @@ namespace NovelForge.UI
         /// </summary>
         public IReadLogStorage ReadLogStorage { get; set; }
         /// <summary>
-        /// Where player settings are kept; null means settings.json under persistentDataPath.
-        /// Read once, on the first access to <see cref="Settings"/>.
+        /// Where player settings are kept; null means settings.json under persistentDataPath. Read on the next access
+        /// to <see cref="Settings"/>: setting it drops settings loaded from the previous storage (views bound to them
+        /// need binding again).
         /// </summary>
-        public ISettingsStorage SettingsStorage { get; set; }
+        public ISettingsStorage SettingsStorage
+        {
+            get => _settingsStorage;
+            set
+            {
+                _settingsStorage = value;
+                if (_settings == null)
+                    return;
+                _settings.Changed -= ApplySettings;
+                _settings = null;
+                _ = Settings;
+            }
+        }
         /// <summary>
-        /// Where endings reached and CGs seen are kept; null means progress.json under persistentDataPath.
-        /// Read once, on the first access to <see cref="Progress"/>.
+        /// Where endings reached and CGs seen are kept; null means progress.json under persistentDataPath. Read on the
+        /// next access to <see cref="Progress"/>; a run already prepared keeps recording into the previous one.
         /// </summary>
-        public IProgressStorage ProgressStorage { get; set; }
+        public IProgressStorage ProgressStorage
+        {
+            get => _progressStorage;
+            set
+            {
+                _progressStorage = value;
+                _progress = null;
+            }
+        }
 
         /// <summary>
         /// Endings reached and CGs seen in any playthrough, loaded on first access so an endings screen works before
@@ -77,6 +98,8 @@ namespace NovelForge.UI
 
         private ReadLog _readLog;
         private NovelSettings _settings;
+        private ISettingsStorage _settingsStorage;
+        private IProgressStorage _progressStorage;
         private PlayerProgress _progress;
         private readonly ReadingDeltaTimeSource _fadeTime = new(new UnityDeltaTimeSource());
 
