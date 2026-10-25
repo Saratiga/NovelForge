@@ -32,6 +32,17 @@ namespace NovelForge.UI
         /// Read once, on the first access to <see cref="Settings"/>.
         /// </summary>
         public ISettingsStorage SettingsStorage { get; set; }
+        /// <summary>
+        /// Where endings reached and CGs seen are kept; null means progress.json under persistentDataPath.
+        /// Read once, on the first access to <see cref="Progress"/>.
+        /// </summary>
+        public IProgressStorage ProgressStorage { get; set; }
+
+        /// <summary>
+        /// Endings reached and CGs seen in any playthrough, loaded on first access so an endings screen works before
+        /// any Prepare. Every run records into it.
+        /// </summary>
+        public PlayerProgress Progress => _progress ??= new PlayerProgress(ProgressStorage ?? new JsonProgressStorage());
 
         /// <summary>
         /// The player's settings, loaded on first access (a title screen may show them before any Prepare).
@@ -60,6 +71,7 @@ namespace NovelForge.UI
 
         private ReadLog _readLog;
         private NovelSettings _settings;
+        private PlayerProgress _progress;
         private readonly ReadingDeltaTimeSource _fadeTime = new(new UnityDeltaTimeSource());
 
         public void Prepare(NovelScriptAsset scriptToPlay = null)
@@ -111,6 +123,7 @@ namespace NovelForge.UI
                 Timing = Timing,
                 Localization = localizationJson != null ? LocalizationTable.FromJson(localizationJson.text) : null,
                 Reading = reading,
+                Progress = Progress,
             };
             if (dialogue != null)
                 dialogue.Reading = reading;
