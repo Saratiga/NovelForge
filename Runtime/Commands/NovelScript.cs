@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace NovelForge.Runtime
@@ -9,16 +10,18 @@ namespace NovelForge.Runtime
 
         private readonly List<(int start, string name)> _labelsByStart = new();
         private readonly IReadOnlyList<int> _lines;
+        private readonly IReadOnlyList<string> _texts;
 
         public IReadOnlyList<Command> Commands { get; }
         public IReadOnlyDictionary<string, int> Labels { get; }
 
         public NovelScript(IReadOnlyList<Command> commands, IReadOnlyDictionary<string, int> labels,
-            IReadOnlyList<int> lines = null)
+            IReadOnlyList<int> lines = null, IReadOnlyList<string> commandTexts = null)
         {
             Commands = commands;
             Labels = labels;
             _lines = lines;
+            _texts = commandTexts;
 
             foreach (var pair in labels)
                 _labelsByStart.Add((pair.Value, pair.Key));
@@ -29,6 +32,58 @@ namespace NovelForge.Runtime
         // without line information.
         public int LineOf(int commandIndex) =>
             _lines != null && commandIndex >= 0 && commandIndex < _lines.Count ? _lines[commandIndex] : 0;
+
+        // A hash of what a saved position depends on: the source lines of the commands from the start of its label
+        // (command 0 before the first label) up to the position's command. Edits elsewhere, comments, blank lines
+        // and indentation leave it unchanged. Null when the script has no line texts, when the position does not
+        // resolve exactly, or for the finished position.
+        public string SegmentHash(ScriptPosition position)
+        {
+            if (_texts == null || position.Offset < 0 || position.Offset == FinishedOffset)
+                return null;
+
+            int start = 0, end = Commands.Count;
+            if (position.Label != null)
+            {
+                if (!Labels.TryGetValue(position.Label, out start))
+                    return null;
+            }
+            foreach (var entry in _labelsByStart)
+            {
+                if (entry.start > start)
+                {
+                    end = entry.start;
+                    break;
+                }
+            }
+            if (position.Label == null && _labelsByStart.Count > 0)
+                end = _labelsByStart[0].start;
+
+            int index = start + position.Offset;
+            if (index >= end || index >= _texts.Count)
+                return null;
+
+            var segment = new StringBuilder();
+            for (int i = start; i <= index; i++)
+            {
+                if (i > start)
+                    segment.Append('\n');
+                segment.Append(_texts[i]);
+            }
+            return Fnv1a64Hex(segment.ToString());
+        }
+
+        // FNV-1a, 64 bits, over UTF-8; string.GetHashCode differs between runs.
+        internal static string Fnv1a64Hex(string text)
+        {
+            ulong hash = 14695981039346656037UL;
+            foreach (byte b in Encoding.UTF8.GetBytes(text))
+            {
+                hash ^= b;
+                hash *= 1099511628211UL;
+            }
+            return hash.ToString("x16");
+        }
 
         public ScriptPosition ToPosition(int commandIndex)
         {
