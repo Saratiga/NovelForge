@@ -28,6 +28,14 @@ namespace NovelForge.UI
                 AdvanceInput = new ButtonAdvanceInputSource(advanceButton);
         }
 
+        // Typing and auto timings from the player's settings; they replace the values set in the Inspector.
+        public void ApplySpeeds(float secondsPerCharacter, float autoDelaySeconds, float autoSecondsPerCharacter)
+        {
+            this.secondsPerCharacter = secondsPerCharacter;
+            this.autoDelaySeconds = autoDelaySeconds;
+            this.autoSecondsPerCharacter = autoSecondsPerCharacter;
+        }
+
         public void ResetView()
         {
             if (nameText != null)

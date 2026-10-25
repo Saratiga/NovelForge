@@ -28,6 +28,30 @@ namespace NovelForge.UI
         /// </summary>
         public IReadLogStorage ReadLogStorage { get; set; }
         /// <summary>
+        /// Where player settings are kept; null means settings.json under persistentDataPath.
+        /// Read once, on the first access to <see cref="Settings"/>.
+        /// </summary>
+        public ISettingsStorage SettingsStorage { get; set; }
+
+        /// <summary>
+        /// The player's settings, loaded on first access (a title screen may show them before any Prepare).
+        /// Every change applies at once to the dialogue box, audio and reading state; every Prepare applies them again.
+        /// Full screen is left to the game and <see cref="SettingsView"/>.
+        /// </summary>
+        public NovelSettings Settings
+        {
+            get
+            {
+                if (_settings == null)
+                {
+                    _settings = NovelSettings.Load(SettingsStorage ?? new JsonSettingsStorage());
+                    _settings.Changed += ApplySettings;
+                    ApplySettings();
+                }
+                return _settings;
+            }
+        }
+        /// <summary>
         /// Timing presenter handed to the next <see cref="Prepare"/>; set it before calling Prepare.
         /// Null makes every <c>wait</c> command log an error and continue without waiting.
         /// </summary>
@@ -35,6 +59,7 @@ namespace NovelForge.UI
         public event Action OnFinished;
 
         private ReadLog _readLog;
+        private NovelSettings _settings;
         private readonly ReadingDeltaTimeSource _fadeTime = new(new UnityDeltaTimeSource());
 
         public void Prepare(NovelScriptAsset scriptToPlay = null)
@@ -93,6 +118,25 @@ namespace NovelForge.UI
             if (readingControls != null) readingControls.Bind(reading);
             if (readingKeyboard != null) readingKeyboard.Bind(reading);
             Playback = new PlaybackController(compiled, Context);
+            // Settings exist before this run's reading state, which starts with the player's skip choice.
+            if (_settings == null)
+                _ = Settings;
+            else
+                ApplySettings();
+        }
+
+        private void ApplySettings()
+        {
+            NovelSettings settings = _settings;
+            if (dialogue != null && dialogue.dialogueBox != null)
+                dialogue.dialogueBox.ApplySpeeds(settings.SecondsPerCharacter, settings.AutoDelaySeconds, settings.AutoSecondsPerCharacter);
+            if (audio != null)
+            {
+                audio.MusicVolume = settings.MusicVolume;
+                audio.SfxVolume = settings.SfxVolume;
+            }
+            if (Context?.Reading != null)
+                Context.Reading.SkipUnread = settings.SkipUnread;
         }
 
         public void Begin()
