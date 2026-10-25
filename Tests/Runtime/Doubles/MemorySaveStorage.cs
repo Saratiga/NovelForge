@@ -20,10 +20,20 @@ namespace NovelForge.Runtime.Tests
             return true;
         }
 
-        public SaveLoadResult Load(string slotId) =>
-            Slots.TryGetValue(slotId, out string json)
-                ? new SaveLoadResult { Status = SaveLoadStatus.Success, Data = JsonConvert.DeserializeObject<SaveData>(json) }
-                : new SaveLoadResult { Status = SaveLoadStatus.NotFound };
+        // Like JsonSaveStorage: a slot that does not parse is Incompatible, without data.
+        public SaveLoadResult Load(string slotId)
+        {
+            if (!Slots.TryGetValue(slotId, out string json))
+                return new SaveLoadResult { Status = SaveLoadStatus.NotFound };
+            try
+            {
+                return new SaveLoadResult { Status = SaveLoadStatus.Success, Data = JsonConvert.DeserializeObject<SaveData>(json) };
+            }
+            catch (JsonException)
+            {
+                return new SaveLoadResult { Status = SaveLoadStatus.Incompatible, FoundSchemaVersion = -1 };
+            }
+        }
 
         public bool SlotExists(string slotId) => Slots.ContainsKey(slotId);
 

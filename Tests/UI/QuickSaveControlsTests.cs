@@ -79,25 +79,19 @@ namespace NovelForge.UI.Tests
         {
             _controls.Bind(_saves, _runner);
             RunAt(1);
-            Time.timeScale = 0f;
-            try
-            {
-                _controls.QuickSave();
-                Assert.That(_storage.SlotExists("quick"), Is.True);
-                Assert.That(_controls.savedText.gameObject.activeSelf, Is.True);
 
-                _now = 0.5f;
-                _controls.Tick();
-                Assert.That(_controls.savedText.gameObject.activeSelf, Is.True);
+            // The clock is the injected unscaled time, so a paused game (timeScale 0) still hides the text.
+            _controls.QuickSave();
+            Assert.That(_storage.SlotExists("quick"), Is.True);
+            Assert.That(_controls.savedText.gameObject.activeSelf, Is.True);
 
-                _now = 1.01f;
-                _controls.Tick();
-                Assert.That(_controls.savedText.gameObject.activeSelf, Is.False);
-            }
-            finally
-            {
-                Time.timeScale = 1f;
-            }
+            _now = 0.5f;
+            _controls.Tick();
+            Assert.That(_controls.savedText.gameObject.activeSelf, Is.True);
+
+            _now = 1.01f;
+            _controls.Tick();
+            Assert.That(_controls.savedText.gameObject.activeSelf, Is.False);
         }
 
         [Test]

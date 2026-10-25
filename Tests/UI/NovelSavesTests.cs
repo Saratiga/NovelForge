@@ -182,6 +182,20 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void LatestSlot_SkipsCorruptAndOtherStorySlots()
+        {
+            var t = new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc);
+            _storage.Slots["corrupt"] = "{not json";
+            _storage.Put("other", new SaveData { ScriptId = "another-story", SavedAtUtc = t.AddDays(1) });
+            _storage.Put("old", new SaveData { ScriptId = "story" });
+            _storage.Put("dated", new SaveData { ScriptId = "story", SavedAtUtc = t });
+
+            Assert.That(Saves().LatestSlot(new[] { "corrupt", "other", "old" }), Is.EqualTo("old"));
+            Assert.That(Saves().LatestSlot(new[] { "corrupt", "other", "old", "dated" }), Is.EqualTo("dated"));
+            Assert.That(Saves().LatestSlot(new[] { "corrupt", "other" }), Is.Null);
+        }
+
+        [Test]
         public void CompilesOncePerSource()
         {
             NovelSaves saves = Saves();
