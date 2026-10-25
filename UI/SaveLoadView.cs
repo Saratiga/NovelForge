@@ -65,6 +65,7 @@ namespace NovelForge.UI
         // A slot whose script changed after it was saved: the next click on it loads anyway.
         private string _pendingChangedSlot;
         private readonly List<Texture2D> _thumbnails = new();
+        private bool _badDateFormatLogged;
 
         public void Initialize(NovelSaves saves)
         {
@@ -134,9 +135,26 @@ namespace NovelForge.UI
             if (slot.date == null)
                 return;
             DateTime? savedAt = data?.SavedAtUtc;
-            slot.date.text = savedAt == null
-                ? string.Empty
-                : savedAt.Value.ToLocalTime().ToString(Text(texts.dateFormat, Texts.English.dateFormat));
+            slot.date.text = savedAt == null ? string.Empty : FormatDate(savedAt.Value.ToLocalTime());
+        }
+
+        // A malformed format from the game must not break the panel: it falls back to the English one.
+        private string FormatDate(DateTime local)
+        {
+            string format = Text(texts.dateFormat, Texts.English.dateFormat);
+            try
+            {
+                return local.ToString(format);
+            }
+            catch (FormatException)
+            {
+                if (!_badDateFormatLogged)
+                {
+                    _badDateFormatLogged = true;
+                    Debug.LogWarning($"NovelForge: SaveLoadView date format '{format}' is not valid — using '{Texts.English.dateFormat}'.");
+                }
+                return local.ToString(Texts.English.dateFormat);
+            }
         }
 
         private void ShowThumbnail(SlotUI slot, SaveData data)

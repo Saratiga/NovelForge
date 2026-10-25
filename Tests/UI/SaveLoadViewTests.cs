@@ -268,6 +268,25 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void BadDateFormat_FallsBackAndWiresEverySlot()
+        {
+            NovelSaves saves = Saves();
+            saves.Save("slot1");
+            saves.Save("slot2");
+            DateTime savedAt = _storage.Load("slot1").Data.SavedAtUtc.Value;
+            var view = CreateView(saves, CreateSlot("slot1", withExtras: true), CreateSlot("slot2", withExtras: true));
+            view.texts = SaveLoadView.Texts.English;
+            view.texts.dateFormat = "%";
+
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("NovelForge: .*date format"));
+            view.ShowLoadMode();
+
+            Assert.AreEqual(savedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), view.slots[0].date.text);
+            Assert.AreEqual("Occupied", view.slots[1].label.text);
+            Assert.IsTrue(view.slots[1].button.interactable);
+        }
+
+        [Test]
         public void UndatedOldSave_ShowsNoDate()
         {
             NovelSaves saves = Saves();
