@@ -1,0 +1,100 @@
+using System;
+
+namespace NovelForge.Runtime
+{
+    // What the player chose in the settings screen, kept between launches. Speeds and volumes are 0..1;
+    // the 0.5 speed defaults give the dialogue box's own default timings.
+    public class NovelSettings
+    {
+        private readonly ISettingsStorage _storage;
+        private readonly SettingsData _data;
+
+        private NovelSettings(ISettingsStorage storage, SettingsData data)
+        {
+            _storage = storage;
+            _data = data;
+        }
+
+        public event Action Changed;
+
+        public static NovelSettings Load(ISettingsStorage storage)
+        {
+            SettingsData stored = storage?.Load();
+            var defaults = new SettingsData();
+            var data = new SettingsData
+            {
+                TextSpeed = Clamp(stored?.TextSpeed ?? defaults.TextSpeed, defaults.TextSpeed),
+                AutoSpeed = Clamp(stored?.AutoSpeed ?? defaults.AutoSpeed, defaults.AutoSpeed),
+                MusicVolume = Clamp(stored?.MusicVolume ?? defaults.MusicVolume, defaults.MusicVolume),
+                SfxVolume = Clamp(stored?.SfxVolume ?? defaults.SfxVolume, defaults.SfxVolume),
+                FullScreen = stored?.FullScreen ?? defaults.FullScreen,
+                SkipUnread = stored?.SkipUnread ?? defaults.SkipUnread,
+            };
+            return new NovelSettings(storage, data);
+        }
+
+        public float TextSpeed
+        {
+            get => _data.TextSpeed;
+            set => SetFloat(ref _data.TextSpeed, value);
+        }
+
+        public float AutoSpeed
+        {
+            get => _data.AutoSpeed;
+            set => SetFloat(ref _data.AutoSpeed, value);
+        }
+
+        public float MusicVolume
+        {
+            get => _data.MusicVolume;
+            set => SetFloat(ref _data.MusicVolume, value);
+        }
+
+        public float SfxVolume
+        {
+            get => _data.SfxVolume;
+            set => SetFloat(ref _data.SfxVolume, value);
+        }
+
+        public bool FullScreen
+        {
+            get => _data.FullScreen;
+            set => SetBool(ref _data.FullScreen, value);
+        }
+
+        public bool SkipUnread
+        {
+            get => _data.SkipUnread;
+            set => SetBool(ref _data.SkipUnread, value);
+        }
+
+        // At text speed 1 the line shows whole at once.
+        public float SecondsPerCharacter => 0.04f * (1f - TextSpeed);
+        public float AutoDelaySeconds => 2f * (1f - AutoSpeed);
+        public float AutoSecondsPerCharacter => 0.08f * (1f - AutoSpeed);
+
+        public void Save() => _storage?.Save(_data);
+
+        private void SetFloat(ref float field, float value)
+        {
+            float clamped = Clamp(value, field);
+            if (clamped == field)
+                return;
+            field = clamped;
+            Changed?.Invoke();
+        }
+
+        private void SetBool(ref bool field, bool value)
+        {
+            if (field == value)
+                return;
+            field = value;
+            Changed?.Invoke();
+        }
+
+        // NaN (a hand-edited file) keeps the fallback instead of poisoning every timing.
+        private static float Clamp(float value, float fallback) =>
+            float.IsNaN(value) ? fallback : Math.Clamp(value, 0f, 1f);
+    }
+}
