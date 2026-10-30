@@ -251,7 +251,11 @@ namespace NovelForge.Runtime
                 }
             }
 
-            return new NovelScript(commands, labels, commandLines);
+            // The trimmed source text of each command's line, for the segment hash a save checks its position with.
+            var commandTexts = new List<string>(commandLines.Count);
+            foreach (int line in commandLines)
+                commandTexts.Add(line >= 1 && line <= lines.Length ? lines[line - 1].Trim() : string.Empty);
+            return new NovelScript(commands, labels, commandLines, commandTexts);
         }
 
         private static Command Attach(Command command, ref string pendingComment)

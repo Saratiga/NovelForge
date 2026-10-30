@@ -12,6 +12,7 @@ namespace NovelForge.Runtime
         public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
         {
             context.Ending = EndingName;
+            context.Progress?.MarkEnding(EndingName);
             // Any index past the last command finishes playback, whatever the call stack holds.
             pointer.Current = int.MaxValue;
             yield break;

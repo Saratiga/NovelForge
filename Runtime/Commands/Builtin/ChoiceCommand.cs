@@ -33,6 +33,8 @@ namespace NovelForge.Runtime
             if (context.Reading?.Mode == ReadingMode.Skip)
                 context.Reading.Mode = ReadingMode.Normal;
 
+            context.OnBeforeChoice?.Invoke();
+
             int selected = -1;
             IReadOnlyList<string> texts = ResolveTexts(context);
             yield return context.Choices.PresentChoices(texts, i => selected = i);

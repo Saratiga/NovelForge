@@ -17,6 +17,9 @@ namespace NovelForge.Runtime
         public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
         {
             context.Scene.Cg = IsHide ? null : _cgId;
+            // Seen as soon as it is shown, skipping included; a load replays the scene without this command.
+            if (!IsHide)
+                context.Progress?.MarkCg(_cgId);
             if (context.Backgrounds == null)
             {
                 Debug.LogError("NovelForge: no IBackgroundPresenter wired — skipping CG.");

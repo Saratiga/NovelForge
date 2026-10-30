@@ -1,0 +1,218 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using NovelForge.Runtime;
+using NovelForge.Runtime.Tests;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace NovelForge.UI.Tests
+{
+    public class SettingsViewTests
+    {
+        private readonly List<GameObject> _spawned = new();
+        private MemorySettingsStorage _storage;
+        private NovelSettings _settings;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _storage = new MemorySettingsStorage
+            {
+                Initial = new SettingsData { TextSpeed = 0.25f, AutoSpeed = 0.75f, MusicVolume = 0.5f, SfxVolume = 0.4f, FullScreen = false, SkipUnread = true },
+            };
+            _settings = NovelSettings.Load(_storage);
+            SettingsView.IsDesktopOverride = true;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            SettingsView.IsDesktopOverride = null;
+            foreach (var go in _spawned)
+                Object.DestroyImmediate(go);
+            _spawned.Clear();
+        }
+
+        private T Control<T>(string name) where T : Component
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            _spawned.Add(go);
+            return go.AddComponent<T>();
+        }
+
+        private SettingsView FullView()
+        {
+            var go = new GameObject("Settings");
+            _spawned.Add(go);
+            var view = go.AddComponent<SettingsView>();
+            view.textSpeed = Control<Slider>("TextSpeed");
+            view.autoSpeed = Control<Slider>("AutoSpeed");
+            view.musicVolume = Control<Slider>("Music");
+            view.sfxVolume = Control<Slider>("Sfx");
+            view.fullScreen = Control<Toggle>("FullScreen");
+            view.skipUnread = Control<Toggle>("SkipUnread");
+            return view;
+        }
+
+        [Test]
+        public void Bind_ShowsCurrentValues()
+        {
+            SettingsView view = FullView();
+
+            view.Bind(_settings);
+
+            Assert.That(view.textSpeed.value, Is.EqualTo(0.25f));
+            Assert.That(view.autoSpeed.value, Is.EqualTo(0.75f));
+            Assert.That(view.musicVolume.value, Is.EqualTo(0.5f));
+            Assert.That(view.sfxVolume.value, Is.EqualTo(0.4f));
+            Assert.That(view.fullScreen.isOn, Is.False);
+            Assert.That(view.skipUnread.isOn, Is.True);
+        }
+
+        [Test]
+        public void Bind_DoesNotWriteSettings()
+        {
+            SettingsView view = FullView();
+            int changes = 0;
+            _settings.Changed += () => changes++;
+
+            view.Bind(_settings);
+
+            Assert.That(changes, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Bind_SetsSliderRangeToZeroOne()
+        {
+            SettingsView view = FullView();
+            view.musicVolume.minValue = 0f;
+            view.musicVolume.maxValue = 100f;
+            view.musicVolume.wholeNumbers = true;
+
+            view.Bind(_settings);
+
+            Assert.That(view.musicVolume.minValue, Is.EqualTo(0f));
+            Assert.That(view.musicVolume.maxValue, Is.EqualTo(1f));
+            Assert.That(view.musicVolume.wholeNumbers, Is.False);
+            Assert.That(view.musicVolume.value, Is.EqualTo(0.5f));
+        }
+
+        [Test]
+        public void SliderChange_WritesSetting()
+        {
+            SettingsView view = FullView();
+            view.Bind(_settings);
+
+            view.textSpeed.value = 0.9f;
+            view.autoSpeed.value = 0.1f;
+            view.musicVolume.value = 0.2f;
+            view.sfxVolume.value = 0.3f;
+
+            Assert.That(_settings.TextSpeed, Is.EqualTo(0.9f));
+            Assert.That(_settings.AutoSpeed, Is.EqualTo(0.1f));
+            Assert.That(_settings.MusicVolume, Is.EqualTo(0.2f));
+            Assert.That(_settings.SfxVolume, Is.EqualTo(0.3f));
+        }
+
+        [Test]
+        public void ToggleChange_WritesSetting()
+        {
+            SettingsView view = FullView();
+            view.Bind(_settings);
+
+            view.fullScreen.isOn = true;
+            view.skipUnread.isOn = false;
+
+            Assert.That(_settings.FullScreen, Is.True);
+            Assert.That(_settings.SkipUnread, Is.False);
+        }
+
+        [Test]
+        public void SettingsChangedElsewhere_ShownOnEnable()
+        {
+            SettingsView view = FullView();
+            view.Bind(_settings);
+            _settings.MusicVolume = 0.8f;
+
+            view.OnEnable();
+
+            Assert.That(view.musicVolume.value, Is.EqualTo(0.8f));
+        }
+
+        [Test]
+        public void Disable_SavesOnce()
+        {
+            SettingsView view = FullView();
+            view.Bind(_settings);
+
+            view.musicVolume.value = 0.1f;
+            view.musicVolume.value = 0.2f;
+            Assert.That(_storage.Saves, Is.Empty);
+
+            view.OnDisable();
+
+            Assert.That(_storage.Saves, Has.Count.EqualTo(1));
+            Assert.That(_storage.Saves[0].MusicVolume, Is.EqualTo(0.2f));
+        }
+
+        [Test]
+        public void Pause_Saves()
+        {
+            SettingsView view = FullView();
+            view.Bind(_settings);
+
+            view.OnApplicationPause(true);
+
+            Assert.That(_storage.Saves, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void MissingFields_NoErrors()
+        {
+            var go = new GameObject("Settings");
+            _spawned.Add(go);
+            var view = go.AddComponent<SettingsView>();
+            view.musicVolume = Control<Slider>("Music");
+
+            view.Bind(_settings);
+            view.musicVolume.value = 0.6f;
+            view.OnDisable();
+
+            Assert.That(_settings.MusicVolume, Is.EqualTo(0.6f));
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void Unbound_NoErrors()
+        {
+            SettingsView view = FullView();
+
+            Assert.DoesNotThrow(() => view.OnEnable());
+            Assert.DoesNotThrow(() => view.OnDisable());
+            view.musicVolume.value = 0.3f;
+        }
+
+        [Test]
+        public void FullScreenToggle_HiddenOffDesktop()
+        {
+            SettingsView.IsDesktopOverride = false;
+            SettingsView view = FullView();
+
+            view.Bind(_settings);
+
+            Assert.That(view.fullScreen.gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void FullScreenToggle_ShownOnDesktop()
+        {
+            SettingsView view = FullView();
+            view.fullScreen.gameObject.SetActive(false);
+
+            view.Bind(_settings);
+
+            Assert.That(view.fullScreen.gameObject.activeSelf, Is.True);
+        }
+    }
+}

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace NovelForge.Runtime
@@ -14,5 +15,12 @@ namespace NovelForge.Runtime
         public List<HistoryEntry> History;
         // Optional: the ending of a story saved after 'end'.
         public string Ending;
+        // Optional, since 0.4.0; saves made before have none and load without a date, a picture or a script check.
+        public DateTime? SavedAtUtc;
+        // NovelScript.SegmentHash of Position and of each CallStack entry, to tell a save made before a script edit.
+        public string PositionHash;
+        public string[] CallStackHashes;
+        // A JPEG of the stage.
+        public byte[] Thumbnail;
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NovelForge.Runtime;
 using TMPro;
 using UnityEngine;
@@ -14,6 +15,11 @@ namespace NovelForge.UI
             public string slotId;
             public Button button;
             public TMP_Text label;
+            // Optional: when the slot was saved, and a picture of the stage.
+            public TMP_Text date;
+            public RawImage thumbnail;
+            // For the autosave and quicksave slots: shown for loading, never saved into by hand.
+            public bool loadOnly;
         }
 
         // Every string the view shows, so a game can present them in its own language.
@@ -25,6 +31,11 @@ namespace NovelForge.UI
             public string notFound;
             public string incompatible;
             public string scriptMismatch;
+            public string scriptChanged;
+            public string autoSlot;
+            public string quickSlot;
+            // A .NET date format for the slot date, shown in local time.
+            public string dateFormat;
 
             public static Texts English => new()
             {
@@ -33,8 +44,14 @@ namespace NovelForge.UI
                 notFound = "This slot is empty.",
                 incompatible = "This save is from an incompatible version.",
                 scriptMismatch = "This save belongs to a different story.",
+                scriptChanged = "The story changed after this save; you may land in a different place. Click again to load.",
+                autoSlot = "Autosave",
+                quickSlot = "Quicksave",
+                dateFormat = "yyyy-MM-dd HH:mm",
             };
         }
+
+        public const string QuickSlotId = "quick";
 
         [SerializeField] internal SlotUI[] slots = Array.Empty<SlotUI>();
         [SerializeField] internal TMP_Text statusText;
@@ -43,12 +60,16 @@ namespace NovelForge.UI
         public event Action OnSaveCompleted;
         public event Action OnLoadSucceeded;
 
-        private SaveLoadController _controller;
+        private NovelSaves _saves;
         private bool _saveMode;
+        // A slot whose script changed after it was saved: the next click on it loads anyway.
+        private string _pendingChangedSlot;
+        private readonly List<Texture2D> _thumbnails = new();
+        private bool _badDateFormatLogged;
 
-        public void Initialize(SaveLoadController controller)
+        public void Initialize(NovelSaves saves)
         {
-            _controller = controller;
+            _saves = saves;
         }
 
         public void ShowSaveMode()
@@ -63,16 +84,19 @@ namespace NovelForge.UI
             Refresh();
         }
 
+        private void OnDestroy() => DestroyThumbnails();
+
         private void Refresh()
         {
-            if (_controller == null)
+            if (_saves == null)
             {
-                Debug.LogError("NovelForge: SaveLoadView has no controller — call Initialize first.");
+                Debug.LogError("NovelForge: SaveLoadView has no saves — call Initialize first.");
                 return;
             }
 
-            if (statusText != null)
-                statusText.text = string.Empty;
+            _pendingChangedSlot = null;
+            SetStatus(string.Empty);
+            DestroyThumbnails();
 
             foreach (SlotUI slot in slots)
             {
@@ -82,9 +106,14 @@ namespace NovelForge.UI
                     continue;
                 }
 
-                bool occupied = _controller.SlotExists(slot.slotId);
-                slot.label.text = occupied ? texts.occupied : texts.empty;
-                slot.button.interactable = _saveMode || occupied;
+                SaveLoadResult peeked = _saves.SlotExists(slot.slotId)
+                    ? _saves.Peek(slot.slotId)
+                    : new SaveLoadResult { Status = SaveLoadStatus.NotFound };
+                bool occupied = peeked.Status != SaveLoadStatus.NotFound;
+                slot.label.text = occupied ? OccupiedLabel(slot) : Text(texts.empty, Texts.English.empty);
+                slot.button.interactable = _saveMode ? !slot.loadOnly : occupied;
+                ShowDate(slot, peeked.Data);
+                ShowThumbnail(slot, peeked.Data);
 
                 string slotId = slot.slotId;
                 slot.button.onClick.RemoveAllListeners();
@@ -92,37 +121,119 @@ namespace NovelForge.UI
             }
         }
 
+        private string OccupiedLabel(SlotUI slot)
+        {
+            if (!slot.loadOnly)
+                return Text(texts.occupied, Texts.English.occupied);
+            return slot.slotId == QuickSlotId
+                ? Text(texts.quickSlot, Texts.English.quickSlot)
+                : Text(texts.autoSlot, Texts.English.autoSlot);
+        }
+
+        private void ShowDate(SlotUI slot, SaveData data)
+        {
+            if (slot.date == null)
+                return;
+            DateTime? savedAt = data?.SavedAtUtc;
+            slot.date.text = savedAt == null ? string.Empty : FormatDate(savedAt.Value.ToLocalTime());
+        }
+
+        // A malformed format from the game must not break the panel: it falls back to the English one.
+        private string FormatDate(DateTime local)
+        {
+            string format = Text(texts.dateFormat, Texts.English.dateFormat);
+            try
+            {
+                return local.ToString(format);
+            }
+            catch (FormatException)
+            {
+                if (!_badDateFormatLogged)
+                {
+                    _badDateFormatLogged = true;
+                    Debug.LogWarning($"NovelForge: SaveLoadView date format '{format}' is not valid — using '{Texts.English.dateFormat}'.");
+                }
+                return local.ToString(Texts.English.dateFormat);
+            }
+        }
+
+        private void ShowThumbnail(SlotUI slot, SaveData data)
+        {
+            if (slot.thumbnail == null)
+                return;
+            Texture2D picture = null;
+            if (data?.Thumbnail != null && data.Thumbnail.Length > 0)
+            {
+                picture = new Texture2D(2, 2);
+                if (picture.LoadImage(data.Thumbnail))
+                {
+                    _thumbnails.Add(picture);
+                }
+                else
+                {
+                    Destroy(picture);
+                    picture = null;
+                }
+            }
+            slot.thumbnail.texture = picture;
+            slot.thumbnail.gameObject.SetActive(picture != null);
+        }
+
+        private void DestroyThumbnails()
+        {
+            foreach (Texture2D picture in _thumbnails)
+            {
+                if (picture == null)
+                    continue;
+                if (Application.isPlaying)
+                    Destroy(picture);
+                else
+                    DestroyImmediate(picture);
+            }
+            _thumbnails.Clear();
+        }
+
         private void OnSlotClicked(string slotId)
         {
-            if (_controller == null)
+            if (_saves == null)
                 return;
 
             if (_saveMode)
             {
-                _controller.SaveTo(slotId);
+                if (!_saves.Save(slotId))
+                    return;
                 Refresh();
                 OnSaveCompleted?.Invoke();
+                return;
             }
-            else
+
+            bool loadAnyway = _pendingChangedSlot == slotId;
+            _pendingChangedSlot = null;
+            SaveLoadResult result = _saves.Load(slotId, ignoreScriptChanges: loadAnyway);
+            switch (result.Status)
             {
-                SaveLoadResult result = _controller.LoadInto(slotId);
-                switch (result.Status)
-                {
-                    case SaveLoadStatus.Success:
-                        OnLoadSucceeded?.Invoke();
-                        break;
-                    case SaveLoadStatus.NotFound:
-                        SetStatus(texts.notFound);
-                        break;
-                    case SaveLoadStatus.Incompatible:
-                        SetStatus(texts.incompatible);
-                        break;
-                    case SaveLoadStatus.ScriptMismatch:
-                        SetStatus(texts.scriptMismatch);
-                        break;
-                }
+                case SaveLoadStatus.Success:
+                    SetStatus(string.Empty);
+                    OnLoadSucceeded?.Invoke();
+                    break;
+                case SaveLoadStatus.NotFound:
+                    SetStatus(Text(texts.notFound, Texts.English.notFound));
+                    break;
+                case SaveLoadStatus.Incompatible:
+                    SetStatus(Text(texts.incompatible, Texts.English.incompatible));
+                    break;
+                case SaveLoadStatus.ScriptMismatch:
+                    SetStatus(Text(texts.scriptMismatch, Texts.English.scriptMismatch));
+                    break;
+                case SaveLoadStatus.ScriptChanged:
+                    _pendingChangedSlot = slotId;
+                    SetStatus(Text(texts.scriptChanged, Texts.English.scriptChanged));
+                    break;
             }
         }
+
+        // Texts serialized before a field existed come back empty; those fall back to English.
+        private static string Text(string value, string fallback) => string.IsNullOrEmpty(value) ? fallback : value;
 
         private void SetStatus(string message)
         {

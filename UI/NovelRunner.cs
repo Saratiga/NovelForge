@@ -28,13 +28,79 @@ namespace NovelForge.UI
         /// </summary>
         public IReadLogStorage ReadLogStorage { get; set; }
         /// <summary>
+        /// Where player settings are kept; null means settings.json under persistentDataPath. Read on the next access
+        /// to <see cref="Settings"/>: setting it drops settings loaded from the previous storage (views bound to them
+        /// need binding again).
+        /// </summary>
+        public ISettingsStorage SettingsStorage
+        {
+            get => _settingsStorage;
+            set
+            {
+                _settingsStorage = value;
+                if (_settings == null)
+                    return;
+                _settings.Changed -= ApplySettings;
+                _settings = null;
+                _ = Settings;
+            }
+        }
+        /// <summary>
+        /// Where endings reached and CGs seen are kept; null means progress.json under persistentDataPath. Read on the
+        /// next access to <see cref="Progress"/>; a run already prepared keeps recording into the previous one.
+        /// </summary>
+        public IProgressStorage ProgressStorage
+        {
+            get => _progressStorage;
+            set
+            {
+                _progressStorage = value;
+                _progress = null;
+            }
+        }
+
+        /// <summary>
+        /// Endings reached and CGs seen in any playthrough, loaded on first access so an endings screen works before
+        /// any Prepare. Every run records into it.
+        /// </summary>
+        public PlayerProgress Progress => _progress ??= new PlayerProgress(ProgressStorage ?? new JsonProgressStorage());
+
+        /// <summary>
+        /// The player's settings, loaded on first access (a title screen may show them before any Prepare).
+        /// Every change applies at once to the dialogue box, audio and reading state; every Prepare applies them again.
+        /// Full screen is left to the game and <see cref="SettingsView"/>.
+        /// </summary>
+        public NovelSettings Settings
+        {
+            get
+            {
+                if (_settings == null)
+                {
+                    _settings = NovelSettings.Load(SettingsStorage ?? new JsonSettingsStorage());
+                    _settings.Changed += ApplySettings;
+                    ApplySettings();
+                }
+                return _settings;
+            }
+        }
+        /// <summary>
         /// Timing presenter handed to the next <see cref="Prepare"/>; set it before calling Prepare.
         /// Null makes every <c>wait</c> command log an error and continue without waiting.
         /// </summary>
         public ITimingPresenter Timing { get; set; } = new UnityTimingPresenter();
         public event Action OnFinished;
+        /// <summary>
+        /// Raised when the story reaches a choice, before the options show; the place an autosave belongs.
+        /// </summary>
+        public event Action BeforeChoice;
+        /// <summary>True from <see cref="Begin"/> until the run ends, <see cref="Stop"/> or the next Prepare.</summary>
+        public bool IsRunning { get; private set; }
 
         private ReadLog _readLog;
+        private NovelSettings _settings;
+        private ISettingsStorage _settingsStorage;
+        private IProgressStorage _progressStorage;
+        private PlayerProgress _progress;
         private readonly ReadingDeltaTimeSource _fadeTime = new(new UnityDeltaTimeSource());
 
         public void Prepare(NovelScriptAsset scriptToPlay = null)
@@ -42,6 +108,7 @@ namespace NovelForge.UI
             // A run still in progress (restart or load mid-story) must not keep drawing over
             // the new one or waiting on its choice buttons.
             StopAllCoroutines();
+            IsRunning = false;
             Context = null;
             Playback = null;
 
@@ -86,6 +153,8 @@ namespace NovelForge.UI
                 Timing = Timing,
                 Localization = localizationJson != null ? LocalizationTable.FromJson(localizationJson.text) : null,
                 Reading = reading,
+                Progress = Progress,
+                OnBeforeChoice = RaiseBeforeChoice,
             };
             if (dialogue != null)
                 dialogue.Reading = reading;
@@ -93,6 +162,38 @@ namespace NovelForge.UI
             if (readingControls != null) readingControls.Bind(reading);
             if (readingKeyboard != null) readingKeyboard.Bind(reading);
             Playback = new PlaybackController(compiled, Context);
+            // Settings exist before this run's reading state, which starts with the player's skip choice.
+            if (_settings == null)
+                _ = Settings;
+            else
+                ApplySettings();
+        }
+
+        // A failing subscriber (an autosave on a full disk) must not leave the player stuck before the options.
+        private void RaiseBeforeChoice()
+        {
+            try
+            {
+                BeforeChoice?.Invoke();
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"NovelForge: a BeforeChoice handler failed — {e.Message}");
+            }
+        }
+
+        private void ApplySettings()
+        {
+            NovelSettings settings = _settings;
+            if (dialogue != null && dialogue.dialogueBox != null)
+                dialogue.dialogueBox.ApplySpeeds(settings.SecondsPerCharacter, settings.AutoDelaySeconds, settings.AutoSecondsPerCharacter);
+            if (audio != null)
+            {
+                audio.MusicVolume = settings.MusicVolume;
+                audio.SfxVolume = settings.SfxVolume;
+            }
+            if (Context?.Reading != null)
+                Context.Reading.SkipUnread = settings.SkipUnread;
         }
 
         public void Begin()
@@ -112,7 +213,11 @@ namespace NovelForge.UI
                 Begin();
         }
 
-        public void Stop() => StopAllCoroutines();
+        public void Stop()
+        {
+            StopAllCoroutines();
+            IsRunning = false;
+        }
 
         // Android may kill a backgrounded game without another callback, so the read log is written on pause.
         internal void OnApplicationPause(bool paused)
@@ -139,11 +244,13 @@ namespace NovelForge.UI
 
         internal IEnumerator RunAndNotify()
         {
+            IsRunning = true;
             yield return Context.Scene.Replay(Context, routine => StartCoroutine(routine));
             yield return Playback.RunAll();
             // Skip ends with the story, so a toggle does not stay lit over the ending or the title.
             if (Context.Reading != null && Context.Reading.Mode == ReadingMode.Skip)
                 Context.Reading.Mode = ReadingMode.Normal;
+            IsRunning = false;
             OnFinished?.Invoke();
         }
     }

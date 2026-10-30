@@ -20,6 +20,38 @@ namespace NovelForge.Runtime
 
         private AudioSource _activeMusicSource;
         private int _musicFadeGeneration;
+        // Fade level of each music source, 0..1; the source plays at level × MusicVolume.
+        private float _levelA = 1f;
+        private float _levelB = 1f;
+        private float _musicVolume = 1f;
+        private float _sfxVolume = 1f;
+
+        // The player's music volume, 0..1. A change is heard at once, also in the middle of a fade.
+        public float MusicVolume
+        {
+            get => _musicVolume;
+            set
+            {
+                _musicVolume = Mathf.Clamp01(value);
+                ApplyLevel(musicSourceA, _levelA);
+                ApplyLevel(musicSourceB, _levelB);
+            }
+        }
+
+        // The player's sound effect volume, 0..1, applied to every voice, playing or not.
+        public float SfxVolume
+        {
+            get => _sfxVolume;
+            set
+            {
+                _sfxVolume = Mathf.Clamp01(value);
+                foreach (var voice in _sfxPool)
+                {
+                    if (voice != null)
+                        voice.volume = _sfxVolume;
+                }
+            }
+        }
 
         public IEnumerator PlayMusic(string trackId)
         {
@@ -47,18 +79,18 @@ namespace NovelForge.Runtime
             var from = _activeMusicSource;
             var to = _activeMusicSource == musicSourceA ? musicSourceB : musicSourceA;
             to.clip = clip;
-            to.volume = 0f;
+            SetLevel(to, 0f);
             to.Play();
 
-            // Starts from the current volume, not 1: a 'music stop' fade may have been interrupted midway.
-            float fromStartVolume = from.volume;
+            // Starts from the current level, not 1: a 'music stop' fade may have been interrupted midway.
+            float fromStartLevel = LevelOf(from);
             float t = 0f;
             while (t < musicCrossfadeSeconds)
             {
                 t += TimeSource.DeltaTime;
                 float ratio = Mathf.Clamp01(t / musicCrossfadeSeconds);
-                to.volume = ratio;
-                from.volume = fromStartVolume * (1f - ratio);
+                SetLevel(to, ratio);
+                SetLevel(from, fromStartLevel * (1f - ratio));
                 yield return null;
                 if (generation != _musicFadeGeneration)
                     yield break;
@@ -67,9 +99,9 @@ namespace NovelForge.Runtime
             if (generation != _musicFadeGeneration)
                 yield break;
 
-            to.volume = 1f;
+            SetLevel(to, 1f);
             from.Stop();
-            from.volume = 1f;
+            SetLevel(from, 1f);
             _activeMusicSource = to;
         }
 
@@ -85,15 +117,15 @@ namespace NovelForge.Runtime
             if (!musicSourceA.isPlaying && !musicSourceB.isPlaying)
                 yield break;
 
-            float startA = musicSourceA.volume;
-            float startB = musicSourceB.volume;
+            float startA = _levelA;
+            float startB = _levelB;
             float t = 0f;
             while (t < musicCrossfadeSeconds)
             {
                 t += TimeSource.DeltaTime;
                 float remaining = 1f - Mathf.Clamp01(t / musicCrossfadeSeconds);
-                musicSourceA.volume = startA * remaining;
-                musicSourceB.volume = startB * remaining;
+                SetLevel(musicSourceA, startA * remaining);
+                SetLevel(musicSourceB, startB * remaining);
                 yield return null;
                 if (generation != _musicFadeGeneration)
                     yield break;
@@ -102,7 +134,7 @@ namespace NovelForge.Runtime
             foreach (var source in new[] { musicSourceA, musicSourceB })
             {
                 source.Stop();
-                source.volume = 1f;
+                SetLevel(source, 1f);
             }
         }
 
@@ -122,6 +154,7 @@ namespace NovelForge.Runtime
 
             var source = AcquireSfxVoice();
             source.clip = clip;
+            source.volume = _sfxVolume;
             source.Play();
 
             float elapsed = 0f;
@@ -145,11 +178,28 @@ namespace NovelForge.Runtime
                     continue;
                 source.Stop();
                 source.clip = null;
-                source.volume = 1f;
+                SetLevel(source, 1f);
             }
             foreach (var voice in _sfxPool)
                 voice.Stop();
             _busySfxSources.Clear();
+        }
+
+        private float LevelOf(AudioSource source) => source == musicSourceA ? _levelA : _levelB;
+
+        private void SetLevel(AudioSource source, float level)
+        {
+            if (source == musicSourceA)
+                _levelA = level;
+            else
+                _levelB = level;
+            ApplyLevel(source, level);
+        }
+
+        private void ApplyLevel(AudioSource source, float level)
+        {
+            if (source != null)
+                source.volume = level * _musicVolume;
         }
 
         private AudioSource AcquireSfxVoice()
