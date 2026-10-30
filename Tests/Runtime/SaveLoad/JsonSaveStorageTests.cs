@@ -49,6 +49,20 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void ReplaceUnsupported_OverwritesByCopy()
+        {
+            var storage = CreateStorage();
+            storage.Save("slot", new SaveData { ScriptId = "first" });
+            storage.ReplaceFile = (temporary, path) => throw new System.PlatformNotSupportedException("no File.Replace here");
+
+            bool saved = storage.Save("slot", new SaveData { ScriptId = "second" });
+
+            Assert.That(saved, Is.True);
+            Assert.That(CreateStorage().Load("slot").Data.ScriptId, Is.EqualTo("second"));
+            Assert.That(Directory.GetFiles(_directory), Has.Length.EqualTo(1));
+        }
+
+        [Test]
         public void Save_OverExistingSlot_LeavesOnlyTheSlotFile()
         {
             var storage = CreateStorage();
