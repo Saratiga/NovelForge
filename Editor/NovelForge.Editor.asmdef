@@ -2,7 +2,8 @@
     "name": "NovelForge.Editor",
     "rootNamespace": "NovelForge.Editor",
     "references": [
-        "NovelForge.Runtime"
+        "NovelForge.Runtime",
+        "NovelForge.UI"
     ],
     "includePlatforms": [
         "Editor"

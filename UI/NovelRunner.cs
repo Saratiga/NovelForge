@@ -19,6 +19,15 @@ namespace NovelForge.UI
 
         public StoryContext Context { get; private set; }
         public PlaybackController Playback { get; private set; }
+        /// <summary>The script the last successful <see cref="Prepare"/> compiled; null before one.</summary>
+        public NovelScriptAsset CurrentScript { get; private set; }
+        /// <summary>
+        /// True when the editor asked to start from a label. A game checks it where it would show its title and goes
+        /// straight to its new-game path; without that check the request applies on the player's own "New game".
+        /// </summary>
+        public bool HasStartRequest => PendingStart != null;
+        // One-shot, taken by the next Prepare that compiles. Static: the editor sets it before any runner wakes.
+        internal static StoryStartRequest PendingStart;
         public ReadingState Reading => Context?.Reading;
         // The ending the story reached through 'end'; null before that or when it ended without one.
         public string Ending => Context?.Ending;
@@ -162,11 +171,47 @@ namespace NovelForge.UI
             if (readingControls != null) readingControls.Bind(reading);
             if (readingKeyboard != null) readingKeyboard.Bind(reading);
             Playback = new PlaybackController(compiled, Context);
+            CurrentScript = target;
+            ApplyStartRequest(target, compiled);
             // Settings exist before this run's reading state, which starts with the player's skip choice.
             if (_settings == null)
                 _ = Settings;
             else
                 ApplySettings();
+        }
+
+        // Like a load: nothing is applied until everything resolves, and a request that does not fit starts from the top.
+        private void ApplyStartRequest(NovelScriptAsset target, NovelScript compiled)
+        {
+            StoryStartRequest request = PendingStart;
+            if (request == null)
+                return;
+            PendingStart = null;
+
+            if (request.Script != target)
+            {
+                Debug.LogError($"NovelForge: the start request is for another script than '{target.name}' — starting from the beginning.");
+                return;
+            }
+
+            ScriptPosition[] stack = request.CallStack ?? Array.Empty<ScriptPosition>();
+            var stackIndices = new int[stack.Length];
+            bool resolved = compiled.TryResolve(request.Position, out int index);
+            ScriptPosition lost = request.Position;
+            for (int i = 0; resolved && i < stack.Length; i++)
+            {
+                lost = stack[i];
+                resolved = compiled.TryResolve(stack[i], out stackIndices[i]);
+            }
+            if (!resolved)
+            {
+                Debug.LogError($"NovelForge: the start request's label '{lost.Label}' is not in script '{target.name}' — starting from the beginning.");
+                return;
+            }
+
+            Context.Variables.Import(request.Variables);
+            Context.Scene.CopyFrom(request.Scene);
+            Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = index, CallStack = stackIndices });
         }
 
         // A failing subscriber (an autosave on a full disk) must not leave the player stuck before the options.
