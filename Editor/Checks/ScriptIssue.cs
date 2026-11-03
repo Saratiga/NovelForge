@@ -28,6 +28,10 @@ namespace NovelForge.Editor
         public ScriptIssueKind Kind { get; }
         public string Message { get; }
 
+        // Errors break the story for the player; the others are worth a look but it still plays.
+        public bool IsError => Kind is ScriptIssueKind.CompileError or ScriptIssueKind.BrokenReference
+            or ScriptIssueKind.MissingContent or ScriptIssueKind.DeadEnd or ScriptIssueKind.Loop;
+
         public override string ToString() => $"line {Line}: {Message}";
     }
 }
