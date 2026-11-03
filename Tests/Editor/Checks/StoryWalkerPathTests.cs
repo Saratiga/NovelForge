@@ -53,6 +53,30 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void TheSceneBeforeAChoiceIsKeptAfterIt()
+        {
+            var script = Compile("bg room\nmusic rain\nalice: hi #happy left\nchoice\n\"Go\" -> target\nlabel target\nbg street\nlabel later\n> two\nend good\n");
+
+            StoryPath path = StoryWalker.FindPath(script, "target");
+            Assert.AreEqual("room", path.Scene.Background);
+            Assert.AreEqual("rain", path.Scene.Music);
+            Assert.AreEqual("alice", path.Scene.Actors["left"].CharacterId);
+
+            Assert.AreEqual("street", StoryWalker.FindPath(script, "later").Scene.Background);
+        }
+
+        [Test]
+        public void TheSceneSurvivesTwoChoices()
+        {
+            var script = Compile("bg room\nchoice\n\"A\" -> a\nlabel a\nchoice\n\"B\" -> b\nlabel b\n> x\nend good\n");
+
+            StoryPath path = StoryWalker.FindPath(script, "b");
+
+            Assert.AreEqual(2, path.ChoicesTaken);
+            Assert.AreEqual("room", path.Scene.Background);
+        }
+
+        [Test]
         public void UnreachableLabel_GivesNull()
         {
             var script = Compile("> one\nend good\nlabel lost\n> two\nend bad\n");
