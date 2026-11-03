@@ -64,7 +64,8 @@ namespace NovelForge.Editor
         {
             value = null;
             error = null;
-            if (!DslGrammar.SetLine.IsMatch($"set {name} = 0"))
+            var match = DslGrammar.SetLine.Match($"set {name} = 0");
+            if (!match.Success || match.Groups[1].Value != name)
             {
                 error = $"'{name}' is not a variable name.";
                 return false;
@@ -119,6 +120,8 @@ namespace NovelForge.Editor
                         _newValue = string.Empty;
                         GUI.FocusControl(null);
                     }
+                    // A new row or message changes the controls: this event must not go on past them.
+                    GUIUtility.ExitGUI();
                 }
             }
             if (_newError != null)

@@ -10,15 +10,38 @@ namespace NovelForge.Editor
 {
     // Outside Play Mode: starts the story from a chosen label with chosen variables. In Play Mode: the state of the
     // running story, with variables editable by hand.
+    //
+    // IMGUI needs the same controls in the Layout event and the event after it, while the story changes between any two
+    // events. So everything that decides which controls exist is read on Layout only, into fields the other events
+    // draw from.
     public class StoryDebuggerWindow : EditorWindow
     {
         private readonly VariableTableGUI _runningTable = new();
-        private Vector2 _scroll;
-        private int _runnerIndex;
         private readonly VariableTableGUI _startTable = new();
+        private Vector2 _scroll;
+        private bool _playing;
+
+        // In Play Mode, read on Layout.
+        private NovelRunner[] _runners = Array.Empty<NovelRunner>();
+        private int _runnerIndex;
+        private NovelRunner _runner;
+        private StoryDebugState _state;
+        private StoryReloadResult? _reloadResult;
+        private IReadOnlyList<(string Name, Type Type)> _runningKnown = Array.Empty<(string, Type)>();
+
+        // Outside Play Mode, read on Layout.
         [SerializeField] private NovelScriptAsset _script;
         [SerializeField] private string _label;
         private string _labelFilter = string.Empty;
+        private string _startMessage;
+        private MessageType _startMessageType;
+        private bool _showFilter;
+        private string[] _labels = Array.Empty<string>();
+        private string _compiledSource;
+        private string _compileError;
+        private string[] _allLabels = Array.Empty<string>();
+        private IReadOnlyList<(string Name, Type Type)> _startKnown = Array.Empty<(string, Type)>();
+        private Dictionary<string, object> _overrides = new();
         // The walk to the selected label, kept until the script or the label changes.
         private string _builtSource;
         private string _builtLabel;
@@ -37,63 +60,110 @@ namespace NovelForge.Editor
 
         private void OnGUI()
         {
+            if (Event.current.type == EventType.Layout)
+            {
+                _playing = EditorApplication.isPlaying;
+                if (_playing)
+                    RefreshPlaying();
+                else
+                    RefreshStart();
+            }
+
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
-            if (EditorApplication.isPlaying)
+            if (_playing)
                 DrawPlaying();
             else
                 DrawStart();
             EditorGUILayout.EndScrollView();
         }
 
-        private void DrawStart()
+        private void RefreshStart()
         {
+            _startMessage = null;
+            _showFilter = false;
+            _labels = Array.Empty<string>();
             if (_script == null)
             {
                 NovelRunner runner = FindAnyObjectByType<NovelRunner>();
                 if (runner != null)
                     _script = runner.script;
             }
-            _script = (NovelScriptAsset)EditorGUILayout.ObjectField("Script", _script, typeof(NovelScriptAsset), false);
             if (_script == null)
             {
-                EditorGUILayout.HelpBox("Choose a script to start from one of its labels.", MessageType.Info);
+                SetStartMessage("Choose a script to start from one of its labels.", MessageType.Info);
                 return;
             }
 
-            NovelScript compiled;
-            try
+            if (_compiledSource != _script.Source)
+                CompileScript();
+            if (_compileError != null)
             {
-                compiled = new NovelForge.Runtime.ScriptCompiler().Compile(_script.Source);
-            }
-            catch (ParseException e)
-            {
-                EditorGUILayout.HelpBox(e.Message, MessageType.Error);
+                SetStartMessage(_compileError, MessageType.Error);
                 return;
             }
-            if (compiled.Labels.Count == 0)
+            if (_allLabels.Length == 0)
             {
-                EditorGUILayout.HelpBox("This script has no labels.", MessageType.Info);
+                SetStartMessage("This script has no labels.", MessageType.Info);
                 return;
             }
 
-            _labelFilter = EditorGUILayout.TextField("Find label", _labelFilter);
-            string[] labels = FilterLabels(compiled.Labels.OrderBy(p => p.Value).Select(p => p.Key), _labelFilter);
-            if (labels.Length == 0)
+            // The filter stays when nothing matches, so the author can get out of that.
+            _showFilter = true;
+            _labels = FilterLabels(_allLabels, _labelFilter);
+            if (_labels.Length == 0)
             {
-                EditorGUILayout.HelpBox("No label matches.", MessageType.Info);
+                SetStartMessage("No label matches.", MessageType.Info);
                 return;
             }
-            int selected = Mathf.Max(0, Array.IndexOf(labels, _label));
-            _label = labels[EditorGUILayout.Popup("Label", selected, labels)];
+            if (Array.IndexOf(_labels, _label) < 0)
+                _label = _labels[0];
 
-            Dictionary<string, object> overrides = StartRequestBridge.LoadOverrides(_script);
+            _overrides = StartRequestBridge.LoadOverrides(_script);
             if (_builtSource != _script.Source || _builtLabel != _label)
             {
                 _built = StartRequestBridge.Build(_script, _label, null, out _builtWarning);
                 _builtSource = _script.Source;
                 _builtLabel = _label;
             }
-            if (_built == null)
+        }
+
+        private void SetStartMessage(string message, MessageType type)
+        {
+            _startMessage = message;
+            _startMessageType = type;
+        }
+
+        private void CompileScript()
+        {
+            _compiledSource = _script.Source;
+            _compileError = null;
+            _allLabels = Array.Empty<string>();
+            _startKnown = ScriptVariables.Find(_compiledSource);
+            try
+            {
+                NovelScript compiled = new NovelForge.Runtime.ScriptCompiler().Compile(_compiledSource);
+                _allLabels = compiled.Labels.OrderBy(p => p.Value).Select(p => p.Key).ToArray();
+            }
+            catch (ParseException e)
+            {
+                _compileError = e.Message;
+            }
+        }
+
+        private void DrawStart()
+        {
+            _script = (NovelScriptAsset)EditorGUILayout.ObjectField("Script", _script, typeof(NovelScriptAsset), false);
+            if (_showFilter)
+                _labelFilter = EditorGUILayout.TextField("Find label", _labelFilter);
+            if (_startMessage != null)
+            {
+                EditorGUILayout.HelpBox(_startMessage, _startMessageType);
+                return;
+            }
+
+            int selected = Mathf.Max(0, Array.IndexOf(_labels, _label));
+            _label = _labels[EditorGUILayout.Popup("Label", selected, _labels)];
+            if (_built == null || _script == null)
                 return;
 
             if (_builtWarning != null)
@@ -102,14 +172,14 @@ namespace NovelForge.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Variables", EditorStyles.boldLabel);
             var values = new Dictionary<string, object>(_built.Variables);
-            foreach (var pair in overrides)
+            foreach (var pair in _overrides)
                 values[pair.Key] = pair.Value;
-            _startTable.Draw(ScriptVariables.Find(_script.Source), values, (name, value) =>
+            _startTable.Draw(_startKnown, values, (name, value) =>
             {
-                overrides[name] = value;
-                StartRequestBridge.SaveOverrides(_script, overrides);
+                _overrides[name] = value;
+                StartRequestBridge.SaveOverrides(_script, _overrides);
             });
-            using (new EditorGUI.DisabledScope(overrides.Count == 0))
+            using (new EditorGUI.DisabledScope(_overrides.Count == 0))
             {
                 if (GUILayout.Button("Reset to the values on the way"))
                 {
@@ -120,57 +190,69 @@ namespace NovelForge.Editor
 
             EditorGUILayout.Space();
             if (GUILayout.Button("Play from label"))
-                StartRequestBridge.Play(StartRequestBridge.Build(_script, _label, overrides, out _));
+                StartRequestBridge.Play(StartRequestBridge.Build(_script, _label, _overrides, out _));
         }
 
         internal static string[] FilterLabels(IEnumerable<string> labels, string filter) =>
             labels.Where(l => string.IsNullOrEmpty(filter) || l.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
 
+        private void RefreshPlaying()
+        {
+            _runners = FindObjectsByType<NovelRunner>(FindObjectsSortMode.InstanceID);
+            _runner = _runners.Length == 0 ? null : _runners[Mathf.Min(_runnerIndex, _runners.Length - 1)];
+            _state = StoryDebugState.Capture(_runner);
+            _reloadResult = LiveReload.LastResult;
+            _runningKnown = ScriptVariables.Find(_state.Script != null ? _state.Script.Source : null);
+        }
+
         private void DrawPlaying()
         {
-            NovelRunner[] runners = FindObjectsByType<NovelRunner>(FindObjectsSortMode.InstanceID);
-            if (runners.Length == 0)
+            if (_state == null || _runners.Length == 0)
             {
                 EditorGUILayout.HelpBox("No NovelRunner in the running scene.", MessageType.Info);
                 return;
             }
-            if (runners.Length > 1)
-                _runnerIndex = EditorGUILayout.Popup("Runner", Mathf.Min(_runnerIndex, runners.Length - 1), runners.Select(r => r.name).ToArray());
-            NovelRunner runner = runners[Mathf.Min(_runnerIndex, runners.Length - 1)];
+            if (_runners.Length > 1)
+                _runnerIndex = EditorGUILayout.Popup("Runner", Mathf.Min(_runnerIndex, _runners.Length - 1), _runners.Select(r => r != null ? r.name : "(gone)").ToArray());
 
-            StoryDebugState state = StoryDebugState.Capture(runner);
-            EditorGUILayout.LabelField("State", StatusText(state.Status));
-            if (state.Status == StoryDebugStatus.NotPrepared)
+            EditorGUILayout.LabelField("State", StatusText(_state.Status));
+            if (_state.Status == StoryDebugStatus.NotPrepared || _state.Status == StoryDebugStatus.NoRunner)
                 return;
 
             using (new EditorGUI.DisabledScope(true))
-                EditorGUILayout.ObjectField("Script", state.Script, typeof(NovelScriptAsset), false);
-            if (state.Ending != null)
-                EditorGUILayout.LabelField("Ending", state.Ending);
+                EditorGUILayout.ObjectField("Script", _state.Script, typeof(NovelScriptAsset), false);
+            if (_state.Ending != null)
+                EditorGUILayout.LabelField("Ending", _state.Ending);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Position", EditorStyles.boldLabel);
-            DrawPlace(state.Script, state.Position);
+            DrawPlace(_state.Script, _state.Position);
 
             EditorGUILayout.LabelField("gosub stack", EditorStyles.boldLabel);
-            if (state.Stack.Count == 0)
+            if (_state.Stack.Count == 0)
                 EditorGUILayout.LabelField("empty", EditorStyles.miniLabel);
-            foreach (StoryPlace place in state.Stack)
-                DrawPlace(state.Script, place);
+            foreach (StoryPlace place in _state.Stack)
+                DrawPlace(_state.Script, place);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Variables", EditorStyles.boldLabel);
-            _runningTable.Draw(ScriptVariables.Find(state.Script != null ? state.Script.Source : null), state.Variables,
-                (name, value) => runner.Context.Variables.Set(name, value));
+            _runningTable.Draw(_runningKnown, _state.Variables, SetRunningVariable);
 
             EditorGUILayout.Space();
             LiveReload.Enabled = EditorGUILayout.Toggle("Live reload", LiveReload.Enabled);
-            DrawReloadResult(state.Script);
+            DrawReloadResult(_reloadResult, _state.Script);
         }
 
-        private static void DrawReloadResult(NovelScriptAsset script)
+        // The runner may have gone since the Layout this edit was drawn from.
+        private void SetRunningVariable(string name, object value)
         {
-            if (LiveReload.LastResult is not StoryReloadResult result)
+            if (_runner != null && _runner.Context != null)
+                _runner.Context.Variables.Set(name, value);
+        }
+
+        private static void DrawReloadResult(StoryReloadResult? last, NovelScriptAsset script)
+        {
+            if (last is not StoryReloadResult result)
                 return;
             bool applied = result.Status == StoryReloadStatus.Reloaded;
             EditorGUILayout.HelpBox(result.Message, applied ? MessageType.Info : MessageType.Error);

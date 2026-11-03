@@ -36,6 +36,8 @@ namespace NovelForge.Editor
         private float _layoutWidth = -1f;
         private Vector2 _scrollPosition;
         private Vector2 _issuesScroll;
+        // Where the caret last was while the text area had focus, for "Play from here" after the focus has gone.
+        private int _lastCaret;
 
         // Unity 6000.5+ deprecated the int-based instanceID overloads used across the Editor API
         // (EditorUtility.InstanceIDToObject, AssetDatabase.GetAssetPath(int), and the implicit
@@ -191,6 +193,9 @@ namespace NovelForge.Editor
 
             DrawIssuesPanel();
 
+            if (Event.current.type == EventType.Repaint && GUI.GetNameOfFocusedControl() == TextAreaControlName)
+                _lastCaret = GetCaretPosition();
+
             if (PendingLine > 0 && Event.current.type == EventType.Repaint)
             {
                 int line = PendingLine;
@@ -209,7 +214,7 @@ namespace NovelForge.Editor
         // The nearest label above the caret, with the state the story has on reaching it.
         private void PlayFromHere()
         {
-            string label = StartRequestBridge.NearestLabelAbove(_text, GetCaretPosition());
+            string label = StartRequestBridge.NearestLabelAbove(_text, _lastCaret);
             if (label == null)
             {
                 ShowNotification(new GUIContent("No label above the caret"));

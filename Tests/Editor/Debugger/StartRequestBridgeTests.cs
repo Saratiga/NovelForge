@@ -131,6 +131,15 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Take_IgnoresARequestWhosePlayNeverStarted()
+        {
+            StoryStartRequest request = StartRequestBridge.Build(_asset, "sub", null, out _);
+            StartRequestBridge.Store(request, System.DateTime.UtcNow - System.TimeSpan.FromMinutes(5));
+
+            Assert.IsNull(StartRequestBridge.Take());
+        }
+
+        [Test]
         public void Overrides_AreKeptPerScript()
         {
             var overrides = new Dictionary<string, object> { ["n"] = 5 };

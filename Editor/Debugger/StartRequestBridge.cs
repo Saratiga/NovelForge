@@ -14,10 +14,14 @@ namespace NovelForge.Editor
     {
         private const string RequestKey = "NovelForge.StartRequest";
         private const string OverridesKeyPrefix = "NovelForge.StartOverrides.";
+        // Play Mode that has not started by then never will (compile errors, a cancelled dialog): a later plain Play must
+        // not pick the request up. Long enough for a domain reload on a big project.
+        private static readonly TimeSpan MaxRequestAge = TimeSpan.FromMinutes(2);
 
         // The JSON form; numbers come back as long and double, as they do from a save.
         private sealed class Stored
         {
+            public DateTime StoredAtUtc;
             public string ScriptGuid;
             public ScriptPosition Position;
             public ScriptPosition[] CallStack;
@@ -76,10 +80,13 @@ namespace NovelForge.Editor
             };
         }
 
-        public static void Store(StoryStartRequest request)
+        public static void Store(StoryStartRequest request) => Store(request, DateTime.UtcNow);
+
+        internal static void Store(StoryStartRequest request, DateTime storedAtUtc)
         {
             SessionState.SetString(RequestKey, JsonConvert.SerializeObject(new Stored
             {
+                StoredAtUtc = storedAtUtc,
                 ScriptGuid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(request.Script)),
                 Position = request.Position,
                 CallStack = request.CallStack,
@@ -96,6 +103,8 @@ namespace NovelForge.Editor
                 return null;
 
             Stored stored = JsonConvert.DeserializeObject<Stored>(json);
+            if (DateTime.UtcNow - stored.StoredAtUtc > MaxRequestAge)
+                return null;
             return new StoryStartRequest
             {
                 Script = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(AssetDatabase.GUIDToAssetPath(stored.ScriptGuid)),

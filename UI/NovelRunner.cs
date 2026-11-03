@@ -215,16 +215,17 @@ namespace NovelForge.UI
             PlaybackSnapshot snapshot = Playback.CreateSnapshot();
             ScriptPosition position = current.ToPosition(snapshot.PointerIndex);
             var stack = new int[snapshot.CallStack.Length];
-            bool resolved = compiled.TryResolve(position, out int index);
+            bool resolved = compiled.TryResolveExact(position, out int index);
             ScriptPosition lost = position;
             for (int i = 0; resolved && i < stack.Length; i++)
             {
                 lost = current.ToPosition(snapshot.CallStack[i]);
-                resolved = compiled.TryResolve(lost, out stack[i]);
+                resolved = compiled.TryResolveExact(lost, out stack[i]);
             }
             if (!resolved)
             {
-                string message = $"the edited script has no label '{lost.Label}', where the story is now";
+                string place = lost.Label == null ? "the part before the first label" : $"label '{lost.Label}'";
+                string message = $"the story is at {place} +{lost.Offset}, which the edited script no longer has";
                 Debug.LogError($"NovelForge: the edited script was not applied — {message}.");
                 return new StoryReloadResult(StoryReloadStatus.PositionLost, message, 0);
             }
@@ -241,8 +242,8 @@ namespace NovelForge.UI
             StartCoroutine(RunAndNotify(instantReplay: true, includeMusic: !keepMusic));
 
             int line = compiled.LineOf(index);
-            string place = position.Label == null ? "before the first label" : $"'{position.Label}'";
-            return new StoryReloadResult(StoryReloadStatus.Reloaded, $"script reloaded, continuing at {place} +{position.Offset} (line {line}).", line);
+            string where = position.Label == null ? "before the first label" : $"'{position.Label}'";
+            return new StoryReloadResult(StoryReloadStatus.Reloaded, $"script reloaded, continuing at {where} +{position.Offset} (line {line}).", line);
         }
 
         // Like a load: nothing is applied until everything resolves, and a request that does not fit starts from the top.

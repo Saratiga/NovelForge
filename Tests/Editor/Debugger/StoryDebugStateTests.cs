@@ -165,6 +165,9 @@ namespace NovelForge.Editor.Tests
 
         [TestCase("", "1")]
         [TestCase("two words", "1")]
+        [TestCase("n = 1", "1")]
+        [TestCase(" n", "1")]
+        [TestCase("n ", "1")]
         [TestCase("n", "abc")]
         [TestCase("n", "")]
         public void TryParseNew_RejectsWithAMessage(string name, string literal)

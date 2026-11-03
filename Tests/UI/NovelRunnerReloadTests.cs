@@ -116,6 +116,53 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void AnOffsetPastTheEndOfItsLabel_KeepsTheRunInsteadOfRestartingTheLabel()
+        {
+            BeginInsideTheSubroutine();
+            int atSecond = _runner.Playback.Script.Labels["sub"] + 1;
+            _runner.Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = atSecond, CallStack = new[] { 3 } });
+            PlaybackController before = _runner.Playback;
+
+            LogAssert.Expect(LogType.Error, new Regex("^NovelForge: .*sub"));
+            StoryReloadResult result = _runner.Reload("set n = 1\n> before\ngosub sub\nend good\nlabel sub\n");
+
+            Assert.AreEqual(StoryReloadStatus.PositionLost, result.Status);
+            Assert.AreSame(before, _runner.Playback);
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void APositionBeforeTheFirstLabel_PastANewLabel_KeepsTheRun()
+        {
+            _runner.Prepare();
+            _runner.Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = 1, CallStack = new int[0] });
+            _runner.Begin();
+            PlaybackController before = _runner.Playback;
+
+            LogAssert.Expect(LogType.Error, new Regex("^NovelForge: "));
+            StoryReloadResult result = _runner.Reload("label new_first\n" + Story);
+
+            Assert.AreEqual(StoryReloadStatus.PositionLost, result.Status);
+            Assert.AreSame(before, _runner.Playback);
+        }
+
+        [Test]
+        public void AReturnToTheEndOfTheScript_StaysValid()
+        {
+            var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            asset.name = "story";
+            asset.Source = "jump go\nlabel sub\n> inside\nreturn\nlabel go\ngosub sub\n";
+            _runner.Prepare(asset);
+            NovelScript script = _runner.Playback.Script;
+            _runner.Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = script.Labels["sub"], CallStack = new[] { script.Commands.Count } });
+            _runner.Begin();
+
+            StoryReloadResult result = _runner.Reload(asset.Source.Replace("> inside", "> edited"));
+
+            Assert.AreEqual(StoryReloadStatus.Reloaded, result.Status);
+        }
+
+        [Test]
         public void Reloaded_ContinuesAtTheSamePosition()
         {
             BeginInsideTheSubroutine();

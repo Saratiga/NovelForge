@@ -142,6 +142,37 @@ namespace NovelForge.Runtime
             return true;
         }
 
+        // Like TryResolve, but only for a position that still means the same place: an offset that no longer fits inside its
+        // label fails instead of falling back to the label's start, and nothing is logged. The finished position resolves.
+        internal bool TryResolveExact(ScriptPosition position, out int commandIndex)
+        {
+            commandIndex = -1;
+            if (position.Offset < 0)
+                return false;
+            if (position.Label == null && position.Offset == FinishedOffset)
+            {
+                commandIndex = Commands.Count;
+                return true;
+            }
+
+            int start = 0;
+            if (position.Label != null && !Labels.TryGetValue(position.Label, out start))
+                return false;
+            int end = Commands.Count;
+            foreach (var entry in _labelsByStart)
+            {
+                if (entry.start > start || (position.Label == null && entry.start >= start))
+                {
+                    end = entry.start;
+                    break;
+                }
+            }
+            if (position.Offset >= end - start)
+                return false;
+            commandIndex = start + position.Offset;
+            return true;
+        }
+
         // Any offset at or past the end means "finished" — including the FinishedOffset
         // sentinel, so a finished save stays finished after the script grows.
         private bool ResolveBeforeFirstLabel(int offset, out int commandIndex)
