@@ -22,7 +22,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void ThroughAChoice_TakesTheBranchThatLeadsThere()
         {
-            var script = Compile("choice\n* First -> a\n* Second -> b\nlabel a\nend one\nlabel b\nset picked = true\njump target\nlabel target\n> hi\nend two\n");
+            var script = Compile("choice\n\"First\" -> a\n\"Second\" -> b\nlabel a\nend one\nlabel b\nset picked = true\njump target\nlabel target\n> hi\nend two\n");
 
             StoryPath path = StoryWalker.FindPath(script, "target");
 
