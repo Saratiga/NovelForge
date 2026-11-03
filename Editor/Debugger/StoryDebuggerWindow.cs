@@ -8,12 +8,22 @@ using UnityEngine;
 
 namespace NovelForge.Editor
 {
-    // In Play Mode: the state of the running story, with variables editable by hand.
+    // Outside Play Mode: starts the story from a chosen label with chosen variables. In Play Mode: the state of the
+    // running story, with variables editable by hand.
     public class StoryDebuggerWindow : EditorWindow
     {
         private readonly VariableTableGUI _runningTable = new();
         private Vector2 _scroll;
         private int _runnerIndex;
+        private readonly VariableTableGUI _startTable = new();
+        [SerializeField] private NovelScriptAsset _script;
+        [SerializeField] private string _label;
+        private string _labelFilter = string.Empty;
+        // The walk to the selected label, kept until the script or the label changes.
+        private string _builtSource;
+        private string _builtLabel;
+        private StoryStartRequest _built;
+        private string _builtWarning;
 
         [MenuItem("NovelForge/Story Debugger")]
         public static void Open() => GetWindow<StoryDebuggerWindow>("Story Debugger");
@@ -30,8 +40,91 @@ namespace NovelForge.Editor
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             if (EditorApplication.isPlaying)
                 DrawPlaying();
+            else
+                DrawStart();
             EditorGUILayout.EndScrollView();
         }
+
+        private void DrawStart()
+        {
+            if (_script == null)
+            {
+                NovelRunner runner = FindAnyObjectByType<NovelRunner>();
+                if (runner != null)
+                    _script = runner.script;
+            }
+            _script = (NovelScriptAsset)EditorGUILayout.ObjectField("Script", _script, typeof(NovelScriptAsset), false);
+            if (_script == null)
+            {
+                EditorGUILayout.HelpBox("Choose a script to start from one of its labels.", MessageType.Info);
+                return;
+            }
+
+            NovelScript compiled;
+            try
+            {
+                compiled = new NovelForge.Runtime.ScriptCompiler().Compile(_script.Source);
+            }
+            catch (ParseException e)
+            {
+                EditorGUILayout.HelpBox(e.Message, MessageType.Error);
+                return;
+            }
+            if (compiled.Labels.Count == 0)
+            {
+                EditorGUILayout.HelpBox("This script has no labels.", MessageType.Info);
+                return;
+            }
+
+            _labelFilter = EditorGUILayout.TextField("Find label", _labelFilter);
+            string[] labels = FilterLabels(compiled.Labels.OrderBy(p => p.Value).Select(p => p.Key), _labelFilter);
+            if (labels.Length == 0)
+            {
+                EditorGUILayout.HelpBox("No label matches.", MessageType.Info);
+                return;
+            }
+            int selected = Mathf.Max(0, Array.IndexOf(labels, _label));
+            _label = labels[EditorGUILayout.Popup("Label", selected, labels)];
+
+            Dictionary<string, object> overrides = StartRequestBridge.LoadOverrides(_script);
+            if (_builtSource != _script.Source || _builtLabel != _label)
+            {
+                _built = StartRequestBridge.Build(_script, _label, null, out _builtWarning);
+                _builtSource = _script.Source;
+                _builtLabel = _label;
+            }
+            if (_built == null)
+                return;
+
+            if (_builtWarning != null)
+                EditorGUILayout.HelpBox(_builtWarning, MessageType.Warning);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Variables", EditorStyles.boldLabel);
+            var values = new Dictionary<string, object>(_built.Variables);
+            foreach (var pair in overrides)
+                values[pair.Key] = pair.Value;
+            _startTable.Draw(ScriptVariables.Find(_script.Source), values, (name, value) =>
+            {
+                overrides[name] = value;
+                StartRequestBridge.SaveOverrides(_script, overrides);
+            });
+            using (new EditorGUI.DisabledScope(overrides.Count == 0))
+            {
+                if (GUILayout.Button("Reset to the values on the way"))
+                {
+                    StartRequestBridge.SaveOverrides(_script, null);
+                    GUI.FocusControl(null);
+                }
+            }
+
+            EditorGUILayout.Space();
+            if (GUILayout.Button("Play from label"))
+                StartRequestBridge.Play(StartRequestBridge.Build(_script, _label, overrides, out _));
+        }
+
+        internal static string[] FilterLabels(IEnumerable<string> labels, string filter) =>
+            labels.Where(l => string.IsNullOrEmpty(filter) || l.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
 
         private void DrawPlaying()
         {

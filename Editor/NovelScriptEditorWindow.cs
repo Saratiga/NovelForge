@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using NovelForge.Runtime;
+using NovelForge.UI;
 using UnityEditor;
 using UnityEditor.Callbacks;
 using UnityEngine;
@@ -92,6 +93,11 @@ namespace NovelForge.Editor
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField(_assetPath, EditorStyles.miniLabel);
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                {
+                    if (GUILayout.Button("Play from here", EditorStyles.toolbarButton, GUILayout.Width(100)))
+                        PlayFromHere();
+                }
                 _previewMode = GUILayout.Toggle(_previewMode, "Preview", EditorStyles.toolbarButton, GUILayout.Width(70));
             }
 
@@ -117,6 +123,28 @@ namespace NovelForge.Editor
                 _pendingCaret = -1;
                 Repaint();
             }
+        }
+
+        // The nearest label above the caret, with the state the story has on reaching it.
+        private void PlayFromHere()
+        {
+            string label = StartRequestBridge.NearestLabelAbove(_text, GetCaretPosition());
+            if (label == null)
+            {
+                ShowNotification(new GUIContent("No label above the caret"));
+                return;
+            }
+            SaveIfDirty();
+            var script = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(_assetPath);
+            StoryStartRequest request = StartRequestBridge.Build(script, label, StartRequestBridge.LoadOverrides(script), out string warning);
+            if (request == null)
+            {
+                ShowNotification(new GUIContent(warning));
+                return;
+            }
+            if (warning != null)
+                Debug.LogWarning($"NovelForge: {warning}");
+            StartRequestBridge.Play(request);
         }
 
         private void HandleKeyboardShortcuts()

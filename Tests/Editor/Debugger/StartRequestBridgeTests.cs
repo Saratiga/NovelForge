@@ -1,0 +1,167 @@
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using NovelForge.Runtime;
+using NovelForge.UI;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace NovelForge.Editor.Tests
+{
+    public class StartRequestBridgeTests
+    {
+        private const string Story =
+            "bg room\n" +
+            "set n = 1\n" +
+            "gosub sub\n" +
+            "end good\n" +
+            "label sub\n" +
+            "> inside\n" +
+            "return\n" +
+            "label lost\n" +
+            "> never\n" +
+            "end bad\n";
+
+        private const string Folder = "Assets/Temp_StartRequestBridgeTests";
+        private const string Path = Folder + "/story.nfscript";
+
+        private NovelScriptAsset _asset;
+
+        [SetUp]
+        public void SetUp()
+        {
+            System.IO.Directory.CreateDirectory(Folder);
+            System.IO.File.WriteAllText(Path, Story);
+            AssetDatabase.ImportAsset(Path, ImportAssetOptions.ForceSynchronousImport);
+            _asset = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(Path);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            StartRequestBridge.Take();
+            AssetDatabase.DeleteAsset(Folder);
+        }
+
+        [Test]
+        public void Build_TakesPositionStackVariablesAndSceneFromThePath()
+        {
+            StoryStartRequest request = StartRequestBridge.Build(_asset, "sub", null, out string warning);
+
+            Assert.IsNull(warning);
+            Assert.AreSame(_asset, request.Script);
+            Assert.AreEqual("sub", request.Position.Label);
+            Assert.AreEqual(0, request.Position.Offset);
+            Assert.AreEqual(1, request.CallStack.Length);
+            Assert.AreEqual(1, request.Variables["n"]);
+            Assert.AreEqual("room", request.Scene.Background);
+        }
+
+        [Test]
+        public void Build_OverridesSitOnTopOfThePath()
+        {
+            var overrides = new Dictionary<string, object> { ["n"] = 9, ["extra"] = true };
+
+            StoryStartRequest request = StartRequestBridge.Build(_asset, "sub", overrides, out _);
+
+            Assert.AreEqual(9, request.Variables["n"]);
+            Assert.AreEqual(true, request.Variables["extra"]);
+        }
+
+        [Test]
+        public void Build_AnUnreachableLabel_StartsEmptyWithAWarning()
+        {
+            var overrides = new Dictionary<string, object> { ["n"] = 9 };
+
+            StoryStartRequest request = StartRequestBridge.Build(_asset, "lost", overrides, out string warning);
+
+            Assert.That(warning, Does.Contain("lost"));
+            Assert.AreEqual("lost", request.Position.Label);
+            Assert.IsEmpty(request.CallStack);
+            Assert.IsNull(request.Scene.Background);
+            Assert.AreEqual(9, request.Variables["n"]);
+        }
+
+        [Test]
+        public void Build_AScriptThatDoesNotCompile_GivesNullAndTheReason()
+        {
+            var bad = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            bad.Source = "jump nowhere\n";
+
+            Assert.IsNull(StartRequestBridge.Build(bad, "x", null, out string warning));
+            Assert.That(warning, Does.Contain("nowhere"));
+        }
+
+        [Test]
+        public void StoreAndTake_RoundTripEverything()
+        {
+            var request = new StoryStartRequest
+            {
+                Script = _asset,
+                Position = new ScriptPosition { Label = "sub", Offset = 2 },
+                CallStack = new[] { new ScriptPosition { Label = null, Offset = 3 } },
+                Variables = new Dictionary<string, object> { ["n"] = 4, ["f"] = 1.5f, ["b"] = true, ["s"] = "text" },
+                Scene = new SceneState { Background = "room", Music = "rain" },
+            };
+            request.Scene.Actors["left"] = new ActorState { CharacterId = "alice", Emotion = "sad" };
+
+            StartRequestBridge.Store(request);
+            StoryStartRequest back = StartRequestBridge.Take();
+
+            Assert.AreSame(_asset, back.Script);
+            Assert.AreEqual("sub", back.Position.Label);
+            Assert.AreEqual(2, back.Position.Offset);
+            Assert.IsNull(back.CallStack[0].Label);
+            Assert.AreEqual(3, back.CallStack[0].Offset);
+            Assert.AreEqual(4L, System.Convert.ToInt64(back.Variables["n"]));
+            Assert.AreEqual(1.5f, System.Convert.ToSingle(back.Variables["f"]));
+            Assert.AreEqual(true, back.Variables["b"]);
+            Assert.AreEqual("text", back.Variables["s"]);
+            Assert.AreEqual("room", back.Scene.Background);
+            Assert.AreEqual("alice", back.Scene.Actors["left"].CharacterId);
+        }
+
+        [Test]
+        public void Take_ErasesTheRequest()
+        {
+            StartRequestBridge.Store(StartRequestBridge.Build(_asset, "sub", null, out _));
+
+            Assert.IsNotNull(StartRequestBridge.Take());
+            Assert.IsNull(StartRequestBridge.Take());
+        }
+
+        [Test]
+        public void Overrides_AreKeptPerScript()
+        {
+            var overrides = new Dictionary<string, object> { ["n"] = 5 };
+
+            StartRequestBridge.SaveOverrides(_asset, overrides);
+            var back = StartRequestBridge.LoadOverrides(_asset);
+            StartRequestBridge.SaveOverrides(_asset, null);
+
+            Assert.AreEqual(5L, System.Convert.ToInt64(back["n"]));
+            Assert.IsEmpty(StartRequestBridge.LoadOverrides(_asset));
+        }
+
+        // '|' marks the caret.
+        [TestCase("|> one\r\nlabel first\r\n", null)]
+        [TestCase("> one|\r\nlabel first\r\n", null)]
+        [TestCase("> one\r\n|label first\r\n", "first")]
+        [TestCase("> one\r\nlabel first\r\n> t|wo\r\nlabel second\r\n", "first")]
+        [TestCase("label first\r\n> two\r\nlabel sec|ond\r\n> three", "second")]
+        [TestCase("label first\n> last line|", "first")]
+        public void NearestLabelAbove_FollowsTheCaret(string marked, string expected)
+        {
+            int caret = marked.IndexOf('|');
+
+            Assert.AreEqual(expected, StartRequestBridge.NearestLabelAbove(marked.Remove(caret, 1), caret));
+        }
+
+        [Test]
+        public void FilterLabels_IgnoresCaseAndKeepsOrder()
+        {
+            CollectionAssert.AreEqual(new[] { "Late_Scene", "scene2" },
+                StoryDebuggerWindow.FilterLabels(new[] { "intro", "Late_Scene", "scene2" }, "SCENE"));
+        }
+    }
+}
