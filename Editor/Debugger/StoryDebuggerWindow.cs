@@ -32,21 +32,21 @@ namespace NovelForge.Editor
         // Outside Play Mode, read on Layout.
         [SerializeField] private NovelScriptAsset _script;
         [SerializeField] private string _label;
-        private string _labelFilter = string.Empty;
-        private string _startMessage;
+        [NonSerialized] private string _labelFilter = string.Empty;
+        [NonSerialized] private string _startMessage;
         private MessageType _startMessageType;
         private bool _showFilter;
         private string[] _labels = Array.Empty<string>();
-        private string _compiledSource;
-        private string _compileError;
+        [NonSerialized] private string _compiledSource;
+        [NonSerialized] private string _compileError;
         private string[] _allLabels = Array.Empty<string>();
         private IReadOnlyList<(string Name, Type Type)> _startKnown = Array.Empty<(string, Type)>();
         private Dictionary<string, object> _overrides = new();
         // The walk to the selected label, kept until the script or the label changes.
-        private string _builtSource;
-        private string _builtLabel;
+        [NonSerialized] private string _builtSource;
+        [NonSerialized] private string _builtLabel;
         private StoryStartRequest _built;
-        private string _builtWarning;
+        [NonSerialized] private string _builtWarning;
 
         [MenuItem("NovelForge/Story Debugger")]
         public static void Open() => GetWindow<StoryDebuggerWindow>("Story Debugger");
@@ -198,7 +198,7 @@ namespace NovelForge.Editor
 
         private void RefreshPlaying()
         {
-            _runners = FindObjectsByType<NovelRunner>(FindObjectsSortMode.InstanceID);
+            _runners = FindObjectsByType<NovelRunner>(FindObjectsInactive.Exclude);
             _runner = _runners.Length == 0 ? null : _runners[Mathf.Min(_runnerIndex, _runners.Length - 1)];
             _state = StoryDebugState.Capture(_runner);
             _reloadResult = LiveReload.LastResult;

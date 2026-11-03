@@ -43,6 +43,19 @@ namespace NovelForge.Editor.Tests
                 Object.DestroyImmediate(_go);
         }
 
+        // A domain reload keeps a window's private strings and turns null into "", which would read as a message to show.
+        [Test]
+        public void TheWindowsCachedStrings_DoNotSurviveADomainReload()
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            foreach (var field in typeof(StoryDebuggerWindow).GetFields(flags))
+            {
+                if (field.FieldType != typeof(string) || field.IsDefined(typeof(SerializeField), false))
+                    continue;
+                Assert.IsTrue(field.IsNotSerialized, field.Name);
+            }
+        }
+
         [Test]
         public void NoRunner_SaysSo()
         {

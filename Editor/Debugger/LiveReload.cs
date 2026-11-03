@@ -55,7 +55,7 @@ namespace NovelForge.Editor
                         return;
                     var script = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(captured);
                     if (script != null)
-                        LiveReload.Apply(Object.FindObjectsByType<NovelRunner>(FindObjectsSortMode.InstanceID), script);
+                        LiveReload.Apply(Object.FindObjectsByType<NovelRunner>(FindObjectsInactive.Exclude), script);
                 };
             }
         }

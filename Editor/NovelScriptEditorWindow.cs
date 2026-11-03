@@ -498,9 +498,17 @@ namespace NovelForge.Editor
 
         private static bool TryGetRecycledEditor(out TextEditor editor)
         {
-            FieldInfo field = typeof(EditorGUI).GetField("s_RecycledEditor", BindingFlags.NonPublic | BindingFlags.Static);
-            editor = field?.GetValue(null) as TextEditor;
+            editor = RecycledEditorField?.GetValue(null) as TextEditor;
             return editor != null;
+        }
+
+        internal static FieldInfo RecycledEditorField { get; } = FindRecycledEditorField();
+
+        // The field is called s_RecycledEditorInternal in Unity 6.6 and s_RecycledEditor before it.
+        private static FieldInfo FindRecycledEditorField()
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+            return typeof(EditorGUI).GetField("s_RecycledEditorInternal", flags) ?? typeof(EditorGUI).GetField("s_RecycledEditor", flags);
         }
 
         private void SaveIfDirty()
