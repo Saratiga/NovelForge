@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NovelForge.Runtime;
 using NovelForge.UI;
@@ -12,15 +13,29 @@ namespace NovelForge.Editor
     public class NovelScriptEditorWindow : EditorWindow
     {
         private const string TextAreaControlName = "NovelScriptEditorTextArea";
+        private const double CheckPauseSeconds = 0.3;
+        private const float MarkWidth = 4f;
+        private const int VisibleIssueRows = 6;
+        private static readonly Color ErrorColor = new(0.9f, 0.2f, 0.2f);
+        private static readonly Color WarningColor = new(0.95f, 0.75f, 0.1f);
         private static readonly Dictionary<string, NovelScriptEditorWindow> OpenWindows = new();
 
         [SerializeField] private string _assetPath;
         [SerializeField] private string _text = string.Empty;
         [SerializeField] private bool _isDirty;
         [SerializeField] private bool _previewMode;
-        private string _lastParsedText;
-        private ParseException _currentError;
+        // The quick checks' results for _checkedText; a walk's results replace them until the next edit.
+        private string _checkedText;
+        private IReadOnlyList<ScriptIssue> _issues = new ScriptIssue[0];
+        private IReadOnlyList<ScriptIssue> _branchIssues;
+        private double _lastEditTime = double.NegativeInfinity;
+        private ScriptCheckProfile _profile;
+        private bool _profileFound;
+        private IReadOnlyList<(float Top, float Height)> _layout;
+        private string _layoutText;
+        private float _layoutWidth = -1f;
         private Vector2 _scrollPosition;
+        private Vector2 _issuesScroll;
 
         // Unity 6000.5+ deprecated the int-based instanceID overloads used across the Editor API
         // (EditorUtility.InstanceIDToObject, AssetDatabase.GetAssetPath(int), and the implicit
@@ -54,7 +69,6 @@ namespace NovelForge.Editor
             var window = CreateInstance<NovelScriptEditorWindow>();
             window._assetPath = assetPath;
             window._text = File.ReadAllText(assetPath);
-            window._lastParsedText = null;
             window._isDirty = false;
             window._previewMode = false;
             window.UpdateTitle();
@@ -72,8 +86,74 @@ namespace NovelForge.Editor
 
         private void OnEnable()
         {
+            wantsMouseMove = true;
             if (!string.IsNullOrEmpty(_assetPath))
                 OpenWindows[_assetPath] = this;
+        }
+
+        private void Update()
+        {
+            if (UpdateIssues(EditorApplication.timeSinceStartup))
+                Repaint();
+        }
+
+        // A profile may have been made or changed, and with it the limits and the libraries.
+        private void OnProjectChange()
+        {
+            _profileFound = false;
+            _checkedText = null;
+        }
+
+        internal IReadOnlyList<ScriptIssue> Issues => _branchIssues ?? _issues;
+
+        // Runs the quick checks once the typing has paused; true when it ran them.
+        internal bool UpdateIssues(double now)
+        {
+            if (_text == _checkedText || now - _lastEditTime < CheckPauseSeconds)
+                return false;
+            if (!_profileFound)
+            {
+                _profile = ScriptChecker.FindProfile(AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(_assetPath));
+                _profileFound = true;
+            }
+            _issues = ScriptChecker.Quick(_text, _profile);
+            _checkedText = _text;
+            return true;
+        }
+
+        // A walk's line numbers go stale with the next edit, so its results last until then.
+        internal void ShowBranchIssues(IReadOnlyList<ScriptIssue> issues) => _branchIssues = issues;
+
+        internal void EditText(string text, double now)
+        {
+            _text = text;
+            _isDirty = true;
+            _lastEditTime = now;
+            _branchIssues = null;
+            UpdateTitle();
+        }
+
+        internal static ScriptLineMark MarkForLine(IReadOnlyList<ScriptIssue> issues, int line)
+        {
+            var mark = ScriptLineMark.None;
+            foreach (ScriptIssue issue in issues)
+            {
+                if (issue.Line != line)
+                    continue;
+                if (issue.IsError)
+                    return ScriptLineMark.Error;
+                mark = ScriptLineMark.Warning;
+            }
+            return mark;
+        }
+
+        internal static string Summary(IReadOnlyList<ScriptIssue> issues)
+        {
+            if (issues.Count == 0)
+                return "No problems.";
+            int errors = issues.Count(i => i.IsError);
+            int warnings = issues.Count - errors;
+            return $"{errors} {(errors == 1 ? "error" : "errors")}, {warnings} {(warnings == 1 ? "warning" : "warnings")}";
         }
 
         private void OnLostFocus() => SaveIfDirty();
@@ -88,7 +168,8 @@ namespace NovelForge.Editor
         private void OnGUI()
         {
             HandleKeyboardShortcuts();
-            ReparseIfNeeded();
+            if (Event.current.type == EventType.MouseMove)
+                Repaint();
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -108,7 +189,7 @@ namespace NovelForge.Editor
                 DrawEditableTextArea();
             EditorGUILayout.EndScrollView();
 
-            DrawErrorPanel();
+            DrawIssuesPanel();
 
             if (PendingLine > 0 && Event.current.type == EventType.Repaint)
             {
@@ -177,13 +258,73 @@ namespace NovelForge.Editor
         // error HelpBox, the "Go to line" button).
         private void DrawEditableTextArea()
         {
-            GUI.SetNextControlName(TextAreaControlName);
-            string newText = EditorGUILayout.TextArea(_text, GUILayout.ExpandHeight(true));
-            if (newText != _text)
+            float gutterWidth = GutterWidth();
+            using (new EditorGUILayout.HorizontalScope())
             {
-                _text = newText;
-                _isDirty = true;
-                UpdateTitle();
+                GUILayout.Space(gutterWidth);
+                GUI.SetNextControlName(TextAreaControlName);
+                string newText = EditorGUILayout.TextArea(_text, GUILayout.ExpandHeight(true));
+                if (newText != _text)
+                    EditText(newText, EditorApplication.timeSinceStartup);
+            }
+            // The last rect is the scope's: the text area fills it past the gutter. Marks draw over the finished area.
+            if (Event.current.type == EventType.Repaint)
+            {
+                Rect area = GUILayoutUtility.GetLastRect();
+                area.xMin += gutterWidth;
+                DrawLineMarks(area, gutterWidth);
+            }
+        }
+
+        private float GutterWidth()
+        {
+            int lines = _layout?.Count ?? 1000;
+            return EditorStyles.miniLabel.CalcSize(new GUIContent(lines.ToString())).x + MarkWidth + 8f;
+        }
+
+        // The layout costs a pass over every line, so it waits for the typing pause; numbers lag a moment behind then.
+        private void UpdateLayout(GUIStyle style, float width)
+        {
+            bool typing = _text != _checkedText && _layout != null;
+            if (typing || (_layoutText == _text && _layoutWidth == width))
+                return;
+            var content = new GUIContent();
+            _layout = ScriptLineLayout.Compute(_text, line =>
+            {
+                content.text = line;
+                return style.CalcHeight(content, width) - style.padding.vertical;
+            });
+            _layoutText = _text;
+            _layoutWidth = width;
+        }
+
+        private void DrawLineMarks(Rect area, float gutterWidth)
+        {
+            GUIStyle style = EditorStyles.textArea;
+            UpdateLayout(style, area.width);
+            IReadOnlyList<ScriptIssue> issues = Issues;
+            float origin = area.y + style.padding.top;
+            float viewTop = _scrollPosition.y;
+            float viewBottom = viewTop + position.height;
+            for (int i = 0; i < _layout.Count; i++)
+            {
+                (float top, float height) = _layout[i];
+                float y = origin + top;
+                if (y + height < viewTop)
+                    continue;
+                if (y > viewBottom)
+                    break;
+                int line = i + 1;
+                ScriptLineMark mark = MarkForLine(issues, line);
+                var gutter = new Rect(area.x - gutterWidth, y, gutterWidth, height);
+                string tooltip = mark == ScriptLineMark.None ? null
+                    : string.Join("\n", issues.Where(issue => issue.Line == line).Select(issue => issue.Message));
+                GUI.Label(new Rect(gutter.x, y, gutter.width - MarkWidth, height), new GUIContent(line.ToString(), tooltip), EditorStyles.miniLabel);
+                if (mark == ScriptLineMark.None)
+                    continue;
+                Color color = mark == ScriptLineMark.Error ? ErrorColor : WarningColor;
+                EditorGUI.DrawRect(new Rect(gutter.xMax - MarkWidth, y, MarkWidth, height), color);
+                EditorGUI.DrawRect(new Rect(area.x, y, area.width, height), new Color(color.r, color.g, color.b, 0.2f));
             }
         }
 
@@ -193,34 +334,56 @@ namespace NovelForge.Editor
             EditorGUILayout.LabelField(DslSyntaxHighlighter.ToRichText(_text), previewStyle, GUILayout.ExpandHeight(true));
         }
 
-        private void DrawErrorPanel()
+        private void DrawIssuesPanel()
         {
-            if (_currentError == null)
+            IReadOnlyList<ScriptIssue> issues = Issues;
+            using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.HelpBox("No errors.", MessageType.Info);
-                return;
+                EditorGUILayout.LabelField(Summary(issues), EditorStyles.boldLabel);
+                if (GUILayout.Button("Check branches", GUILayout.Width(110)))
+                    CheckBranches();
             }
+            if (_profileFound && _profile == null)
+                EditorGUILayout.LabelField("No Script Check Profile for this script: content ids are not checked.", EditorStyles.miniLabel);
+            if (issues.Count == 0)
+                return;
 
-            EditorGUILayout.HelpBox(_currentError.Message, MessageType.Error);
-            if (GUILayout.Button("Go to line", GUILayout.Width(100)))
-                JumpToLine(_currentError.LineNumber);
+            float rowHeight = EditorGUIUtility.singleLineHeight + EditorGUIUtility.standardVerticalSpacing;
+            _issuesScroll = EditorGUILayout.BeginScrollView(_issuesScroll, GUILayout.Height(rowHeight * Mathf.Min(issues.Count, VisibleIssueRows) + 4f));
+            foreach (ScriptIssue issue in issues)
+                DrawIssueRow(issue);
+            EditorGUILayout.EndScrollView();
         }
 
-        private void ReparseIfNeeded()
+        private void DrawIssueRow(ScriptIssue issue)
         {
-            if (_text == _lastParsedText)
-                return;
+            Texture icon = EditorGUIUtility.IconContent(issue.IsError ? "console.erroricon.sml" : "console.warnicon.sml").image;
+            var content = new GUIContent(issue.Line > 0 ? $"line {issue.Line}: {issue.Message}" : issue.Message, icon);
+            if (issue.Line > 0)
+            {
+                if (GUILayout.Button(content, EditorStyles.label))
+                    JumpToLine(issue.Line);
+            }
+            else
+            {
+                GUILayout.Label(content);
+            }
+        }
 
-            _lastParsedText = _text;
-            try
+        // The walk reads the saved script; without a profile it goes on the default limits.
+        private void CheckBranches()
+        {
+            SaveIfDirty();
+            var script = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(_assetPath);
+            ScriptCheckProfile profile = _profile;
+            if (profile == null)
             {
-                new NovelForge.Runtime.ScriptCompiler().Compile(_text);
-                _currentError = null;
+                profile = CreateInstance<ScriptCheckProfile>();
+                profile.script = script;
             }
-            catch (ParseException e)
-            {
-                _currentError = e;
-            }
+            ShowBranchIssues(ScriptChecker.Run(profile).Issues);
+            if (_profile == null)
+                DestroyImmediate(profile);
         }
 
         private void JumpToLine(int lineNumber)
@@ -231,7 +394,9 @@ namespace NovelForge.Editor
             _previewMode = false;
 
             // The text area does not scroll its enclosing view to the caret, so the view moves to the line itself.
-            _scrollPosition.y = ScrollYForLine(lineNumber, EditorStyles.textArea.lineHeight, position.height);
+            _scrollPosition.y = _layout != null && lineNumber >= 1 && lineNumber <= _layout.Count
+                ? Mathf.Max(0f, _layout[lineNumber - 1].Top - position.height / 2f)
+                : ScrollYForLine(lineNumber, EditorStyles.textArea.lineHeight, position.height);
             // The caret is set once the text area has taken focus: setting it in the same pass as the focus request
             // is undone when the area starts editing.
             _pendingCaret = CaretIndexOfLine(_text, lineNumber);
@@ -284,9 +449,7 @@ namespace NovelForge.Editor
             while (start > 0 && (char.IsLetterOrDigit(_text[start - 1]) || _text[start - 1] == '_'))
                 start--;
 
-            _text = _text.Substring(0, start) + candidate + _text.Substring(end);
-            _isDirty = true;
-            UpdateTitle();
+            EditText(_text.Substring(0, start) + candidate + _text.Substring(end), EditorApplication.timeSinceStartup);
             Repaint();
         }
 
