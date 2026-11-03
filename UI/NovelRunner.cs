@@ -21,6 +21,9 @@ namespace NovelForge.UI
         public PlaybackController Playback { get; private set; }
         /// <summary>The script the last successful <see cref="Prepare"/> compiled; null before one.</summary>
         public NovelScriptAsset CurrentScript { get; private set; }
+        // The text the current run compiled, so a reimport that changed nothing can be told apart.
+        internal string LoadedSource { get; private set; }
+        internal bool FadesAreInstant => _fadeTime.Instant;
         /// <summary>
         /// True when the editor asked to start from a label. A game checks it where it would show its title and goes
         /// straight to its new-game path; without that check the request applies on the player's own "New game".
@@ -117,15 +120,14 @@ namespace NovelForge.UI
             // A run still in progress (restart or load mid-story) must not keep drawing over
             // the new one or waiting on its choice buttons.
             StopAllCoroutines();
+            _fadeTime.Instant = false;
             IsRunning = false;
             Context = null;
             Playback = null;
 
             // A new run (new game or a load) starts from an empty screen; the load path then
             // replays the saved scene on top of it.
-            if (choices != null) choices.ResetView();
-            if (dialogue != null) dialogue.ResetView();
-            if (backgrounds != null) backgrounds.ResetView();
+            ResetStage();
             if (audio != null) audio.ResetView();
             if (history != null) history.Close();
 
@@ -172,12 +174,75 @@ namespace NovelForge.UI
             if (readingKeyboard != null) readingKeyboard.Bind(reading);
             Playback = new PlaybackController(compiled, Context);
             CurrentScript = target;
+            LoadedSource = target.Source;
             ApplyStartRequest(target, compiled);
             // Settings exist before this run's reading state, which starts with the player's skip choice.
             if (_settings == null)
                 _ = Settings;
             else
                 ApplySettings();
+        }
+
+        private void ResetStage()
+        {
+            if (choices != null) choices.ResetView();
+            if (dialogue != null) dialogue.ResetView();
+            if (backgrounds != null) backgrounds.ResetView();
+        }
+
+        /// <summary>
+        /// Puts edited script text under the running story and continues at the same label and offset; the current
+        /// command runs again. Variables, scene, ending, reading history and reading mode stay. Anything but
+        /// <see cref="StoryReloadStatus.Reloaded"/> leaves the running story untouched.
+        /// </summary>
+        public StoryReloadResult Reload(string source)
+        {
+            if (!IsRunning)
+                return new StoryReloadResult(StoryReloadStatus.NotRunning, null, 0);
+
+            NovelScript compiled;
+            try
+            {
+                compiled = new ScriptCompiler().Compile(source);
+            }
+            catch (ParseException e)
+            {
+                Debug.LogError($"NovelForge: the edited script was not applied — {e.Message}");
+                return new StoryReloadResult(StoryReloadStatus.CompileError, e.Message, e.LineNumber);
+            }
+
+            NovelScript current = Playback.Script;
+            PlaybackSnapshot snapshot = Playback.CreateSnapshot();
+            ScriptPosition position = current.ToPosition(snapshot.PointerIndex);
+            var stack = new int[snapshot.CallStack.Length];
+            bool resolved = compiled.TryResolve(position, out int index);
+            ScriptPosition lost = position;
+            for (int i = 0; resolved && i < stack.Length; i++)
+            {
+                lost = current.ToPosition(snapshot.CallStack[i]);
+                resolved = compiled.TryResolve(lost, out stack[i]);
+            }
+            if (!resolved)
+            {
+                string message = $"the edited script has no label '{lost.Label}', where the story is now";
+                Debug.LogError($"NovelForge: the edited script was not applied — {message}.");
+                return new StoryReloadResult(StoryReloadStatus.PositionLost, message, 0);
+            }
+
+            StopAllCoroutines();
+            bool keepMusic = audio != null && audio.IsSteadyOn(Context.Scene.Music);
+            ResetStage();
+            if (audio != null && !keepMusic)
+                audio.ResetView();
+
+            Playback = new PlaybackController(compiled, Context);
+            Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = index, CallStack = stack });
+            LoadedSource = source;
+            StartCoroutine(RunAndNotify(instantReplay: true, includeMusic: !keepMusic));
+
+            int line = compiled.LineOf(index);
+            string place = position.Label == null ? "before the first label" : $"'{position.Label}'";
+            return new StoryReloadResult(StoryReloadStatus.Reloaded, $"script reloaded, continuing at {place} +{position.Offset} (line {line}).", line);
         }
 
         // Like a load: nothing is applied until everything resolves, and a request that does not fit starts from the top.
@@ -261,6 +326,7 @@ namespace NovelForge.UI
         public void Stop()
         {
             StopAllCoroutines();
+            _fadeTime.Instant = false;
             IsRunning = false;
         }
 
@@ -287,10 +353,12 @@ namespace NovelForge.UI
             }
         }
 
-        internal IEnumerator RunAndNotify()
+        internal IEnumerator RunAndNotify(bool instantReplay = false, bool includeMusic = true)
         {
             IsRunning = true;
-            yield return Context.Scene.Replay(Context, routine => StartCoroutine(routine));
+            _fadeTime.Instant = instantReplay;
+            yield return Context.Scene.Replay(Context, routine => StartCoroutine(routine), includeMusic);
+            _fadeTime.Instant = false;
             yield return Playback.RunAll();
             // Skip ends with the story, so a toggle does not stay lit over the ending or the title.
             if (Context.Reading != null && Context.Reading.Mode == ReadingMode.Skip)

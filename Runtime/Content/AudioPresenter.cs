@@ -20,6 +20,8 @@ namespace NovelForge.Runtime
 
         private AudioSource _activeMusicSource;
         private int _musicFadeGeneration;
+        // The track whose crossfade ran to its end and that nothing has changed since; a fade cut short leaves it null.
+        private string _steadyTrack;
         // Fade level of each music source, 0..1; the source plays at level × MusicVolume.
         private float _levelA = 1f;
         private float _levelB = 1f;
@@ -53,8 +55,12 @@ namespace NovelForge.Runtime
             }
         }
 
+        // True when this track plays at full level with no fade under way, so it can be left alone.
+        internal bool IsSteadyOn(string trackId) => trackId != null && trackId == _steadyTrack;
+
         public IEnumerator PlayMusic(string trackId)
         {
+            _steadyTrack = null;
             if (library == null)
             {
                 Debug.LogError("NovelForge: AudioPresenter is missing library — skipping music.");
@@ -103,10 +109,12 @@ namespace NovelForge.Runtime
             from.Stop();
             SetLevel(from, 1f);
             _activeMusicSource = to;
+            _steadyTrack = trackId;
         }
 
         public IEnumerator StopMusic()
         {
+            _steadyTrack = null;
             if (musicSourceA == null || musicSourceB == null)
             {
                 Debug.LogError("NovelForge: AudioPresenter is missing musicSourceA/musicSourceB — skipping music stop.");
@@ -170,6 +178,7 @@ namespace NovelForge.Runtime
 
         public void ResetView()
         {
+            _steadyTrack = null;
             _musicFadeGeneration++;
             _activeMusicSource = null;
             foreach (var source in new[] { musicSourceA, musicSourceB })

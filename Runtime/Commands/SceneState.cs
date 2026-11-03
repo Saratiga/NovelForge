@@ -20,13 +20,14 @@ namespace NovelForge.Runtime
         // Keyed by position; a line without a position uses "".
         public Dictionary<string, ActorState> Actors = new();
 
-        public IEnumerator Replay(StoryContext context, Action<IEnumerator> runDetached = null)
+        // includeMusic false leaves the audio as it is: a live reload keeps a track that is already playing.
+        public IEnumerator Replay(StoryContext context, Action<IEnumerator> runDetached = null, bool includeMusic = true)
         {
             if (Background != null && context.Backgrounds != null)
                 yield return context.Backgrounds.ShowBackground(Background);
             if (Cg != null && context.Backgrounds != null)
                 yield return context.Backgrounds.ShowCg(Cg);
-            if (Music != null && context.Audio != null)
+            if (includeMusic && Music != null && context.Audio != null)
             {
                 // A music crossfade is long and nothing visual depends on it, so a host that
                 // can run coroutines in parallel starts it instead of waiting for it.
