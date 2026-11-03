@@ -162,6 +162,21 @@ namespace NovelForge.Editor
             EditorGUILayout.LabelField("Variables", EditorStyles.boldLabel);
             _runningTable.Draw(ScriptVariables.Find(state.Script != null ? state.Script.Source : null), state.Variables,
                 (name, value) => runner.Context.Variables.Set(name, value));
+
+            EditorGUILayout.Space();
+            LiveReload.Enabled = EditorGUILayout.Toggle("Live reload", LiveReload.Enabled);
+            DrawReloadResult(state.Script);
+        }
+
+        private static void DrawReloadResult(NovelScriptAsset script)
+        {
+            if (LiveReload.LastResult is not StoryReloadResult result)
+                return;
+            bool applied = result.Status == StoryReloadStatus.Reloaded;
+            EditorGUILayout.HelpBox(result.Message, applied ? MessageType.Info : MessageType.Error);
+            string path = script != null ? AssetDatabase.GetAssetPath(script) : null;
+            if (result.Line > 0 && !string.IsNullOrEmpty(path) && GUILayout.Button($"Go to line {result.Line}", GUILayout.Width(120)))
+                NovelScriptEditorWindow.Open(path, result.Line);
         }
 
         private static string StatusText(StoryDebugStatus status) => status switch
