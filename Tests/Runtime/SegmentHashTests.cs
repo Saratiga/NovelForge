@@ -24,7 +24,27 @@ namespace NovelForge.Runtime.Tests
         {
             var at = new ScriptPosition { Label = "a", Offset = 0 };
 
-            Assert.That(Hash("label a\n> bob@example.com\n", at), Is.Not.EqualTo(Hash("label a\n> bob\n", at)));
+            Assert.That(Hash("label a\n> mail bob@example now\n", at), Is.EqualTo(NovelScript.Fnv1a64Hex("> mail bob@example now")));
+        }
+
+        // Only a line of text has an id tag. Elsewhere " @word" is plain text, and saves written by 0.5.0 hashed it.
+        [TestCase("set x = \"a @b\"")]
+        [TestCase("if x == \"a @b\"")]
+        [TestCase("bg room @night")]
+        public void AtWordOutsideALineOfText_StaysInTheHash(string line)
+        {
+            var at = new ScriptPosition { Label = "a", Offset = 0 };
+            string close = line.StartsWith("if") ? "\nendif\n" : "\n";
+
+            Assert.That(Hash("label a\n" + line + close, at), Is.EqualTo(NovelScript.Fnv1a64Hex(line)));
+        }
+
+        [Test]
+        public void SecondTag_IsText_AndStaysInTheHash()
+        {
+            var at = new ScriptPosition { Label = "a", Offset = 0 };
+
+            Assert.That(Hash("label a\n> hi @a @b\n", at), Is.EqualTo(NovelScript.Fnv1a64Hex("> hi @b")));
         }
 
         // Saves written by 0.5.0 hold this value: a script with no id tags must keep hashing to it.

@@ -68,7 +68,10 @@ namespace NovelForge.Runtime
             {
                 if (i > start)
                     segment.Append('\n');
-                segment.Append(DslGrammar.SpacedIdTag.Replace(_texts[i], string.Empty));
+                // Only a line of text has an id tag, and only its first " @word" is one; elsewhere it is plain text.
+                segment.Append(Commands[i] is SayLineCommand
+                    ? DslGrammar.SpacedIdTag.Replace(_texts[i], string.Empty, 1)
+                    : _texts[i]);
             }
             return Fnv1a64Hex(segment.ToString());
         }
