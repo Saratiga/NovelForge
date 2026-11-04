@@ -2,6 +2,7 @@ using System.IO;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace NovelForge.Editor.Tests
 {
@@ -38,6 +39,19 @@ namespace NovelForge.Editor.Tests
 
         private static string SidecarPath(string fileName) =>
             Path.Combine(Application.dataPath, "Temp_NovelBranchGraphWindowTests", fileName);
+
+        // Nodes overlap and the title bar is pale: at the far end in the default colour the caption could not be read.
+        [Test]
+        public void TheNodeCaption_SitsRightAfterTheNameInAColourOfItsOwn()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\n> one two three\nend good\n");
+
+            var caption = window.rootVisualElement.Q<UnityEngine.UIElements.Label>("node-stats");
+
+            Assert.AreEqual("3 words · <1 min", caption.text);
+            Assert.AreEqual(1, caption.parent.IndexOf(caption));
+            Assert.AreEqual(UnityEngine.UIElements.StyleKeyword.Undefined, caption.style.color.keyword);
+        }
 
         [Test]
         public void ClosingTheWindow_WritesLayoutAsJsonSidecar_NotAMetaFile()

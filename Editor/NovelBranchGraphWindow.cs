@@ -506,13 +506,15 @@ namespace NovelForge.Editor
             }
         }
 
-        // Beside the title, which stays the label's name.
+        // Right after the title, which stays the label's name: the far end of the bar is under the next node.
         public void ShowStats(ScriptTextSize size)
         {
             var caption = new Label(ScriptStats.Describe(size)) { name = "node-stats" };
-            caption.style.unityTextAlign = TextAnchor.MiddleRight;
-            caption.style.marginRight = 6;
-            titleContainer.Add(caption);
+            caption.style.unityTextAlign = TextAnchor.MiddleLeft;
+            caption.style.flexGrow = 1;
+            caption.style.marginLeft = 8;
+            caption.style.color = new StyleColor(new Color(0.9f, 0.85f, 0.6f));
+            titleContainer.Insert(1, caption);
         }
 
         public BranchGraphNodeView(int nodeIndex, GraphNode node, bool hasFallThrough, NovelBranchGraphWindow window)
