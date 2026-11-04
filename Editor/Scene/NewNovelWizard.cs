@@ -12,7 +12,6 @@ namespace NovelForge.Editor
     // A playable novel from nothing: folders, starter story, libraries, theme, setup and scene.
     public class NewNovelWizard : EditorWindow
     {
-        private const string TmpEssentials = "Packages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage";
         private static readonly Regex GoodName = new("^[A-Za-z][A-Za-z0-9_-]*$", RegexOptions.Compiled);
         private static readonly Regex WordStart = new("(?<=[a-z0-9])(?=[A-Z])", RegexOptions.Compiled);
 
@@ -81,19 +80,10 @@ namespace NovelForge.Editor
                 Debug.LogError("NovelForge: the novel was not created — " + problem);
                 return null;
             }
-            ImportTmpEssentials();
+            TmpEssentials.EnsureImported();
             // The setup Build returns: making its scene unloads and reloads assets, so the first object may be gone.
             BuiltScene built = NovelSceneBuilder.Build(CreateAssets(options));
             return built != null ? built.Setup : null;
-        }
-
-        // The essentials hold TMP's settings and shaders; font assets and text need them.
-        private static void ImportTmpEssentials()
-        {
-            if (AssetDatabase.FindAssets("t:TMP_Settings").Length > 0)
-                return;
-            AssetDatabase.ImportPackage(TmpEssentials, false);
-            AssetDatabase.Refresh();
         }
 
         internal static NovelSetup CreateAssets(NewNovelOptions options)
