@@ -265,5 +265,20 @@ namespace NovelForge.Editor.Tests
 
             Assert.IsNull(ScriptChecker.FindProfile(script));
         }
+
+        // The walk runs the story's commands; the player's endings and CGs must stay what the player reached.
+        [Test]
+        public void Run_DoesNotWriteThePlayersProgress()
+        {
+            string path = System.IO.Path.Combine(Application.persistentDataPath, JsonProgressStorage.FileName);
+            bool existed = System.IO.File.Exists(path);
+            string before = existed ? System.IO.File.ReadAllText(path) : null;
+
+            ScriptChecker.Run(Profile("label start\ncg sea\nhide cg\nend walkthrough_only_ending\n", randomRuns: 3));
+
+            Assert.That(System.IO.File.Exists(path), Is.EqualTo(existed));
+            if (existed)
+                Assert.That(System.IO.File.ReadAllText(path), Is.EqualTo(before));
+        }
     }
 }

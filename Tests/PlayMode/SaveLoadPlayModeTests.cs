@@ -155,12 +155,15 @@ namespace NovelForge.PlayMode.Tests
         private bool BackgroundShows(Sprite sprite) =>
             SpriteShown(_backgrounds.backgroundSlotA, sprite) || SpriteShown(_backgrounds.backgroundSlotB, sprite);
 
-        private bool MusicPlays(AudioClip clip) =>
-            _audio.musicSourceA.clip == clip || _audio.musicSourceB.clip == clip;
+        private bool MusicPlays(AudioClip clip) => Plays(_audio.musicSourceA, clip) || Plays(_audio.musicSourceB, clip);
+
+        private static bool Plays(AudioSource source, AudioClip clip) =>
+            source.clip == clip && source.isPlaying && source.volume > 0f;
 
         [UnityTest]
         [Timeout(60000)]
-        public IEnumerator Play_SaveMidStory_Restart_Load_RestoresScreenAndContinues()
+        // Through SaveLoadController on live frames; the demo's title screen and SaveLoadView are not part of this.
+        public IEnumerator Controller_SaveMidStory_Restart_Load_RestoresScreenAndContinues()
         {
             _runner.Play();
             yield return WaitUntilOrTimeout(() => _dialogueBox.bodyText.text == "Hi");

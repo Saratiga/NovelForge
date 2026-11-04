@@ -43,6 +43,26 @@ namespace NovelForge.Runtime.Tests
             Object.DestroyImmediate(texture);
         }
 
+        // A mid grey shows whether the picture went through a wrong colour conversion, which only a linear project can do.
+        [Test]
+        public void CameraThumbnail_KeepsTheColourAsTheScreenShowsIt()
+        {
+            _camera = new GameObject("Camera");
+            var camera = _camera.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.5f, 0.5f, 0.5f);
+
+            byte[] bytes = new CameraThumbnailSource(camera).Capture();
+
+            var texture = new Texture2D(2, 2);
+            Assert.That(texture.LoadImage(bytes), Is.True);
+            Color middle = texture.GetPixel(texture.width / 2, texture.height / 2);
+            Object.DestroyImmediate(texture);
+            Assert.That(middle.r, Is.EqualTo(0.5f).Within(0.05f));
+            Assert.That(middle.g, Is.EqualTo(0.5f).Within(0.05f));
+            Assert.That(middle.b, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
         [TestCase(1920, 1080, 180)]
         [TestCase(2400, 1080, 144)]
         [TestCase(0, 0, 180)]
