@@ -134,7 +134,6 @@ namespace NovelForge.PlayMode.Tests
             Runner.history = History;
             Keyboard = root.AddComponent<ReadingKeyboardInput>();
             Keyboard.history = History;
-            Keyboard.escapeClosesHistory = false;
             Runner.readingKeyboard = Keyboard;
             PlayModeStorages.UseMemory(Runner);
 

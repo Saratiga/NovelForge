@@ -200,6 +200,15 @@ namespace NovelForge.PlayMode.Tests
             Assert.That(_game.QuitCount, Is.EqualTo(0));
         }
 
+        // The flow owns Esc: if the keyboard input also closed history, one press would close it and open the menu.
+        [UnityTest]
+        public IEnumerator Flow_TakesEscapeFromTheReadingKeyboard()
+        {
+            yield return Started();
+
+            Assert.That(_game.Keyboard.escapeClosesHistory, Is.False);
+        }
+
         [UnityTest]
         public IEnumerator Back_OnTitle_Quits()
         {

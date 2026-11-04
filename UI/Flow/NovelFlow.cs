@@ -110,6 +110,10 @@ namespace NovelForge.UI
                 return;
             }
 
+            // Esc is the flow's Back key, and Back closes history first. If the keyboard input closed it too, one press
+            // would close history and open the menu.
+            readingKeyboard.escapeClosesHistory = false;
+
             newGameButton.onClick.AddListener(NewGame);
             continueButton.onClick.AddListener(Continue);
             loadGameButton.onClick.AddListener(OpenLoad);
