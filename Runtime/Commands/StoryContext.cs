@@ -9,6 +9,8 @@ namespace NovelForge.Runtime
         public IAudioPresenter Audio { get; set; }
         public IBackgroundPresenter Backgrounds { get; set; }
         public ITimingPresenter Timing { get; set; }
+        // Optional: without it the screen effect commands do nothing, as in the script checks.
+        public IScreenEffectsPresenter Effects { get; set; }
         public LocalizationTable Localization { get; set; }
         public ReadingState Reading { get; set; }
         // Endings and CGs kept across playthroughs; null when nothing should be recorded (the script checks).

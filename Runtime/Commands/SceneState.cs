@@ -17,6 +17,8 @@ namespace NovelForge.Runtime
         public string Background;
         public string Cg;
         public string Music;
+        // The colour 'fade out' covered the stage with, #RRGGBB; null when it is not faded. Saves made before 0.6.0 have none.
+        public string Fade;
         // Keyed by position; a line without a position uses "".
         public Dictionary<string, ActorState> Actors = new();
 
@@ -27,6 +29,7 @@ namespace NovelForge.Runtime
                 yield return context.Backgrounds.ShowBackground(Background);
             if (Cg != null && context.Backgrounds != null)
                 yield return context.Backgrounds.ShowCg(Cg);
+            ReplayFade(context);
             if (includeMusic && Music != null && context.Audio != null)
             {
                 // A music crossfade is long and nothing visual depends on it, so a host that
@@ -49,11 +52,22 @@ namespace NovelForge.Runtime
             }
         }
 
+        private void ReplayFade(StoryContext context)
+        {
+            if (Fade == null || context.Effects == null)
+                return;
+            if (UnityEngine.ColorUtility.TryParseHtmlString(Fade, out UnityEngine.Color color))
+                context.Effects.SetFade(color);
+            else
+                UnityEngine.Debug.LogWarning($"NovelForge: a saved fade colour '{Fade}' is not a colour — showing the scene without it.");
+        }
+
         public void CopyFrom(SceneState other)
         {
             Background = other?.Background;
             Cg = other?.Cg;
             Music = other?.Music;
+            Fade = other?.Fade;
             Actors ??= new Dictionary<string, ActorState>();
             Actors.Clear();
             if (other?.Actors == null)

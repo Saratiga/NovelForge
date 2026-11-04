@@ -18,6 +18,15 @@ namespace NovelForge.Editor.Tests
         private static ScriptIssue[] Of(WalkResult result, ScriptIssueKind kind) => result.Issues.Where(i => i.Kind == kind).ToArray();
 
         [Test]
+        public void ScreenEffects_RunWithoutAPresenter()
+        {
+            var result = StoryWalker.Explore(Compile("label start\nfade out\nshake\nflash\nfade in\nend good\n"));
+
+            Assert.That(result.Endings, Is.EquivalentTo(new[] { "good" }));
+            Assert.That(result.Issues, Is.Empty);
+        }
+
+        [Test]
         public void FindsBothEndingsOfABinaryChoice()
         {
             var result = StoryWalker.Explore(Compile(
