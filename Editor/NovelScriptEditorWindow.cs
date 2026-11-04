@@ -110,6 +110,10 @@ namespace NovelForge.Editor
                 CheckFile();
         }
 
+        // Kept under Library, where Unity imports nothing: one copy per script, the latest wins.
+        internal static string UnsavedCopyPath(string assetPath) =>
+            Path.GetFullPath(Path.Combine("Library", "NovelForge", "Unsaved", AssetDatabase.AssetPathToGUID(assetPath) + "_" + Path.GetFileName(assetPath)));
+
         internal string Text => _text;
         internal bool IsDirty => _isDirty;
         internal bool HasFileConflict => _fileConflict;
@@ -117,10 +121,25 @@ namespace NovelForge.Editor
         // Takes in an edit made outside this window. Over unsaved text it only raises the conflict: both versions stay.
         internal void CheckFile()
         {
-            if (string.IsNullOrEmpty(_assetPath) || !File.Exists(_assetPath))
+            if (string.IsNullOrEmpty(_assetPath))
                 return;
-            _checkedWriteTime = File.GetLastWriteTimeUtc(_assetPath);
-            string onDisk = File.ReadAllText(_assetPath);
+            System.DateTime writeTime = File.GetLastWriteTimeUtc(_assetPath);
+            string onDisk;
+            try
+            {
+                if (!File.Exists(_assetPath))
+                {
+                    _checkedWriteTime = writeTime;
+                    return;
+                }
+                onDisk = File.ReadAllText(_assetPath);
+            }
+            // Another program is holding the file; the write time stays unseen, so the next check tries again.
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                return;
+            }
+            _checkedWriteTime = writeTime;
             _fileText ??= onDisk;
             if (onDisk == _fileText)
                 SetFileConflict(false);
@@ -242,8 +261,20 @@ namespace NovelForge.Editor
         private void OnDestroy()
         {
             SaveIfDirty();
+            KeepUnsavedTextInACopy();
             if (_assetPath != null && OpenWindows.TryGetValue(_assetPath, out var registered) && registered == this)
                 OpenWindows.Remove(_assetPath);
+        }
+
+        // A conflict that came up on closing has no panel left to choose on, and neither version may be lost.
+        private void KeepUnsavedTextInACopy()
+        {
+            if (!_fileConflict || !_isDirty)
+                return;
+            string copy = UnsavedCopyPath(_assetPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(copy));
+            File.WriteAllText(copy, _text);
+            Debug.LogWarning($"NovelForge: '{_assetPath}' changed on disk as its window closed; the unsaved text is in '{copy}'.");
         }
 
         private void OnGUI()
@@ -324,13 +355,18 @@ namespace NovelForge.Editor
         // The nearest label above the caret, with the state the story has on reaching it.
         private void PlayFromHere()
         {
+            SaveIfDirty();
+            if (_fileConflict)
+            {
+                ShowFileConflictNotice();
+                return;
+            }
             string label = StartRequestBridge.NearestLabelAbove(_text, _lastCaret);
             if (label == null)
             {
                 ShowNotification(new GUIContent("No label above the caret"));
                 return;
             }
-            SaveIfDirty();
             var script = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(_assetPath);
             StoryStartRequest request = StartRequestBridge.Build(script, label, StartRequestBridge.LoadOverrides(script), out string warning);
             if (request == null)
@@ -343,6 +379,8 @@ namespace NovelForge.Editor
             StartRequestBridge.Play(request);
         }
 
+        private void ShowFileConflictNotice() => ShowNotification(new GUIContent("Not saved: choose a version above"));
+
         private void HandleKeyboardShortcuts()
         {
             Event e = Event.current;
@@ -352,6 +390,8 @@ namespace NovelForge.Editor
             if (e.keyCode == KeyCode.S && (e.control || e.command))
             {
                 SaveIfDirty();
+                if (_fileConflict)
+                    ShowFileConflictNotice();
                 e.Use();
                 return;
             }

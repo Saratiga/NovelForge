@@ -103,11 +103,45 @@ namespace NovelForge.UI.Tests
 
             Assert.AreEqual(0, _runner.Playback.CurrentIndex);
             Assert.IsFalse(_runner.Context.Variables.TryGet("n", out _));
-            Assert.IsTrue(_runner.HasStartRequest);
+            Assert.IsNotNull(NovelRunner.PendingStart);
 
             _runner.Prepare(other);
 
             Assert.AreEqual(_runner.Playback.Script.Labels["sub"], _runner.Playback.CurrentIndex);
+            Assert.IsFalse(_runner.HasStartRequest);
+        }
+
+        // A game checks this where it would show its title; a request for another script must not skip the title.
+        [Test]
+        public void HasStartRequest_IsOnlyAboutThisRunnersScript()
+        {
+            NovelRunner.PendingStart = RequestAt("sub");
+            Assert.IsTrue(_runner.HasStartRequest);
+
+            NovelRunner.PendingStart.Script = Asset(Story);
+            Assert.IsFalse(_runner.HasStartRequest);
+        }
+
+        // A game may keep no script on the runner and hand one to Prepare, so before that the answer is yes.
+        [Test]
+        public void HasStartRequest_WithNoScriptYet_IsTrue()
+        {
+            _runner.script = null;
+            NovelRunner.PendingStart = RequestAt("sub");
+
+            Assert.IsTrue(_runner.HasStartRequest);
+        }
+
+        [Test]
+        public void HasStartRequest_AfterPreparingAnotherScript_IsFalse()
+        {
+            _runner.script = null;
+            NovelRunner.PendingStart = RequestAt("sub");
+            NovelScriptAsset other = Asset(Story);
+
+            LogAssert.Expect(LogType.Warning, new Regex("^NovelForge: .*another script"));
+            _runner.Prepare(other);
+
             Assert.IsFalse(_runner.HasStartRequest);
         }
 

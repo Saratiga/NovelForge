@@ -153,6 +153,60 @@ namespace NovelForge.Editor.Tests
             Assert.That(_window.Text, Is.EqualTo(External));
         }
 
+        // A conflict found only as the window closes has no panel left to choose on.
+        [Test]
+        public void ClosingWithAConflictFoundJustThen_KeepsTheTextInACopy()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+            string copy = NovelScriptEditorWindow.UnsavedCopyPath(ScriptPath);
+
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("NovelForge: .*unsaved text"));
+            _window.Close();
+            _window = null;
+
+            try
+            {
+                Assert.That(File.ReadAllText(ScriptPath), Is.EqualTo(External));
+                Assert.That(File.ReadAllText(copy), Is.EqualTo(Mine));
+            }
+            finally
+            {
+                if (File.Exists(copy))
+                    File.Delete(copy);
+            }
+        }
+
+        [Test]
+        public void ClosingAfterChoosingTheFile_KeepsNoCopy()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+            _window.CheckFile();
+            _window.TakeFile();
+            string copy = NovelScriptEditorWindow.UnsavedCopyPath(ScriptPath);
+
+            _window.Close();
+            _window = null;
+
+            Assert.That(File.Exists(copy), Is.False);
+        }
+
+        // Another program may hold the file while it writes; the edit is taken once the file is free.
+        [Test]
+        [Platform(Include = "Win")]
+        public void AFileHeldByAnotherProgram_IsCheckedAgainLater()
+        {
+            File.WriteAllText(ScriptPath, External);
+            using (new FileStream(ScriptPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.DoesNotThrow(() => _window.CheckFile());
+            Assert.That(_window.Text, Is.EqualTo(Original));
+
+            _window.CheckFile();
+
+            Assert.That(_window.Text, Is.EqualTo(External));
+        }
+
         // Selecting all on the first click goes through this internal field; when Unity renames it the fix silently stops.
         [Test]
         public void TheSelectAllOnMouseUpFieldIsFound()

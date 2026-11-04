@@ -25,10 +25,20 @@ namespace NovelForge.UI
         internal string LoadedSource { get; private set; }
         internal bool FadesAreInstant => _fadeTime.Instant;
         /// <summary>
-        /// True when the editor asked to start from a label. A game checks it where it would show its title and goes
-        /// straight to its new-game path; without that check the request applies on the player's own "New game".
+        /// True when the editor asked to start from a label in this runner's script. A game checks it where it would
+        /// show its title and goes straight to its new-game path; without that check the request applies on the
+        /// player's own "New game". A runner with no script yet answers true: its script comes with Prepare.
         /// </summary>
-        public bool HasStartRequest => PendingStart != null;
+        public bool HasStartRequest
+        {
+            get
+            {
+                if (PendingStart == null)
+                    return false;
+                NovelScriptAsset mine = CurrentScript != null ? CurrentScript : script;
+                return mine == null || PendingStart.Script == mine;
+            }
+        }
         // One-shot, taken by the next Prepare that compiles. Static: the editor sets it before any runner wakes.
         internal static StoryStartRequest PendingStart;
         public ReadingState Reading => Context?.Reading;

@@ -77,9 +77,15 @@ namespace NovelForge.Editor.Tests
             finally
             {
                 AssetDatabase.RegisterCustomDependency(NovelCommandDependency.Name, NovelCommandDependency.ComputeHash());
-                AssetDatabase.DeleteAsset(TestFolder);
-                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                LogAssert.ignoreFailingMessages = false;
+                try
+                {
+                    AssetDatabase.DeleteAsset(TestFolder);
+                    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                }
+                finally
+                {
+                    LogAssert.ignoreFailingMessages = false;
+                }
             }
         }
 
