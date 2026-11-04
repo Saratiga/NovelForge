@@ -64,6 +64,9 @@ namespace NovelForge.UI
                 Debug.LogError("NovelForge: ScreenEffectsPresenter is missing its stage camera — skipping the shake.");
                 yield break;
             }
+            // A minimized window reports a degenerate aspect, and nobody sees this shake anyway.
+            if (!StageLayout.IsUsableAspect(stageCamera.aspect))
+                yield break;
 
             EndShake();
             int generation = ++_shakeGeneration;
