@@ -175,7 +175,12 @@ namespace NovelForge.UI
             // Read from the library, so adding the first CG needs no scene rebuild.
             if (galleryButton != null)
                 galleryButton.gameObject.SetActive(galleryView != null && galleryView.HasCgs);
-            // "Play from label" in the editor goes straight to the story.
+            ShowFirstScreen();
+        }
+
+        // "Play from label" in the editor goes straight to the story.
+        private void ShowFirstScreen()
+        {
             if (runner.HasStartRequest)
                 NewGame();
             else

@@ -78,6 +78,8 @@ namespace NovelForge.UI.Tests
         {
             _view.Show(new PlayerProgress(null));
 
+            Assert.That(_root.transform.GetChild(1).name, Is.EqualTo("Ending0"));
+            Assert.That(_root.transform.GetChild(2).name, Is.EqualTo("Ending1"));
             Assert.That(_root.transform.GetChild(_root.transform.childCount - 1).name, Is.EqualTo("CloseButton"));
         }
 

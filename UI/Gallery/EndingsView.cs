@@ -35,6 +35,7 @@ namespace NovelForge.UI
             while (_rows.Count < endings.Length)
             {
                 TMP_Text row = Instantiate(rowTemplate, rowTemplate.transform.parent);
+                row.name = "Ending" + _rows.Count;
                 row.transform.SetSiblingIndex(rowTemplate.transform.GetSiblingIndex() + 1 + _rows.Count);
                 row.gameObject.SetActive(true);
                 _rows.Add(row);
