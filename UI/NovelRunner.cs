@@ -49,6 +49,8 @@ namespace NovelForge.UI
             get => _settingsStorage;
             set
             {
+                if (ReferenceEquals(_settingsStorage, value))
+                    return;
                 _settingsStorage = value;
                 if (_settings == null)
                     return;
@@ -105,7 +107,10 @@ namespace NovelForge.UI
         /// Raised when the story reaches a choice, before the options show; the place an autosave belongs.
         /// </summary>
         public event Action BeforeChoice;
-        /// <summary>True from <see cref="Begin"/> until the run ends, <see cref="Stop"/> or the next Prepare.</summary>
+        /// <summary>
+        /// True from <see cref="Begin"/> until the run ends, <see cref="Stop"/>, the next Prepare or until the runner
+        /// is disabled: a disabled runner has ended its run and does not resume when enabled again.
+        /// </summary>
         public bool IsRunning { get; private set; }
 
         private ReadLog _readLog;
@@ -233,7 +238,9 @@ namespace NovelForge.UI
             StopAllCoroutines();
             bool keepMusic = audio != null && audio.IsSteadyOn(Context.Scene.Music);
             ResetStage();
-            if (audio != null && !keepMusic)
+            if (keepMusic)
+                audio.StopSfx();
+            else if (audio != null)
                 audio.ResetView();
 
             Playback = new PlaybackController(compiled, Context);
@@ -314,6 +321,11 @@ namespace NovelForge.UI
                 Debug.LogError("NovelForge: NovelRunner.Begin() called before a successful Prepare().");
                 return;
             }
+            if (IsRunning)
+            {
+                Debug.LogError("NovelForge: NovelRunner.Begin() called while the story is already running — ignored.");
+                return;
+            }
             StartCoroutine(RunAndNotify());
         }
 
@@ -338,7 +350,15 @@ namespace NovelForge.UI
                 _readLog?.Flush();
         }
 
-        internal void OnDestroy() => _readLog?.Flush();
+        internal void OnDestroy()
+        {
+            _readLog?.Flush();
+            if (_settings != null)
+                _settings.Changed -= ApplySettings;
+        }
+
+        // Unity ends the coroutines of an inactive object without telling anyone; a plain disable ends them here too.
+        internal void OnDisable() => Stop();
 
         // Fades skip with the reading mode; the dialogue box keeps its own clock so skipped lines still flash.
         private void ShareFadeTime()
