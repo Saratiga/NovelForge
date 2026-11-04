@@ -58,6 +58,24 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Build_SaysHowManyChoicesLeadThere()
+        {
+            StartRequestBridge.Build(_asset, "sub", null, out _, out int? reached);
+            Assert.AreEqual(0, reached);
+
+            StartRequestBridge.Build(_asset, "lost", null, out _, out int? unreachable);
+            Assert.IsNull(unreachable);
+        }
+
+        [TestCase(0, "Reached with no choices on the way.")]
+        [TestCase(1, "Reached after 1 choice.")]
+        [TestCase(3, "Reached after 3 choices.")]
+        public void PathText_ReadsLikeASentence(int choices, string expected)
+        {
+            Assert.AreEqual(expected, StoryDebuggerWindow.PathText(choices));
+        }
+
+        [Test]
         public void Build_OverridesSitOnTopOfThePath()
         {
             var overrides = new Dictionary<string, object> { ["n"] = 9, ["extra"] = true };

@@ -28,8 +28,7 @@ namespace NovelForge.Editor
             var issues = new List<ScriptIssue>(StaticIssues(source, profile));
 
             WalkResult walk = StoryWalker.Explore(script);
-            // One broken tail reached by many paths reports the same line many times; one row per place is enough.
-            issues.AddRange(walk.Issues.GroupBy(i => (i.Line, i.Kind)).Select(g => g.First()));
+            issues.AddRange(WalkIssues(walk));
 
             RunStats runs = StoryWalker.RandomRuns(script, profile.RandomRuns, profile.Seed);
             var endings = walk.Endings.ToDictionary(e => e, e => runs.EndingCounts.TryGetValue(e, out int n) ? n : 0);
@@ -66,6 +65,27 @@ namespace NovelForge.Editor
             }
             return StaticIssues(source, profile).OrderBy(i => i.Line).ToList();
         }
+
+        // The quick checks plus the walk over every branch (dead ends, loops), without the random runs: an endless loop
+        // would cost each of them its whole step budget.
+        public static IReadOnlyList<ScriptIssue> Branches(string source, ScriptCheckProfile profile)
+        {
+            source ??= string.Empty;
+            NovelScript script;
+            try
+            {
+                script = new NovelForge.Runtime.ScriptCompiler().Compile(source);
+            }
+            catch (ParseException e)
+            {
+                return new[] { new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Reason) };
+            }
+            return StaticIssues(source, profile).Concat(WalkIssues(StoryWalker.Explore(script))).OrderBy(i => i.Line).ToList();
+        }
+
+        // One broken tail reached by many paths reports the same line many times; one row per place is enough.
+        private static IEnumerable<ScriptIssue> WalkIssues(WalkResult walk) =>
+            walk.Issues.GroupBy(i => (i.Line, i.Kind)).Select(g => g.First());
 
         // The first profile made for this script; null when there is none.
         public static ScriptCheckProfile FindProfile(NovelScriptAsset script)

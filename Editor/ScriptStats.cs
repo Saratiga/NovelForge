@@ -61,7 +61,12 @@ namespace NovelForge.Editor
             return new ScriptStats(perLabel, Size(before, wordsPerMinute), Size(total, wordsPerMinute));
         }
 
-        public static string Describe(ScriptTextSize size) => $"{size.Words} words · {size.Minutes} min";
+        public static string Describe(ScriptTextSize size)
+        {
+            string words = size.Words == 1 ? "1 word" : $"{size.Words} words";
+            string minutes = size.Minutes == 0 && size.Words > 0 ? "<1 min" : $"{size.Minutes} min";
+            return $"{words} · {minutes}";
+        }
 
         private static string TextOf(string line)
         {

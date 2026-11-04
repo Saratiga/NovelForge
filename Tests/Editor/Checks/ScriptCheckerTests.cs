@@ -232,6 +232,33 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Branches_AddsTheWalkToTheQuickChecks()
+        {
+            var issues = ScriptChecker.Branches("set unused = 1\n> runs off the end\n", null);
+
+            CollectionAssert.AreEquivalent(new[] { ScriptIssueKind.SetNeverRead, ScriptIssueKind.DeadEnd }, issues.Select(i => i.Kind));
+        }
+
+        [Test]
+        public void Branches_AnEndlessLoopWithoutChoices_IsFoundWithoutRandomRuns()
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
+            var issues = ScriptChecker.Branches("label a\n> again\njump a\n", null);
+
+            Assert.IsTrue(issues.Any(i => i.Kind == ScriptIssueKind.Loop));
+            Assert.Less(watch.Elapsed.TotalSeconds, 10.0);
+        }
+
+        [Test]
+        public void Branches_ACompileError_IsTheOnlyIssue()
+        {
+            var issues = ScriptChecker.Branches("jump nowhere\n", null);
+
+            Assert.AreEqual(ScriptIssueKind.CompileError, issues.Single().Kind);
+        }
+
+        [Test]
         public void FindProfile_ReturnsNullWithoutOne()
         {
             var script = ScriptableObject.CreateInstance<NovelScriptAsset>();

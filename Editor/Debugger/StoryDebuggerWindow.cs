@@ -47,6 +47,7 @@ namespace NovelForge.Editor
         [NonSerialized] private string _builtLabel;
         private StoryStartRequest _built;
         [NonSerialized] private string _builtWarning;
+        private int? _builtChoices;
 
         [MenuItem("NovelForge/Story Debugger")]
         public static void Open() => GetWindow<StoryDebuggerWindow>("Story Debugger");
@@ -121,7 +122,7 @@ namespace NovelForge.Editor
             _overrides = StartRequestBridge.LoadOverrides(_script);
             if (_builtSource != _script.Source || _builtLabel != _label)
             {
-                _built = StartRequestBridge.Build(_script, _label, null, out _builtWarning);
+                _built = StartRequestBridge.Build(_script, _label, null, out _builtWarning, out _builtChoices);
                 _builtSource = _script.Source;
                 _builtLabel = _label;
             }
@@ -168,6 +169,8 @@ namespace NovelForge.Editor
 
             if (_builtWarning != null)
                 EditorGUILayout.HelpBox(_builtWarning, MessageType.Warning);
+            else if (_builtChoices.HasValue)
+                EditorGUILayout.LabelField(PathText(_builtChoices.Value), EditorStyles.miniLabel);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Variables", EditorStyles.boldLabel);
@@ -192,6 +195,13 @@ namespace NovelForge.Editor
             if (GUILayout.Button("Play from label"))
                 StartRequestBridge.Play(StartRequestBridge.Build(_script, _label, _overrides, out _));
         }
+
+        internal static string PathText(int choices) => choices switch
+        {
+            0 => "Reached with no choices on the way.",
+            1 => "Reached after 1 choice.",
+            _ => $"Reached after {choices} choices.",
+        };
 
         internal static string[] FilterLabels(IEnumerable<string> labels, string filter) =>
             labels.Where(l => string.IsNullOrEmpty(filter) || l.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();

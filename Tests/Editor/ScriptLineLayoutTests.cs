@@ -8,6 +8,19 @@ namespace NovelForge.Editor.Tests
     {
         private static float OneRow(string line) => 10f;
 
+        // A domain reload keeps private strings and floats while the issues and layout they describe reset to empty, so
+        // the window would claim "No problems." and draw from a null layout.
+        [TestCase("_checkedText")]
+        [TestCase("_layoutText")]
+        [TestCase("_layoutWidth")]
+        public void WhatDescribesTheCaches_DoesNotSurviveADomainReload(string name)
+        {
+            var field = typeof(NovelScriptEditorWindow).GetField(name,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+            Assert.IsTrue(field.IsNotSerialized, name);
+        }
+
         [Test]
         public void EmptyText_IsOneLine()
         {

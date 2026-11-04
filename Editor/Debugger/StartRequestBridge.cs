@@ -31,9 +31,14 @@ namespace NovelForge.Editor
 
         // The state a story has on reaching the label, with hand-set values on top. A label the walk cannot reach starts
         // with an empty scene and stack, and the warning says so. Null when the script does not compile.
-        public static StoryStartRequest Build(NovelScriptAsset script, string label, IReadOnlyDictionary<string, object> overrides, out string warning)
+        public static StoryStartRequest Build(NovelScriptAsset script, string label, IReadOnlyDictionary<string, object> overrides, out string warning) =>
+            Build(script, label, overrides, out warning, out _);
+
+        // choicesTaken: how many choices the walk passed on the way; null when it found no way.
+        public static StoryStartRequest Build(NovelScriptAsset script, string label, IReadOnlyDictionary<string, object> overrides, out string warning, out int? choicesTaken)
         {
             warning = null;
+            choicesTaken = null;
             NovelScript compiled;
             try
             {
@@ -55,6 +60,7 @@ namespace NovelForge.Editor
             {
                 walkFailure = e.Message;
             }
+            choicesTaken = path?.ChoicesTaken;
             if (path == null)
                 warning = $"Label '{label}' cannot be reached from the start{(walkFailure == null ? string.Empty : $" ({walkFailure})")}: the scene and the gosub stack will be empty.";
 

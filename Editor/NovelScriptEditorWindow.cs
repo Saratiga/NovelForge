@@ -25,15 +25,16 @@ namespace NovelForge.Editor
         [SerializeField] private bool _isDirty;
         [SerializeField] private bool _previewMode;
         // The quick checks' results for _checkedText; a walk's results replace them until the next edit.
-        private string _checkedText;
+        // A domain reload would keep these strings while the issues and layout they describe reset to empty.
+        [System.NonSerialized] private string _checkedText;
         private IReadOnlyList<ScriptIssue> _issues = new ScriptIssue[0];
         private IReadOnlyList<ScriptIssue> _branchIssues;
         private double _lastEditTime = double.NegativeInfinity;
         private ScriptCheckProfile _profile;
         private bool _profileFound;
         private IReadOnlyList<(float Top, float Height)> _layout;
-        private string _layoutText;
-        private float _layoutWidth = -1f;
+        [System.NonSerialized] private string _layoutText;
+        [System.NonSerialized] private float _layoutWidth = -1f;
         private Vector2 _scrollPosition;
         private Vector2 _issuesScroll;
         // Where the caret last was while the text area had focus, for "Play from here" after the focus has gone.
@@ -193,7 +194,8 @@ namespace NovelForge.Editor
 
             DrawIssuesPanel();
 
-            if (Event.current.type == EventType.Repaint && GUI.GetNameOfFocusedControl() == TextAreaControlName)
+            // The text editor is shared between windows, so only the focused window may read the caret from it.
+            if (Event.current.type == EventType.Repaint && focusedWindow == this && GUI.GetNameOfFocusedControl() == TextAreaControlName)
                 _lastCaret = GetCaretPosition();
 
             if (PendingLine > 0 && Event.current.type == EventType.Repaint)
@@ -290,8 +292,9 @@ namespace NovelForge.Editor
         // The layout costs a pass over every line, so it waits for the typing pause; numbers lag a moment behind then.
         private void UpdateLayout(GUIStyle style, float width)
         {
-            bool typing = _text != _checkedText && _layout != null;
-            if (typing || (_layoutText == _text && _layoutWidth == width))
+            bool typing = _text != _checkedText;
+            bool current = _layoutText == _text && _layoutWidth == width;
+            if (_layout != null && (typing || current))
                 return;
             var content = new GUIContent();
             _layout = ScriptLineLayout.Compute(_text, line =>
@@ -344,7 +347,7 @@ namespace NovelForge.Editor
             IReadOnlyList<ScriptIssue> issues = Issues;
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.LabelField(Summary(issues), EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(_branchIssues != null ? $"{Summary(issues)} (branches checked)" : Summary(issues), EditorStyles.boldLabel);
                 if (GUILayout.Button("Check branches", GUILayout.Width(110)))
                     CheckBranches();
             }
@@ -375,21 +378,8 @@ namespace NovelForge.Editor
             }
         }
 
-        // The walk reads the saved script; without a profile it goes on the default limits.
-        private void CheckBranches()
-        {
-            SaveIfDirty();
-            var script = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(_assetPath);
-            ScriptCheckProfile profile = _profile;
-            if (profile == null)
-            {
-                profile = CreateInstance<ScriptCheckProfile>();
-                profile.script = script;
-            }
-            ShowBranchIssues(ScriptChecker.Run(profile).Issues);
-            if (_profile == null)
-                DestroyImmediate(profile);
-        }
+        // Checks the text as it stands, without saving it, so a running story does not reload for a check.
+        private void CheckBranches() => ShowBranchIssues(ScriptChecker.Branches(_text, _profile));
 
         private void JumpToLine(int lineNumber)
         {

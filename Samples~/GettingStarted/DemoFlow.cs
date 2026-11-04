@@ -59,6 +59,7 @@ public class DemoFlow : MonoBehaviour
         settingsView.Bind(runner.Settings);
         ScreenModeSetting.Apply(runner.Settings.FullScreen);
         settingsPanel.SetActive(false);
+        saveLoadPanel.SetActive(false);
         // "Play from label" in the editor goes straight to the story.
         if (runner.HasStartRequest)
             OnNewGame();

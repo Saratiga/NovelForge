@@ -74,10 +74,13 @@ namespace NovelForge.Editor.Tests
             Assert.AreEqual(minutes, ScriptStats.Compute("> " + text, perMinute).Total.Minutes);
         }
 
-        [Test]
-        public void Describe_ReadsLikeANodeCaption()
+        [TestCase(120, 1, "120 words · 1 min")]
+        [TestCase(74, 0, "74 words · <1 min")]
+        [TestCase(1, 0, "1 word · <1 min")]
+        [TestCase(0, 0, "0 words · 0 min")]
+        public void Describe_ReadsLikeANodeCaption(int words, int minutes, string expected)
         {
-            Assert.AreEqual("120 words · 1 min", ScriptStats.Describe(new ScriptTextSize(120, 1)));
+            Assert.AreEqual(expected, ScriptStats.Describe(new ScriptTextSize(words, minutes)));
         }
     }
 }
