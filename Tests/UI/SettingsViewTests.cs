@@ -161,6 +161,7 @@ namespace NovelForge.UI.Tests
         {
             SettingsView view = FullView();
             view.Bind(_settings);
+            view.musicVolume.value = 0.1f;
 
             view.OnApplicationPause(true);
 
@@ -213,6 +214,68 @@ namespace NovelForge.UI.Tests
             view.Bind(_settings);
 
             Assert.That(view.fullScreen.gameObject.activeSelf, Is.True);
+        }
+
+        [Test]
+        public void ClosingThePanelWithoutAChange_WritesNothing()
+        {
+            SettingsView view = FullView();
+            view.Bind(_settings);
+
+            view.OnDisable();
+
+            Assert.That(_storage.Saves, Is.Empty);
+        }
+
+        [Test]
+        public void SavingAgainWithoutAChange_WritesNothing()
+        {
+            SettingsView view = FullView();
+            view.Bind(_settings);
+            view.musicVolume.value = 0.1f;
+            view.OnDisable();
+
+            view.OnDisable();
+
+            Assert.That(_storage.Saves, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void OpeningThePanel_ShowsTheActualScreenModeAndRemembersIt()
+        {
+            _settings.FullScreen = true;
+            SettingsView view = FullView();
+            view.ActualFullScreen = () => false;
+
+            view.Bind(_settings);
+
+            Assert.That(view.fullScreen.isOn, Is.False);
+            Assert.That(_settings.FullScreen, Is.False);
+        }
+
+        [Test]
+        public void WithTheScreenModeUnknown_ThePanelShowsTheSetting()
+        {
+            _settings.FullScreen = true;
+            SettingsView view = FullView();
+            view.ActualFullScreen = () => null;
+
+            view.Bind(_settings);
+
+            Assert.That(view.fullScreen.isOn, Is.True);
+        }
+
+        [Test]
+        public void AwayFromTheDesktop_TheScreenModeIsLeftAlone()
+        {
+            SettingsView.IsDesktopOverride = false;
+            _settings.FullScreen = true;
+            SettingsView view = FullView();
+            view.ActualFullScreen = () => false;
+
+            view.Bind(_settings);
+
+            Assert.That(_settings.FullScreen, Is.True);
         }
     }
 }

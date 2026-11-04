@@ -8,6 +8,7 @@ namespace NovelForge.Runtime
     {
         private readonly ISettingsStorage _storage;
         private readonly SettingsData _data;
+        private bool _changed;
 
         private NovelSettings(ISettingsStorage storage, SettingsData data)
         {
@@ -75,7 +76,14 @@ namespace NovelForge.Runtime
         public float AutoDelaySeconds => 2f * (1f - AutoSpeed);
         public float AutoSecondsPerCharacter => 0.08f * (1f - AutoSpeed);
 
-        public void Save() => _storage?.Save(_data);
+        // Writes only what changed since the last save, so closing a settings panel does not touch the disk.
+        public void Save()
+        {
+            if (!_changed)
+                return;
+            _changed = false;
+            _storage?.Save(_data);
+        }
 
         private void SetFloat(ref float field, float value)
         {
@@ -83,6 +91,7 @@ namespace NovelForge.Runtime
             if (clamped == field)
                 return;
             field = clamped;
+            _changed = true;
             Changed?.Invoke();
         }
 
@@ -91,6 +100,7 @@ namespace NovelForge.Runtime
             if (field == value)
                 return;
             field = value;
+            _changed = true;
             Changed?.Invoke();
         }
 

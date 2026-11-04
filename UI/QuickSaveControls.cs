@@ -46,6 +46,9 @@ namespace NovelForge.UI
 
         public void QuickSave()
         {
+            // The key may come before any story has started: there is nothing to save yet.
+            if (_runner == null || _runner.Playback == null)
+                return;
             if (_saves == null || !_saves.Save(slotId))
                 return;
             if (savedText != null)
@@ -71,6 +74,8 @@ namespace NovelForge.UI
         }
 
         private void OnEnable() => RefreshLoadButton();
+
+        internal void OnDisable() => HideSavedText();
 
         private void OnDestroy()
         {

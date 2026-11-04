@@ -6,8 +6,9 @@ namespace NovelForge.UI
 {
     // A settings panel: text and auto speed, music and sound volume, full screen, skip unread. Every control is
     // optional; an unassigned one is simply not there. Changes apply at once (through NovelRunner.Settings) and are
-    // written to disk when the panel closes or the application pauses, not on every slider step. The full screen
-    // toggle shows only in desktop builds.
+    // written to disk when the panel closes or the application pauses, not on every slider step, and only if something
+    // changed. The full screen toggle shows only in desktop builds; it shows the mode the window is in, so a change made
+    // outside the panel (Alt+Enter) is what the toggle shows and what gets remembered when the panel opens.
     public class SettingsView : MonoBehaviour
     {
         [SerializeField] internal Slider textSpeed;
@@ -19,6 +20,8 @@ namespace NovelForge.UI
 
         // Tests set it; null means "is this a desktop build".
         internal static bool? IsDesktopOverride;
+        // The screen mode as it is now; null in the Editor, where a toggle changes nothing. Tests swap it.
+        internal System.Func<bool?> ActualFullScreen = () => Application.isEditor ? null : ScreenModeSetting.IsFullScreen;
 
         private NovelSettings _settings;
         private bool _wired;
@@ -73,6 +76,8 @@ namespace NovelForge.UI
             if (autoSpeed != null) autoSpeed.SetValueWithoutNotify(_settings.AutoSpeed);
             if (musicVolume != null) musicVolume.SetValueWithoutNotify(_settings.MusicVolume);
             if (sfxVolume != null) sfxVolume.SetValueWithoutNotify(_settings.SfxVolume);
+            if (IsDesktop && ActualFullScreen() is bool actual)
+                _settings.FullScreen = actual;
             if (fullScreen != null) fullScreen.SetIsOnWithoutNotify(_settings.FullScreen);
             if (skipUnread != null) skipUnread.SetIsOnWithoutNotify(_settings.SkipUnread);
         }
