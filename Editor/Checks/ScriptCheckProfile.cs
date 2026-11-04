@@ -17,6 +17,8 @@ namespace NovelForge.Editor
         [SerializeField] internal int wordsPerMinute = 150;
         [SerializeField] internal int randomRuns = 500;
         [SerializeField] internal int seed = 1;
+        [Tooltip("Report every line of text without an @id. Stamp Line Ids fixes them all.")]
+        [SerializeField] internal bool requireLineIds;
 
         public NovelScriptAsset Script => script;
         public CharacterLibrary Characters => characters;
@@ -27,5 +29,6 @@ namespace NovelForge.Editor
         public int WordsPerMinute => wordsPerMinute;
         public int RandomRuns => randomRuns;
         public int Seed => seed;
+        public bool RequireLineIds => requireLineIds;
     }
 }

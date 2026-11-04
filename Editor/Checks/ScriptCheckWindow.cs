@@ -62,6 +62,13 @@ namespace NovelForge.Editor
                     // The report adds controls the layout pass of this event did not have; start a fresh pass.
                     GUIUtility.ExitGUI();
                 }
+                if (GUILayout.Button("Stamp Line Ids"))
+                {
+                    int count = _profile.Script != null ? LineIdStamper.StampAsset(_profile.Script) : 0;
+                    Debug.Log($"NovelForge: stamped {count} line id(s).");
+                    _report = null;
+                    GUIUtility.ExitGUI();
+                }
             }
 
             if (_report == null)
