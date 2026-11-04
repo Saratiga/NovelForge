@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace NovelForge.PlayMode.Tests
 {
-    // Plays a scene wired like the GettingStarted sample — runner, dialogue box, actor slot,
+    // Plays a hand-wired scene — runner, dialogue box, actor slot,
     // background and music presenters — through real frames: play, save mid-story, restart,
     // load. Covers what EditMode tests cannot: coroutines actually advancing between frames.
     public class SaveLoadPlayModeTests
