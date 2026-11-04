@@ -3,7 +3,10 @@
     "rootNamespace": "NovelForge.Editor",
     "references": [
         "NovelForge.Runtime",
-        "NovelForge.UI"
+        "NovelForge.UI",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"
@@ -14,6 +17,12 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "NOVELFORGE_INPUT_SYSTEM"
+        }
+    ],
     "noEngineReferences": false
 }

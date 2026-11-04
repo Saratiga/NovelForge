@@ -1,0 +1,210 @@
+using System.Collections.Generic;
+using NovelForge.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NovelForge.Editor
+{
+    // The screens over the title and the story: pause menu, save/load, settings, endings, gallery.
+    internal static class PanelBuilders
+    {
+        private const int SlotColumns = 3;
+        private const float SlotWidth = 440f, SlotHeight = 140f, SlotGap = 24f;
+
+        public class Menu
+        {
+            public NovelPanel Panel;
+            public RectTransform Column;
+            public Button Save, Load, Settings, Title;
+        }
+
+        // The buttons wait for the panels an opener needs; the caller wires them.
+        public static Menu BuildMenu(NovelUiKit kit, Transform root)
+        {
+            NovelCaptions captions = kit.Theme.captions;
+            NovelPanel panel = kit.Panel("Menu", root, captions.pauseHeading, false, out RectTransform column);
+            var menu = new Menu
+            {
+                Panel = panel,
+                Column = column,
+                Save = kit.Button("SaveButton", column, captions.save),
+                Load = kit.Button("LoadButton", column, captions.load),
+                Settings = kit.Button("SettingsButton", column, captions.settings),
+                Title = kit.Button("TitleButton", column, captions.toTitle),
+            };
+            kit.CloseButton(panel, column, captions.resume);
+            return menu;
+        }
+
+        public static (NovelPanel Panel, SaveLoadView View, string[] ManualSlots) BuildSaveLoad(NovelUiKit kit, Transform root, NovelSetup setup)
+        {
+            NovelCaptions captions = kit.Theme.captions;
+            NovelPanel panel = kit.Panel("SaveLoad", root, captions.saveLoadHeading, false, out RectTransform column);
+
+            // Autosave and quicksave first (load only), then the manual slots.
+            var cells = new List<(string Id, string Name, bool LoadOnly)>
+            {
+                (NovelFlow.AutoSlotId, "AutoSlot", true),
+                (NovelFlow.QuickSlotId, "QuickSlot", true),
+            };
+            var manual = new string[setup.manualSlots];
+            for (int i = 0; i < manual.Length; i++)
+            {
+                manual[i] = "slot-" + i;
+                cells.Add((manual[i], "Slot" + i, false));
+            }
+
+            RectTransform grid = kit.Node("Slots", column);
+            var layout = grid.gameObject.AddComponent<GridLayoutGroup>();
+            layout.cellSize = new Vector2(SlotWidth, SlotHeight);
+            layout.spacing = new Vector2(SlotGap, SlotGap);
+            layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            layout.constraintCount = SlotColumns;
+            // The column does not control child widths, so the grid gets its own.
+            grid.sizeDelta = new Vector2(SlotColumns * SlotWidth + (SlotColumns - 1) * SlotGap, 0f);
+            int rows = (cells.Count + SlotColumns - 1) / SlotColumns;
+            grid.gameObject.AddComponent<LayoutElement>().preferredHeight = rows * SlotHeight + (rows - 1) * SlotGap;
+
+            var view = panel.gameObject.AddComponent<SaveLoadView>();
+            view.slots = new SaveLoadView.SlotUI[cells.Count];
+            for (int i = 0; i < cells.Count; i++)
+                view.slots[i] = BuildSlot(kit, grid, cells[i].Id, cells[i].Name, cells[i].LoadOnly);
+
+            TMP_Text status = kit.Text("StatusText", column, "", 30f, false, kit.Theme.accent, TextAlignmentOptions.Center);
+            status.rectTransform.sizeDelta = new Vector2(1000f, 48f);
+            status.gameObject.AddComponent<LayoutElement>().preferredHeight = 48f;
+            view.statusText = status;
+            view.texts = captions.saveLoad;
+            kit.CloseButton(panel, column, captions.back);
+            return (panel, view, manual);
+        }
+
+        // A stage picture on the left, the slot name and the date beside it.
+        private static SaveLoadView.SlotUI BuildSlot(NovelUiKit kit, Transform grid, string id, string name, bool loadOnly)
+        {
+            Button button = kit.Button(name, grid, kit.Theme.captions.saveLoad.empty);
+            RawImage thumbnail = kit.Node(name + "Thumbnail", button.transform).gameObject.AddComponent<RawImage>();
+            thumbnail.raycastTarget = false;
+            RectTransform picture = thumbnail.rectTransform;
+            picture.anchorMin = picture.anchorMax = picture.pivot = new Vector2(0f, 0.5f);
+            picture.anchoredPosition = new Vector2(12f, 0f);
+            picture.sizeDelta = new Vector2(208f, 117f);
+            thumbnail.gameObject.SetActive(false);
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>();
+            NovelUiKit.Stretch(label.rectTransform, 232f, 12f, 12f, 64f);
+            // A long slot name takes two lines beside the picture rather than shrinking out of reach.
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 24f;
+            label.fontSizeMax = 32f;
+            TMP_Text date = kit.BodyText(name + "Date", button.transform, "", 24f);
+            NovelUiKit.Stretch(date.rectTransform, 232f, 76f, 12f, 16f);
+            return new SaveLoadView.SlotUI { slotId = id, button = button, label = label, date = date, thumbnail = thumbnail, loadOnly = loadOnly };
+        }
+
+        public static (NovelPanel Panel, SettingsView View) BuildSettings(NovelUiKit kit, Transform root)
+        {
+            NovelCaptions captions = kit.Theme.captions;
+            NovelPanel panel = kit.Panel("Settings", root, captions.settingsHeading, true, out RectTransform column);
+            var view = panel.gameObject.AddComponent<SettingsView>();
+            view.textSpeed = kit.SettingsSlider("TextSpeed", column, captions.textSpeed);
+            view.autoSpeed = kit.SettingsSlider("AutoSpeed", column, captions.autoSpeed);
+            view.musicVolume = kit.SettingsSlider("Music", column, captions.music);
+            view.sfxVolume = kit.SettingsSlider("Sfx", column, captions.sfx);
+            view.fullScreen = kit.SettingsToggle("FullScreenToggle", column, captions.fullScreen);
+            view.skipUnread = kit.SettingsToggle("SkipUnreadToggle", column, captions.skipUnread);
+            kit.CloseButton(panel, column, captions.back);
+            return (panel, view);
+        }
+
+        public static (NovelPanel Panel, EndingsView View) BuildEndings(NovelUiKit kit, Transform root, NovelSetup setup)
+        {
+            NovelCaptions captions = kit.Theme.captions;
+            NovelPanel panel = kit.Panel("Endings", root, captions.endingsHeading, true, out RectTransform column);
+            TMP_Text template = kit.BodyText("EndingRow", column, captions.endingHidden, 44f);
+            template.rectTransform.sizeDelta = new Vector2(1000f, 72f);
+            template.gameObject.AddComponent<LayoutElement>().preferredHeight = 72f;
+            template.gameObject.SetActive(false);
+            var view = panel.gameObject.AddComponent<EndingsView>();
+            view.endings = setup.endings;
+            view.rowTemplate = template;
+            view.hiddenText = captions.endingHidden;
+            kit.CloseButton(panel, column, captions.back);
+            return (panel, view);
+        }
+
+        public static (NovelPanel Grid, NovelPanel Viewer, GalleryView View) BuildGallery(NovelUiKit kit, Transform root, NovelSetup setup)
+        {
+            const float CellWidth = 320f, CellHeight = 180f, Gap = 24f, Columns = 4f, GridHeight = 760f;
+
+            NovelTheme theme = kit.Theme;
+            NovelPanel panel = kit.Panel("Gallery", root, theme.captions.galleryHeading, true, out RectTransform column);
+
+            RectTransform scrollRoot = kit.Node("Scroll", column);
+            scrollRoot.sizeDelta = new Vector2(Columns * CellWidth + (Columns - 1f) * Gap + 16f, GridHeight);
+            scrollRoot.gameObject.AddComponent<LayoutElement>().preferredHeight = GridHeight;
+            var scroll = scrollRoot.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 40f;
+            RectTransform viewport = kit.Node("Viewport", scrollRoot);
+            NovelUiKit.Stretch(viewport);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            kit.Image(viewport, new Color(0f, 0f, 0f, 0f));
+            scroll.viewport = viewport;
+            RectTransform content = kit.Node("Grid", viewport);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.sizeDelta = Vector2.zero;
+            var grid = content.gameObject.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(CellWidth, CellHeight);
+            grid.spacing = new Vector2(Gap, Gap);
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = (int)Columns;
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content = content;
+
+            RectTransform cellRect = kit.Node("GalleryCell", content);
+            Image picture = kit.Image(cellRect, Color.white);
+            picture.preserveAspect = true;
+            var cellButton = cellRect.gameObject.AddComponent<Button>();
+            cellButton.targetGraphic = picture;
+            RectTransform placeholder = kit.Node("Placeholder", cellRect);
+            NovelUiKit.Stretch(placeholder);
+            kit.Image(placeholder, theme.button).raycastTarget = false;
+            TMP_Text locked = kit.BodyText("Label", placeholder, theme.captions.galleryLocked, 40f);
+            NovelUiKit.Stretch(locked.rectTransform);
+            var cell = cellRect.gameObject.AddComponent<GalleryCellView>();
+            cell.button = cellButton;
+            cell.image = picture;
+            cell.placeholder = placeholder.gameObject;
+            cellRect.gameObject.SetActive(false);
+
+            // Full screen: a click anywhere closes it.
+            RectTransform viewerRoot = kit.Node("GalleryViewer", root);
+            NovelUiKit.Stretch(viewerRoot);
+            Image background = kit.Image(viewerRoot, new Color(theme.ink.r, theme.ink.g, theme.ink.b, 1f));
+            var viewerButton = viewerRoot.gameObject.AddComponent<Button>();
+            viewerButton.targetGraphic = background;
+            viewerButton.transition = Selectable.Transition.None;
+            RectTransform pictureRect = kit.Node("Picture", viewerRoot);
+            NovelUiKit.Stretch(pictureRect);
+            Image viewerImage = kit.Image(pictureRect, Color.white);
+            viewerImage.preserveAspect = true;
+            viewerImage.raycastTarget = false;
+            var viewer = viewerRoot.gameObject.AddComponent<NovelPanel>();
+            viewer.closeButton = viewerButton;
+            viewerRoot.gameObject.SetActive(false);
+
+            var view = panel.gameObject.AddComponent<GalleryView>();
+            view.library = setup.backgrounds;
+            view.content = content;
+            view.cellTemplate = cell;
+            view.viewerPanel = viewer;
+            view.viewerImage = viewerImage;
+            kit.CloseButton(panel, column, theme.captions.back);
+            return (panel, viewer, view);
+        }
+    }
+}

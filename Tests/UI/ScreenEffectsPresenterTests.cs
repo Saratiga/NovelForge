@@ -186,6 +186,20 @@ namespace NovelForge.UI.Tests
             Assert.That(_camera.orthographicSize, Is.GreaterThan(0f));
         }
 
+        // A minimized window reports a zero aspect; StageFitter skips it for the same reason.
+        [Test]
+        public void Shake_UnusableAspect_LeavesTheCameraAlone()
+        {
+            _camera.aspect = 0f;
+            Vector3 home = _camera.transform.position;
+
+            Assert.That(_effects.Shake(0.1f, 1f).MoveNext(), Is.False);
+
+            Assert.That(_camera.orthographicSize, Is.EqualTo(5f));
+            Assert.That(_camera.transform.position, Is.EqualTo(home));
+            _camera.ResetAspect();
+        }
+
         [Test]
         public void StopTransient_RestoresTheCamera_AndEndsTheShake()
         {

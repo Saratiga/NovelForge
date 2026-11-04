@@ -1,0 +1,54 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NovelForge.Editor
+{
+    internal static class TitleBuilder
+    {
+        private const float CornerGap = 20f, CornerWidth = 280f, CornerMargin = 32f;
+
+        public class Result
+        {
+            public RectTransform Root;
+            public RectTransform Column;
+            public Button NewGame, Continue, Load, Exit, Endings, Gallery, Settings;
+        }
+
+        public static Result Build(NovelUiKit kit, Transform canvas, NovelSetup setup, bool withEndings)
+        {
+            NovelTheme theme = kit.Theme;
+            NovelCaptions captions = theme.captions;
+            RectTransform root = kit.Node("Title", canvas);
+            NovelUiKit.Stretch(root);
+            Image background = kit.Image(root, theme.titleBackground != null ? Color.white : theme.ink);
+            background.sprite = theme.titleBackground;
+            TMP_Text title = kit.Text("TitleText", root, setup.title, theme.titleSize, true, theme.paper, TextAlignmentOptions.Center);
+            NovelUiKit.Anchor(title.rectTransform, new Vector2(0.5f, 0.72f), new Vector2(1400f, 180f));
+            TMP_Text subtitle = kit.Text("Subtitle", root, setup.subtitle, theme.subtitleSize, false, theme.accent, TextAlignmentOptions.Center);
+            NovelUiKit.Anchor(subtitle.rectTransform, new Vector2(0.5f, 0.6f), new Vector2(1000f, 60f));
+            RectTransform column = kit.Column("Buttons", root, new Vector2(0.5f, 0.32f));
+
+            var result = new Result
+            {
+                Root = root,
+                Column = column,
+                NewGame = kit.Button("NewGameButton", column, captions.newGame),
+                Continue = kit.Button("ContinueButton", column, captions.continueGame),
+                Load = kit.Button("LoadGameButton", column, captions.loadGame),
+                Exit = kit.Button("ExitButton", column, captions.exit),
+            };
+
+            // Endings, gallery and settings sit in the bottom corners, so the column stays short enough for a phone.
+            float left = CornerMargin;
+            if (withEndings)
+            {
+                result.Endings = kit.CornerButton("EndingsButton", root, captions.endings, Vector2.zero, new Vector2(left, CornerMargin));
+                left += CornerWidth + CornerGap;
+            }
+            result.Gallery = kit.CornerButton("GalleryButton", root, captions.gallery, Vector2.zero, new Vector2(left, CornerMargin));
+            result.Settings = kit.CornerButton("SettingsButton", root, captions.settings, new Vector2(1f, 0f), new Vector2(-CornerMargin, CornerMargin));
+            return result;
+        }
+    }
+}
