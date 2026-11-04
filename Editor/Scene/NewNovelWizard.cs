@@ -82,9 +82,9 @@ namespace NovelForge.Editor
                 return null;
             }
             ImportTmpEssentials();
-            NovelSetup setup = CreateAssets(options);
-            NovelSceneBuilder.Build(setup);
-            return setup;
+            // The setup Build returns: making its scene unloads and reloads assets, so the first object may be gone.
+            BuiltScene built = NovelSceneBuilder.Build(CreateAssets(options));
+            return built != null ? built.Setup : null;
         }
 
         // The essentials hold TMP's settings and shaders; font assets and text need them.

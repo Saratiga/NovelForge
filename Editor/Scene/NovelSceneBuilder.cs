@@ -49,9 +49,12 @@ namespace NovelForge.Editor
                 Debug.LogError($"NovelForge: the scene was not built — setup '{setup.name}' is not saved as an asset, so its scene has no place.");
                 return null;
             }
+            string setupPath = AssetDatabase.GetAssetPath(setup);
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // A new scene unloads assets nothing in it uses, the setup and its story among them: load them again.
+            setup = AssetDatabase.LoadAssetAtPath<NovelSetup>(setupPath);
             BuiltScene built = BuildIntoActiveScene(setup);
-            string path = ScenePathFor(AssetDatabase.GetAssetPath(setup), setup.scenePath);
+            string path = ScenePathFor(setupPath, setup.scenePath);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             if (!EditorSceneManager.SaveScene(scene, path))
             {
