@@ -145,7 +145,9 @@ In «Синяя Цапля» the button sits beside «Финалы». Progress a
 
 ## 6. Content build (`Editor/Content/`)
 
-Menu **NovelForge → Rebuild Content** fills the libraries of the `NovelSetup` from folders under its content root:
+Menu **NovelForge → Rebuild Content** fills the libraries of the `NovelSetup` from folders under its content root, the
+folder that holds the setup asset. Libraries and character definitions the setup does not name yet are created in
+`Content/` there.
 
 ```
 Art/Characters/<id>_<emotion>.png   split at the first underscore
