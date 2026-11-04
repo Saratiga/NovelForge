@@ -44,6 +44,51 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void Blocker_UpWhileButtonsShow_DownAfterChoice()
+        {
+            var view = CreateView(1);
+            view.blocker = new GameObject("Blocker");
+            _spawned.Add(view.blocker);
+            view.blocker.SetActive(false);
+            var routine = view.PresentChoices(new[] { "A" }, _ => { });
+
+            routine.MoveNext();
+            Assert.IsTrue(view.blocker.activeSelf);
+
+            view.optionButtons[0].onClick.Invoke();
+            routine.MoveNext();
+            Assert.IsFalse(view.blocker.activeSelf);
+        }
+
+        [Test]
+        public void ResetView_LowersBlocker()
+        {
+            var view = CreateView(1);
+            view.blocker = new GameObject("Blocker");
+            _spawned.Add(view.blocker);
+            view.PresentChoices(new[] { "A" }, _ => { }).MoveNext();
+
+            view.ResetView();
+
+            Assert.IsFalse(view.blocker.activeSelf);
+        }
+
+        [Test]
+        public void NoBlocker_StillWorks()
+        {
+            var view = CreateView(1);
+            int picked = -1;
+            var routine = view.PresentChoices(new[] { "A" }, i => picked = i);
+
+            routine.MoveNext();
+            view.optionButtons[0].onClick.Invoke();
+            routine.MoveNext();
+            view.ResetView();
+
+            Assert.AreEqual(0, picked);
+        }
+
+        [Test]
         public void ResetView_HidesButtonsAndDetachesTheWaitingChoice()
         {
             var view = CreateView(2);

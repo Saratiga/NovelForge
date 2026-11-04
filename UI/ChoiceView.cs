@@ -10,9 +10,19 @@ namespace NovelForge.UI
     public class ChoiceView : MonoBehaviour, IChoicePresenter
     {
         [SerializeField] internal Button[] optionButtons;
+        // Optional: raised while the options show, so a click between them never reaches the full-screen advance area
+        // under them, where it would queue an advance that swallows the line after the choice.
+        [SerializeField] internal GameObject blocker;
+
+        private void SetBlocker(bool up)
+        {
+            if (blocker != null)
+                blocker.SetActive(up);
+        }
 
         public void ResetView()
         {
+            SetBlocker(false);
             if (optionButtons == null)
                 return;
             foreach (Button button in optionButtons)
@@ -63,9 +73,12 @@ namespace NovelForge.UI
                 }
             }
 
+            SetBlocker(true);
+
             while (selected < 0)
                 yield return null;
 
+            SetBlocker(false);
             for (int i = 0; i < optionButtons.Length; i++)
             {
                 optionButtons[i].onClick.RemoveAllListeners();
