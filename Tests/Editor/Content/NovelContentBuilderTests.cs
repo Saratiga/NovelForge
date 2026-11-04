@@ -257,6 +257,60 @@ namespace NovelForge.Editor.Tests
             Assert.That(_setup.backgrounds.TryGetBackgroundSprite("late", out _), Is.True);
         }
 
+        // A marker restored by hand brings no reimport: its files stay plain textures. What was built may not go.
+        private void ImportWithoutTheRules(string folder)
+        {
+            string marker = _root + "/" + NovelContentImportRules.MarkerFileName;
+            File.Delete(marker);
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { folder }))
+            {
+                var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid));
+                importer.textureType = TextureImporterType.Default;
+                importer.SaveAndReimport();
+            }
+            File.WriteAllText(marker, string.Empty);
+        }
+
+        [Test]
+        public void FilesThatDidNotImport_LeaveTheBackgroundList()
+        {
+            RebuildExpectingNewCharacter("vera");
+            ImportWithoutTheRules(Art + "/Backgrounds");
+            LogAssert.Expect(LogType.Warning, new Regex("did not import"));
+            LogAssert.Expect(LogType.Warning, new Regex("did not import"));
+            LogAssert.Expect(LogType.Warning, new Regex("Art/Backgrounds' is left unchanged"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.backgrounds.backgrounds.Length, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void FilesThatDidNotImport_LeaveTheCharacters()
+        {
+            RebuildExpectingNewCharacter("vera");
+            ImportWithoutTheRules(Art + "/Characters");
+            LogAssert.Expect(LogType.Warning, new Regex("did not import"));
+            LogAssert.Expect(LogType.Warning, new Regex("did not import"));
+            LogAssert.Expect(LogType.Warning, new Regex("Art/Characters' is left unchanged"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            _setup.characters.TryGetCharacter("vera", out CharacterDefinition vera);
+            Assert.That(vera.poses.Length, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void FileNotImportedYet_IsPickedUp()
+        {
+            RebuildExpectingNewCharacter("vera");
+            Png(Art + "/Backgrounds/fresh.png");
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.backgrounds.TryGetBackgroundSprite("fresh", out _), Is.True);
+        }
+
         [Test]
         public void UnsavedSetup_LogsOneLine()
         {

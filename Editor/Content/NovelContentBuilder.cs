@@ -37,6 +37,8 @@ namespace NovelForge.Editor
                 return;
             }
 
+            // Files dropped in since the last import become assets here, or they would look missing below.
+            AssetDatabase.Refresh();
             string art = root + "/Art";
             string audioRoot = root + "/Audio";
             EnsureMarker(root, art, audioRoot);
@@ -83,8 +85,11 @@ namespace NovelForge.Editor
             if (!FolderExists(spriteFolder))
                 return;
 
+            List<(string Name, Sprite Asset)> sprites = Find<Sprite>(spriteFolder, new[] { ".png" });
+            if (sprites == null)
+                return;
             var poses = new SortedDictionary<string, List<CharacterDefinition.Pose>>(System.StringComparer.Ordinal);
-            foreach (var (name, sprite) in Find<Sprite>(spriteFolder, new[] { ".png" }))
+            foreach (var (name, sprite) in sprites)
             {
                 if (!ContentNaming.TryParseCharacterSprite(name, out string id, out string emotion))
                 {
@@ -130,12 +135,16 @@ namespace NovelForge.Editor
         {
             if (!FolderExists(folder))
                 return current;
-            return Find<TAsset>(folder, extensions).Select(found => make(found.Name, found.Asset)).ToArray();
+            List<(string Name, TAsset Asset)> found = Find<TAsset>(folder, extensions);
+            return found == null ? current : found.Select(item => make(item.Name, item.Asset)).ToArray();
         }
 
+        // Null, and a warning, when any file did not import as an asset of this type: such a list would lose entries
+        // only because of how the files were imported, so the caller keeps what it has.
         private static List<(string Name, T Asset)> Find<T>(string folder, string[] extensions) where T : Object
         {
             var found = new List<(string, T)>();
+            bool allImported = true;
             IEnumerable<string> files = Directory.GetFiles(folder)
                 .Where(f => extensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                 .OrderBy(f => f, System.StringComparer.Ordinal);
@@ -145,12 +154,15 @@ namespace NovelForge.Editor
                 var asset = AssetDatabase.LoadAssetAtPath<T>(path);
                 if (asset == null)
                 {
-                    Debug.LogWarning($"NovelForge: '{path}' did not import as {typeof(T).Name}, skipped.");
+                    Debug.LogWarning($"NovelForge: '{path}' did not import as {typeof(T).Name}.");
+                    allImported = false;
                     continue;
                 }
                 found.Add((Path.GetFileNameWithoutExtension(path), asset));
             }
-            return found;
+            if (!allImported)
+                Debug.LogWarning($"NovelForge: the library list from '{folder}' is left unchanged. Reimport the folder and rebuild.");
+            return allImported ? found : null;
         }
 
         private static bool FolderExists(string folder)
