@@ -25,11 +25,12 @@ namespace NovelForge.Runtime
         // includeMusic false leaves the audio as it is: a live reload keeps a track that is already playing.
         public IEnumerator Replay(StoryContext context, Action<IEnumerator> runDetached = null, bool includeMusic = true)
         {
+            // First: the background and CG fade in over time, and a faded scene must not show through meanwhile.
+            ReplayFade(context);
             if (Background != null && context.Backgrounds != null)
                 yield return context.Backgrounds.ShowBackground(Background);
             if (Cg != null && context.Backgrounds != null)
                 yield return context.Backgrounds.ShowCg(Cg);
-            ReplayFade(context);
             if (includeMusic && Music != null && context.Audio != null)
             {
                 // A music crossfade is long and nothing visual depends on it, so a host that

@@ -1,3 +1,4 @@
+using System.Collections;
 using Newtonsoft.Json;
 using NUnit.Framework;
 using UnityEngine;
@@ -120,6 +121,43 @@ namespace NovelForge.Runtime.Tests
             Assert.That(effects.Calls, Is.EqualTo(new[] { "set #102030" }));
         }
 
+        private class ChecksTheFadeFirst : IBackgroundPresenter
+        {
+            public RecordingEffectsPresenter Effects;
+            public int FadesSetBeforeTheBackground = -1;
+
+            public IEnumerator ShowBackground(string backgroundId)
+            {
+                FadesSetBeforeTheBackground = Effects.Calls.Count;
+                yield break;
+            }
+
+            public IEnumerator ShowCg(string cgId)
+            {
+                yield break;
+            }
+
+            public IEnumerator HideCg()
+            {
+                yield break;
+            }
+        }
+
+        // A load fades the background in over time: a faded scene must be covered before that starts.
+        [Test]
+        public void Replay_SetsTheFadeBeforeTheBackground()
+        {
+            var effects = new RecordingEffectsPresenter();
+            var backgrounds = new ChecksTheFadeFirst { Effects = effects };
+            var context = new StoryContext { Effects = effects, Backgrounds = backgrounds };
+            context.Scene.Fade = "#000000";
+            context.Scene.Background = "room";
+
+            CoroutineTestUtil.RunToCompletion(context.Scene.Replay(context));
+
+            Assert.That(backgrounds.FadesSetBeforeTheBackground, Is.EqualTo(1));
+        }
+
         [Test]
         public void Replay_WithoutAFade_CallsNothing()
         {
@@ -178,7 +216,8 @@ namespace NovelForge.Runtime.Tests
 
             CommandRegistry.RegisterTypes(registry, new[] { (name, typeof(TestPingCommand)) });
 
-            Assert.That(registry.IsRegistered(name), Is.True);
+            registry.TryCreate(name, name == "fade" ? "out" : "", out Command command);
+            Assert.That(command, Is.Not.InstanceOf<TestPingCommand>());
         }
 
         [Test]
