@@ -42,6 +42,12 @@ namespace NovelForge.UI
         [SerializeField] internal SaveLoadView saveLoadView;
         [SerializeField] internal NovelPanel settingsPanel;
         [SerializeField] internal SettingsView settingsView;
+        // Optional: a game with no endings list or no CGs goes without.
+        [SerializeField] internal NovelPanel endingsPanel;
+        [SerializeField] internal EndingsView endingsView;
+        [SerializeField] internal NovelPanel galleryPanel;
+        [SerializeField] internal GalleryView galleryView;
+        [SerializeField] internal Button galleryButton;
         // Every panel: the flow wires their close buttons and keeps those off the stack hidden.
         [SerializeField] internal NovelPanel[] panels = new NovelPanel[0];
         [SerializeField] internal PanelOpener[] openers = new PanelOpener[0];
@@ -127,6 +133,13 @@ namespace NovelForge.UI
                 if (opener.button != null && panel != null)
                     opener.button.onClick.AddListener(() => Open(panel));
             }
+            if (endingsPanel != null && endingsView != null)
+                endingsPanel.Opened += () => endingsView.Show(runner.Progress);
+            if (galleryPanel != null && galleryView != null)
+            {
+                galleryPanel.Opened += () => galleryView.Show(runner.Progress);
+                galleryView.ViewRequested += Open;
+            }
             saveLoadView.OnSaveCompleted += Close;
             saveLoadView.OnLoadSucceeded += OnLoadSucceeded;
             quickSave.Loaded += history.Close;
@@ -155,6 +168,9 @@ namespace NovelForge.UI
             BindSaves();
             settingsView.Bind(runner.Settings);
             ScreenModeSetting.Apply(runner.Settings.FullScreen);
+            // Read from the library, so adding the first CG needs no scene rebuild.
+            if (galleryButton != null)
+                galleryButton.gameObject.SetActive(galleryView != null && galleryView.HasCgs);
             // "Play from label" in the editor goes straight to the story.
             if (runner.HasStartRequest)
                 NewGame();

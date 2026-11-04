@@ -234,15 +234,15 @@ namespace NovelForge.PlayMode.Tests
             }
         }
 
-        private T Track<T>(T obj) where T : Object
+        public T Track<T>(T obj) where T : Object
         {
             _spawned.Add(obj);
             return obj;
         }
 
-        private GameObject Object() => Track(new GameObject("Flow part"));
+        public GameObject Object() => Track(new GameObject("Flow part"));
 
-        private NovelPanel Panel()
+        public NovelPanel Panel()
         {
             GameObject go = Object();
             go.SetActive(false);
@@ -251,7 +251,7 @@ namespace NovelForge.PlayMode.Tests
             return panel;
         }
 
-        private Button Button(Transform parent, bool hidden = false)
+        public Button Button(Transform parent, bool hidden = false)
         {
             GameObject go = Object();
             go.transform.SetParent(parent);

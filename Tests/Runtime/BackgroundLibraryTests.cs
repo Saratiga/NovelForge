@@ -12,6 +12,21 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Cgs_ListsEveryCgInLibraryOrder()
+        {
+            var library = ScriptableObject.CreateInstance<BackgroundLibrary>();
+            library.cgs = new[]
+            {
+                new BackgroundLibrary.Entry { id = "b" },
+                new BackgroundLibrary.Entry { id = "a" },
+            };
+
+            Assert.AreEqual("b", library.Cgs[0].id);
+            Assert.AreEqual("a", library.Cgs[1].id);
+            Assert.AreEqual(2, library.Cgs.Count);
+        }
+
+        [Test]
         public void TryGetBackgroundSprite_ReturnsTrueAndSprite_WhenIdRegistered()
         {
             var sprite = CreateSprite("park_day");
