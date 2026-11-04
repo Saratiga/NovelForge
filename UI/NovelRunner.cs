@@ -90,7 +90,7 @@ namespace NovelForge.UI
             {
                 if (_settings == null)
                 {
-                    _settings = NovelSettings.Load(SettingsStorage ?? new JsonSettingsStorage());
+                    _settings = NovelSettings.Load(SettingsStorage ?? new JsonSettingsStorage(), ScreenModeSetting.IsFullScreen);
                     _settings.Changed += ApplySettings;
                     ApplySettings();
                 }

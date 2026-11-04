@@ -17,7 +17,8 @@ namespace NovelForge.Runtime
 
         public event Action Changed;
 
-        public static NovelSettings Load(ISettingsStorage storage)
+        // With nothing stored the game keeps the screen mode it started in: a player who ran it in a window stays there.
+        public static NovelSettings Load(ISettingsStorage storage, bool currentFullScreen = true)
         {
             SettingsData stored = storage?.Load();
             var defaults = new SettingsData();
@@ -27,7 +28,7 @@ namespace NovelForge.Runtime
                 AutoSpeed = Clamp(stored?.AutoSpeed ?? defaults.AutoSpeed, defaults.AutoSpeed),
                 MusicVolume = Clamp(stored?.MusicVolume ?? defaults.MusicVolume, defaults.MusicVolume),
                 SfxVolume = Clamp(stored?.SfxVolume ?? defaults.SfxVolume, defaults.SfxVolume),
-                FullScreen = stored?.FullScreen ?? defaults.FullScreen,
+                FullScreen = stored?.FullScreen ?? currentFullScreen,
                 SkipUnread = stored?.SkipUnread ?? defaults.SkipUnread,
             };
             return new NovelSettings(storage, data);

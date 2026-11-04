@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace NovelForge.Runtime
@@ -30,7 +31,9 @@ namespace NovelForge.Runtime
             {
                 if (!File.Exists(FilePath))
                     return null;
-                return JsonConvert.DeserializeObject<SettingsData>(File.ReadAllText(FilePath));
+                // Parsed first, so a file that is not JSON fails as a whole while one bad value costs only its own key.
+                JObject stored = JObject.Parse(File.ReadAllText(FilePath));
+                return stored.ToObject<SettingsData>(JsonSerializer.Create(new JsonSerializerSettings { Error = SkipBadKey }));
             }
             // Any failure at this file boundary only costs the settings, which fall back to their defaults.
             catch (Exception e)
@@ -40,12 +43,18 @@ namespace NovelForge.Runtime
             }
         }
 
+        private void SkipBadKey(object sender, Newtonsoft.Json.Serialization.ErrorEventArgs e)
+        {
+            Debug.LogWarning($"NovelForge: ignoring '{e.ErrorContext.Path}' in '{FilePath}' — {e.ErrorContext.Error.Message}");
+            e.ErrorContext.Handled = true;
+        }
+
         public void Save(SettingsData data)
         {
             try
             {
                 Directory.CreateDirectory(_directory);
-                File.WriteAllText(FilePath, JsonConvert.SerializeObject(data));
+                AtomicFile.Write(FilePath, JsonConvert.SerializeObject(data));
             }
             catch (Exception e)
             {

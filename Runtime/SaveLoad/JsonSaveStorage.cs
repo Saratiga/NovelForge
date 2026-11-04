@@ -24,51 +24,19 @@ namespace NovelForge.Runtime
             _directory = directory;
         }
 
-        // File.Replace is not available everywhere (some Android file systems under IL2CPP); copying over the slot is
-        // not atomic, but the whole new file is already on disk, so the copy is short.
-        private void Swap(string temporary, string path)
-        {
-            try
-            {
-                ReplaceFile(temporary, path);
-            }
-            catch (Exception e) when (e is PlatformNotSupportedException || e is IOException || e is NotImplementedException)
-            {
-                File.Copy(temporary, path, overwrite: true);
-                File.Delete(temporary);
-            }
-        }
-
         public bool Save(string slotId, SaveData data)
         {
             data.SchemaVersion = CurrentSchemaVersion;
-            string path = PathFor(slotId);
-            string temporary = path + ".tmp";
             try
             {
                 Directory.CreateDirectory(_directory);
-                // Written beside the slot and swapped in whole: a write that fails or is killed midway (an autosave
-                // on quit, a full disk) leaves the previous save as it was.
-                WriteText(temporary, JsonConvert.SerializeObject(data));
-                if (File.Exists(path))
-                    Swap(temporary, path);
-                else
-                    File.Move(temporary, path);
+                AtomicFile.Write(PathFor(slotId), JsonConvert.SerializeObject(data), WriteText, ReplaceFile);
                 return true;
             }
             // An autosave on pause or quit must never throw; the caller learns from the result.
             catch (Exception e)
             {
                 Debug.LogError($"NovelForge: could not write save slot '{slotId}' — {e.Message}");
-                try
-                {
-                    if (File.Exists(temporary))
-                        File.Delete(temporary);
-                }
-                catch (Exception)
-                {
-                    // Only a leftover .tmp file; the slot itself is untouched.
-                }
                 return false;
             }
         }
@@ -87,6 +55,12 @@ namespace NovelForge.Runtime
             catch (JsonException e)
             {
                 Debug.LogError($"NovelForge: save slot '{slotId}' is corrupt — {e.Message}");
+                return new SaveLoadResult { Status = SaveLoadStatus.Incompatible, FoundSchemaVersion = -1 };
+            }
+            // The title screen reads every slot; a file another program holds must not take the screen down.
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogError($"NovelForge: could not read save slot '{slotId}' — {e.Message}");
                 return new SaveLoadResult { Status = SaveLoadStatus.Incompatible, FoundSchemaVersion = -1 };
             }
 
