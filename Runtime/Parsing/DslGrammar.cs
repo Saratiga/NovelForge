@@ -26,6 +26,9 @@ namespace NovelForge.Runtime
         // address like "bob@example.com") is not read as a localization id.
         public static readonly Regex IdTag = new($@"(?<=^|\s)@({Identifier})\b", RegexOptions.Compiled);
 
+        // An id tag with the space before it: what removing a tag from a line takes away.
+        public static readonly Regex SpacedIdTag = new($@"\s+@{Identifier}\b", RegexOptions.Compiled);
+
         public static readonly Regex TrailingPosition = new(@"\b(left|right|center)\b$", RegexOptions.Compiled);
 
         private static readonly Regex IdentifierOnly = new($"^{Identifier}$", RegexOptions.Compiled);

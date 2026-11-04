@@ -22,7 +22,9 @@ namespace NovelForge.Runtime
             _registry = registry ?? CommandRegistry.CreateDefault();
         }
 
-        public NovelScript Compile(string source)
+        public NovelScript Compile(string source) => Compile(source, null);
+
+        internal NovelScript Compile(string source, System.Collections.Generic.List<LineIdEntry> ids)
         {
             var commands = new List<Command>();
             var labels = new Dictionary<string, int>();
@@ -31,15 +33,19 @@ namespace NovelForge.Runtime
             var blockStack = new Stack<PendingBlock>();
             string pendingComment = null;
 
+            string[] lines = source.Replace("\r\n", "\n").Split('\n');
+
             // Localization: every dialogue line and choice option gets a stable id, either
             // explicit (@tag) or auto-generated as "<nearest label>_<ordinal>". usedIds
             // enforces global uniqueness across the whole script (the translation table on
             // disk is one flat dictionary); currentLabel/lineIdOrdinal track auto-id state.
+            // An automatic id skips numbers an explicit id takes anywhere in the script, so a new line
+            // among stamped ones compiles.
             var usedIds = new HashSet<string>();
+            HashSet<string> explicitIds = ExplicitIds(lines);
             string currentLabel = "_start";
             int lineIdOrdinal = 0;
 
-            string[] lines = source.Replace("\r\n", "\n").Split('\n');
             // Source line of every command, filled in for the commands each line produced. Taken at the top of an
             // iteration, before 'choice' moves the loop index past its options.
             var commandLines = new List<int>();
@@ -124,7 +130,7 @@ namespace NovelForge.Runtime
 
                 if (line == "choice")
                 {
-                    var options = new List<(string text, string id, string labelName)>();
+                    var options = new List<(string text, string id, string labelName, int line)>();
                     int lookahead = lineNumber;
                     while (lookahead < lines.Length)
                     {
@@ -138,7 +144,7 @@ namespace NovelForge.Runtime
                         if (!optionMatch.Success)
                             break;
                         string explicitOptionId = optionMatch.Groups[2].Success ? optionMatch.Groups[2].Value : null;
-                        options.Add((optionMatch.Groups[1].Value, explicitOptionId, optionMatch.Groups[3].Value));
+                        options.Add((optionMatch.Groups[1].Value, explicitOptionId, optionMatch.Groups[3].Value, lookahead + 1));
                         lookahead++;
                     }
                     if (options.Count == 0)
@@ -146,7 +152,10 @@ namespace NovelForge.Runtime
 
                     var optionIds = new string[options.Count];
                     for (int i = 0; i < options.Count; i++)
-                        optionIds[i] = AllocateId(options[i].id, ref lineIdOrdinal, currentLabel, usedIds, lineNumber);
+                    {
+                        optionIds[i] = AllocateId(options[i].id, ref lineIdOrdinal, currentLabel, usedIds, explicitIds, lineNumber);
+                        ids?.Add(new LineIdEntry(options[i].line, optionIds[i], options[i].id != null));
+                    }
 
                     var choiceCommand = new ChoiceCommand(options.ConvertAll(o => o.text), optionIds, options.Count);
                     for (int i = 0; i < options.Count; i++)
@@ -190,7 +199,8 @@ namespace NovelForge.Runtime
                     (string text, string explicitId) = ParseNarrationRest(narrationMatch.Groups[1].Value);
                     if (text.Length == 0)
                         throw new ParseException(lineNumber, "Narration line '>' has no text.");
-                    string lineId = AllocateId(explicitId, ref lineIdOrdinal, currentLabel, usedIds, lineNumber);
+                    string lineId = AllocateId(explicitId, ref lineIdOrdinal, currentLabel, usedIds, explicitIds, lineNumber);
+                    ids?.Add(new LineIdEntry(lineNumber, lineId, explicitId != null));
                     commands.Add(Attach(new SayLineCommand(null, text, null, null, lineId), ref pendingComment));
                     continue;
                 }
@@ -200,7 +210,8 @@ namespace NovelForge.Runtime
                 {
                     string characterId = dialogueMatch.Groups[1].Value;
                     (string text, string emotion, string position, string explicitId) = ParseDialogueRest(dialogueMatch.Groups[2].Value);
-                    string lineId = AllocateId(explicitId, ref lineIdOrdinal, currentLabel, usedIds, lineNumber);
+                    string lineId = AllocateId(explicitId, ref lineIdOrdinal, currentLabel, usedIds, explicitIds, lineNumber);
+                    ids?.Add(new LineIdEntry(lineNumber, lineId, explicitId != null));
                     commands.Add(Attach(new SayLineCommand(characterId, text, emotion, position, lineId), ref pendingComment));
                     continue;
                 }
@@ -265,13 +276,48 @@ namespace NovelForge.Runtime
             return command;
         }
 
-        private static string AllocateId(string explicitId, ref int ordinal, string currentLabel, HashSet<string> usedIds, int lineNumber)
+        private static string AllocateId(string explicitId, ref int ordinal, string currentLabel, HashSet<string> usedIds,
+            HashSet<string> explicitIds, int lineNumber)
         {
             ordinal++;
-            string id = explicitId ?? $"{currentLabel}_{ordinal}";
+            string id = explicitId;
+            if (id == null)
+            {
+                int number = ordinal;
+                id = $"{currentLabel}_{number}";
+                while (explicitIds.Contains(id) || usedIds.Contains(id))
+                    id = $"{currentLabel}_{++number}";
+            }
             if (!usedIds.Add(id))
                 throw new ParseException(lineNumber, $"Duplicate localization id '{id}'.");
             return id;
+        }
+
+        private static HashSet<string> ExplicitIds(string[] lines)
+        {
+            var found = new HashSet<string>();
+            foreach (string raw in lines)
+            {
+                string line = raw.Trim();
+                string id = null;
+                var option = DslGrammar.ChoiceOptionLine.Match(line);
+                if (option.Success)
+                {
+                    id = option.Groups[2].Success ? option.Groups[2].Value : null;
+                }
+                else
+                {
+                    var narration = DslGrammar.NarrationLine.Match(line);
+                    var dialogue = DslGrammar.DialogueLine.Match(line);
+                    if (narration.Success)
+                        id = ParseNarrationRest(narration.Groups[1].Value).id;
+                    else if (dialogue.Success)
+                        id = ParseDialogueRest(dialogue.Groups[2].Value).id;
+                }
+                if (id != null)
+                    found.Add(id);
+            }
+            return found;
         }
 
         // Only the @id tag: narration has no actor, so '#word' and a trailing 'left' stay part of the text.

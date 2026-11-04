@@ -11,6 +11,32 @@ namespace NovelForge.Runtime.Tests
             new ScriptCompiler().Compile(source).SegmentHash(position);
 
         [Test]
+        public void IdTags_DoNotChangeTheHash()
+        {
+            var at = new ScriptPosition { Label = "a", Offset = 0 };
+
+            Assert.That(Hash("label a\nAlice: Hi #happy @x left\n", at), Is.EqualTo(Hash("label a\nAlice: Hi #happy left\n", at)));
+            Assert.That(Hash("label a\n> Hi @x\n", at), Is.EqualTo(Hash("label a\n> Hi\n", at)));
+        }
+
+        [Test]
+        public void AtInsideAWord_StaysInTheHash()
+        {
+            var at = new ScriptPosition { Label = "a", Offset = 0 };
+
+            Assert.That(Hash("label a\n> bob@example.com\n", at), Is.Not.EqualTo(Hash("label a\n> bob\n", at)));
+        }
+
+        // Saves written by 0.5.0 hold this value: a script with no id tags must keep hashing to it.
+        [Test]
+        public void UntaggedLine_KeepsTheHashOldSavesHold()
+        {
+            var at = new ScriptPosition { Label = "a", Offset = 0 };
+
+            Assert.That(Hash("label a\nAlice: Hi #happy left\n", at), Is.EqualTo("55ea75491a3f6150"));
+        }
+
+        [Test]
         public void Fnv_KnownValues()
         {
             Assert.That(NovelScript.Fnv1a64Hex(""), Is.EqualTo("cbf29ce484222325"));
