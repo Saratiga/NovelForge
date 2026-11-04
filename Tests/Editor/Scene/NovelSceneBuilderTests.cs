@@ -41,6 +41,8 @@ namespace NovelForge.Editor.Tests
         [SetUp]
         public void SetUp()
         {
+            // First: a new scene unloads objects that are not assets, like the ones made below.
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             _theme = Make<NovelTheme>();
             _theme.captions = NovelCaptions.English();
             _setup = Make<NovelSetup>();
@@ -75,15 +77,13 @@ namespace NovelForge.Editor.Tests
             return Keep(ScriptableObject.CreateInstance<T>());
         }
 
-        // A new scene unloads objects that are not assets unless they say otherwise.
         private T Keep<T>(T obj) where T : Object
         {
-            obj.hideFlags = HideFlags.DontUnloadUnusedAsset;
             _created.Add(obj);
             return obj;
         }
 
-        private BuiltScene Build() => NovelSceneBuilder.BuildUnsaved(_setup);
+        private BuiltScene Build() => NovelSceneBuilder.BuildIntoActiveScene(_setup);
 
         private static Transform Find(BuiltScene built, string name) =>
             built.Scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).FirstOrDefault(t => t.name == name);

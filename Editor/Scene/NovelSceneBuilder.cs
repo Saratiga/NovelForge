@@ -38,31 +38,29 @@ namespace NovelForge.Editor
         // for a setup that cannot be built.
         public static BuiltScene Build(NovelSetup setup)
         {
-            BuiltScene built = BuildUnsaved(setup);
-            if (built == null)
-                return null;
-            string path = ScenePathFor(AssetDatabase.GetAssetPath(setup), setup.scenePath);
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            EditorSceneManager.SaveScene(built.Scene, path);
-            EditorBuildSettings.scenes = WithScene(EditorBuildSettings.scenes, path);
-            AssetDatabase.SaveAssets();
-            return built;
-        }
-
-        internal static BuiltScene BuildUnsaved(NovelSetup setup)
-        {
             string problem = Validate(setup);
             if (problem != null)
             {
                 Debug.LogError("NovelForge: the scene was not built — " + problem);
                 return null;
             }
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            BuiltScene built = BuildIntoActiveScene(setup);
+            string path = ScenePathFor(AssetDatabase.GetAssetPath(setup), setup.scenePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            EditorSceneManager.SaveScene(scene, path);
+            EditorBuildSettings.scenes = WithScene(EditorBuildSettings.scenes, path);
+            AssetDatabase.SaveAssets();
+            return built;
+        }
 
+        // Saves nothing. Tests build on an unsaved scene: a new scene would unload objects that are not assets.
+        internal static BuiltScene BuildIntoActiveScene(NovelSetup setup)
+        {
             foreach (string name in MissingEndings(setup))
                 Debug.LogWarning($"NovelForge: the script ends with 'end {name}', but the setup's endings list has no '{name}': the endings screen will not show it.");
 
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            BuiltScene built = Compose(setup, scene);
+            BuiltScene built = Compose(setup, SceneManager.GetActiveScene());
             RunExtensions(built);
             built.FinishAddedPanels();
             ConfigureLayout(built);
