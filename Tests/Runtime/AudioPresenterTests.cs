@@ -166,6 +166,53 @@ namespace NovelForge.Runtime.Tests
             Assert.AreEqual(1f, presenter.musicSourceB.volume, 0.001f);
         }
 
+        private AudioPresenter PresenterWithTracks(FakeDeltaTimeSource time)
+        {
+            var library = CreateLibrary();
+            library.musicTracks = new[]
+            {
+                new AudioLibrary.Entry { id = "a", clip = CreateClip("a") },
+                new AudioLibrary.Entry { id = "b", clip = CreateClip("b") },
+            };
+            return CreatePresenter(library, time);
+        }
+
+        [Test]
+        public void IsSteadyOn_TrueOnlyForTheFinishedTrack()
+        {
+            var presenter = PresenterWithTracks(new FakeDeltaTimeSource { DeltaTime = 1f });
+            Assert.IsFalse(presenter.IsSteadyOn("a"), "nothing played yet");
+
+            CoroutineTestUtil.RunToCompletion(presenter.PlayMusic("a"));
+
+            Assert.IsTrue(presenter.IsSteadyOn("a"));
+            Assert.IsFalse(presenter.IsSteadyOn("b"));
+            Assert.IsFalse(presenter.IsSteadyOn(null));
+        }
+
+        [Test]
+        public void IsSteadyOn_FalseMidCrossfade()
+        {
+            var presenter = PresenterWithTracks(new FakeDeltaTimeSource { DeltaTime = 0.01f });
+
+            presenter.PlayMusic("a").MoveNext();
+
+            Assert.IsFalse(presenter.IsSteadyOn("a"));
+        }
+
+        [Test]
+        public void IsSteadyOn_FalseAfterStopAndReset()
+        {
+            var presenter = PresenterWithTracks(new FakeDeltaTimeSource { DeltaTime = 1f });
+            CoroutineTestUtil.RunToCompletion(presenter.PlayMusic("a"));
+            CoroutineTestUtil.RunToCompletion(presenter.StopMusic());
+            Assert.IsFalse(presenter.IsSteadyOn("a"), "after stop");
+
+            CoroutineTestUtil.RunToCompletion(presenter.PlayMusic("a"));
+            presenter.ResetView();
+            Assert.IsFalse(presenter.IsSteadyOn("a"), "after reset");
+        }
+
         [Test]
         public void PlaySfx_PlaysRegisteredClip()
         {

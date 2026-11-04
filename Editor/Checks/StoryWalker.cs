@@ -15,6 +15,15 @@ namespace NovelForge.Editor
         public int StatesVisited;
     }
 
+    // How a story reaches a label: the state at the moment the pointer first arrives there.
+    public sealed class StoryPath
+    {
+        public PlaybackSnapshot Snapshot;
+        public IReadOnlyDictionary<string, object> Variables;
+        public SceneState Scene;
+        public int ChoicesTaken;
+    }
+
     public sealed class RunStats
     {
         public int CompletedRuns, TimedOutRuns, FailedRuns, MinWords, AverageWords, MaxWords;
@@ -33,22 +42,38 @@ namespace NovelForge.Editor
         public static WalkResult Explore(NovelScript script, int maxStepsPerSegment = 100000, int maxStates = 20000)
         {
             var walk = new Walk(script, maxStepsPerSegment, maxStates);
+            RunWalk(walk);
+            return new WalkResult { Endings = walk.Endings, Issues = walk.Issues, StatesVisited = walk.StatesVisited };
+        }
+
+        // The first path the walk finds to a label, in the order Explore goes (first option first). Null when the
+        // label does not exist, has no commands, or is not reached within the limits.
+        public static StoryPath FindPath(NovelScript script, string label, int maxStepsPerSegment = 100000, int maxStates = 20000)
+        {
+            if (label == null || !script.Labels.TryGetValue(label, out int start) || start >= script.Commands.Count)
+                return null;
+            var walk = new Walk(script, maxStepsPerSegment, maxStates, start);
+            RunWalk(walk);
+            return walk.Found;
+        }
+
+        private static void RunWalk(Walk walk)
+        {
             bool logging = Debug.unityLogger.logEnabled;
             Debug.unityLogger.logEnabled = false;
             try
             {
-                walk.RunSegment(null, null, -1);
-                while (walk.Pending.Count > 0)
+                walk.RunSegment(null, null, null, -1, 0);
+                while (walk.Pending.Count > 0 && walk.Found == null)
                 {
-                    var (snapshot, variables, answer) = walk.Pending.Pop();
-                    walk.RunSegment(snapshot, variables, answer);
+                    var (snapshot, variables, scene, answer, choices) = walk.Pending.Pop();
+                    walk.RunSegment(snapshot, variables, scene, answer, choices);
                 }
             }
             finally
             {
                 Debug.unityLogger.logEnabled = logging;
             }
-            return new WalkResult { Endings = walk.Endings, Issues = walk.Issues, StatesVisited = walk.StatesVisited };
         }
 
         public static RunStats RandomRuns(NovelScript script, int runs, int seed, int maxSteps = 1000000)
@@ -105,24 +130,26 @@ namespace NovelForge.Editor
         {
             public readonly HashSet<string> Endings = new();
             public readonly List<ScriptIssue> Issues = new();
-            public readonly Stack<(PlaybackSnapshot, IReadOnlyDictionary<string, object>, int)> Pending = new();
+            public readonly Stack<(PlaybackSnapshot, IReadOnlyDictionary<string, object>, SceneState, int, int)> Pending = new();
             public int StatesVisited;
+            public StoryPath Found;
 
             private readonly NovelScript _script;
-            private readonly int _maxSteps, _maxStates;
+            private readonly int _maxSteps, _maxStates, _target;
             private readonly HashSet<string> _seen = new();
             private bool _capReported;
 
-            public Walk(NovelScript script, int maxSteps, int maxStates)
+            public Walk(NovelScript script, int maxSteps, int maxStates, int target = -1)
             {
                 _script = script;
                 _maxSteps = maxSteps;
                 _maxStates = maxStates;
+                _target = target;
             }
 
-            public void RunSegment(PlaybackSnapshot? snapshot, IReadOnlyDictionary<string, object> variables, int answer)
+            public void RunSegment(PlaybackSnapshot? snapshot, IReadOnlyDictionary<string, object> variables, SceneState scene, int answer, int choices)
             {
-                var session = new Session(_script, snapshot, variables);
+                var session = new Session(_script, snapshot, variables, scene);
                 bool answered = answer < 0;
                 session.Choices.Policy = count =>
                 {
@@ -134,6 +161,9 @@ namespace NovelForge.Editor
                     // A new choice: record it for expansion and stop this segment here.
                     PlaybackSnapshot at = session.Controller.CreateSnapshot();
                     IReadOnlyDictionary<string, object> vars = session.Context.Variables.Export();
+                    // Copied once per choice state: the options of one choice only read it, each into its own session.
+                    var sceneAtChoice = new SceneState();
+                    sceneAtChoice.CopyFrom(session.Context.Scene);
                     if (StatesVisited >= _maxStates)
                     {
                         if (!_capReported)
@@ -147,7 +177,7 @@ namespace NovelForge.Editor
                     {
                         StatesVisited++;
                         for (int i = count - 1; i >= 0; i--)
-                            Pending.Push((at, vars, i));
+                            Pending.Push((at, vars, sceneAtChoice, i, choices + 1));
                     }
                     session.Stopped = true;
                     return 0;
@@ -161,6 +191,11 @@ namespace NovelForge.Editor
                         int index = session.Controller.CurrentIndex;
                         if (index >= 0 && index < _script.Commands.Count)
                             session.LastStarted = index;
+                        if (index == _target && Found == null)
+                        {
+                            Found = PathOf(session, choices);
+                            session.Stopped = true;
+                        }
                         return session.Stopped;
                     });
                 }
@@ -185,6 +220,19 @@ namespace NovelForge.Editor
                     Issues.Add(new ScriptIssue(_script.LineOf(session.LastStarted), ScriptIssueKind.DeadEnd,
                         $"the story finishes without 'end' (variables {Describe(session.Context.Variables.Export())})"));
             }
+        }
+
+        private static StoryPath PathOf(Session session, int choices)
+        {
+            var scene = new SceneState();
+            scene.CopyFrom(session.Context.Scene);
+            return new StoryPath
+            {
+                Snapshot = session.Controller.CreateSnapshot(),
+                Variables = session.Context.Variables.Export(),
+                Scene = scene,
+                ChoicesTaken = choices,
+            };
         }
 
         // Steps nested coroutines by hand. False when the step budget runs out.
@@ -234,7 +282,7 @@ namespace NovelForge.Editor
             // The last command started, so a story that runs off its end is reported where it stopped.
             public int LastStarted = -1;
 
-            public Session(NovelScript script, PlaybackSnapshot? snapshot, IReadOnlyDictionary<string, object> variables)
+            public Session(NovelScript script, PlaybackSnapshot? snapshot, IReadOnlyDictionary<string, object> variables, SceneState scene = null)
             {
                 Context.Dialogue = Dialogue;
                 Context.Choices = Choices;
@@ -243,6 +291,8 @@ namespace NovelForge.Editor
                 Context.Timing = Instant.Instance;
                 if (variables != null)
                     Context.Variables.Import(variables);
+                if (scene != null)
+                    Context.Scene.CopyFrom(scene);
                 Controller = new PlaybackController(script, Context);
                 if (snapshot.HasValue)
                     Controller.RestoreSnapshot(snapshot.Value);

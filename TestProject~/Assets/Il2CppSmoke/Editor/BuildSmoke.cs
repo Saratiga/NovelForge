@@ -18,6 +18,10 @@ namespace NovelForgeSmoke
 
         public static void Build()
         {
+            // Run by hand in an open editor, the new scene below would drop unsaved work in the open one.
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+
             string output = ArgValue("-buildOutput") ?? Path.GetFullPath("Build/Il2CppSmoke/NovelForgeSmoke.exe");
             NamedBuildTarget target = NamedBuildTarget.Standalone;
             ScriptingImplementation oldBackend = PlayerSettings.GetScriptingBackend(target);

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NovelForge.Runtime;
+using NovelForge.UI;
 using UnityEditor;
 using UnityEditor.Callbacks;
 using UnityEngine;
@@ -11,15 +13,39 @@ namespace NovelForge.Editor
     public class NovelScriptEditorWindow : EditorWindow
     {
         private const string TextAreaControlName = "NovelScriptEditorTextArea";
+        private const double CheckPauseSeconds = 0.3;
+        private const float MarkWidth = 4f;
+        private const int VisibleIssueRows = 6;
+        private static readonly Color ErrorColor = new(0.9f, 0.2f, 0.2f);
+        private static readonly Color WarningColor = new(0.95f, 0.75f, 0.1f);
         private static readonly Dictionary<string, NovelScriptEditorWindow> OpenWindows = new();
 
         [SerializeField] private string _assetPath;
         [SerializeField] private string _text = string.Empty;
         [SerializeField] private bool _isDirty;
         [SerializeField] private bool _previewMode;
-        private string _lastParsedText;
-        private ParseException _currentError;
+        // What the file held when this window last read or wrote it; anything else on disk is someone else's edit.
+        [SerializeField] private string _fileText;
+        // Someone else edited the file while this window has unsaved text; nothing is saved until the author chooses.
+        [SerializeField] private bool _fileConflict;
+        [System.NonSerialized] private System.DateTime _checkedWriteTime;
+        [System.NonSerialized] private bool _showFileConflict;
+        [System.NonSerialized] private bool _releaseTextArea;
+        // The quick checks' results for _checkedText; a walk's results replace them until the next edit.
+        // A domain reload would keep these strings while the issues and layout they describe reset to empty.
+        [System.NonSerialized] private string _checkedText;
+        private IReadOnlyList<ScriptIssue> _issues = new ScriptIssue[0];
+        private IReadOnlyList<ScriptIssue> _branchIssues;
+        private double _lastEditTime = double.NegativeInfinity;
+        private ScriptCheckProfile _profile;
+        private bool _profileFound;
+        private IReadOnlyList<(float Top, float Height)> _layout;
+        [System.NonSerialized] private string _layoutText;
+        [System.NonSerialized] private float _layoutWidth = -1f;
         private Vector2 _scrollPosition;
+        private Vector2 _issuesScroll;
+        // Where the caret last was while the text area had focus, for "Play from here" after the focus has gone.
+        private int _lastCaret;
 
         // Unity 6000.5+ deprecated the int-based instanceID overloads used across the Editor API
         // (EditorUtility.InstanceIDToObject, AssetDatabase.GetAssetPath(int), and the implicit
@@ -53,7 +79,7 @@ namespace NovelForge.Editor
             var window = CreateInstance<NovelScriptEditorWindow>();
             window._assetPath = assetPath;
             window._text = File.ReadAllText(assetPath);
-            window._lastParsedText = null;
+            window._fileText = window._text;
             window._isDirty = false;
             window._previewMode = false;
             window.UpdateTitle();
@@ -71,8 +97,176 @@ namespace NovelForge.Editor
 
         private void OnEnable()
         {
+            wantsMouseMove = true;
             if (!string.IsNullOrEmpty(_assetPath))
                 OpenWindows[_assetPath] = this;
+        }
+
+        private void Update()
+        {
+            if (UpdateIssues(EditorApplication.timeSinceStartup))
+                Repaint();
+            if (!string.IsNullOrEmpty(_assetPath) && File.GetLastWriteTimeUtc(_assetPath) != _checkedWriteTime)
+                CheckFile();
+        }
+
+        // Kept under Library, where Unity imports nothing: one copy per script, the latest wins.
+        internal static string UnsavedCopyPath(string assetPath) =>
+            Path.GetFullPath(Path.Combine("Library", "NovelForge", "Unsaved", AssetDatabase.AssetPathToGUID(assetPath) + "_" + Path.GetFileName(assetPath)));
+
+        internal string Text => _text;
+        internal bool IsDirty => _isDirty;
+        internal bool HasFileConflict => _fileConflict;
+
+        // Takes in an edit made outside this window. Over unsaved text it only raises the conflict: both versions stay.
+        internal void CheckFile()
+        {
+            if (string.IsNullOrEmpty(_assetPath))
+                return;
+            System.DateTime writeTime = File.GetLastWriteTimeUtc(_assetPath);
+            // While another program holds the file the write time stays unseen, so the next check tries again.
+            if (!TryReadFile(out string onDisk))
+                return;
+            _checkedWriteTime = writeTime;
+            if (onDisk == null)
+                return;
+            _fileText ??= onDisk;
+            if (onDisk == _fileText)
+                SetFileConflict(false);
+            else if (!_isDirty || onDisk == _text)
+                ReplaceText(onDisk);
+            else
+                SetFileConflict(true);
+        }
+
+        internal void TakeFile()
+        {
+            if (TryReadFile(out string onDisk) && onDisk != null)
+                ReplaceText(onDisk);
+            else
+                ShowNotification(new GUIContent("The file cannot be read"));
+        }
+
+        internal void KeepMine()
+        {
+            if (!TryReadFile(out string onDisk))
+            {
+                ShowNotification(new GUIContent("The file cannot be read"));
+                return;
+            }
+            _fileText = onDisk ?? _text;
+            SetFileConflict(false);
+            SaveIfDirty();
+        }
+
+        // False while another program holds the file; a missing file reads as null.
+        private bool TryReadFile(out string text)
+        {
+            text = null;
+            try
+            {
+                if (!string.IsNullOrEmpty(_assetPath) && File.Exists(_assetPath))
+                    text = File.ReadAllText(_assetPath);
+                return true;
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        // Unity asks about these when the author closes the window during a conflict.
+        public override void SaveChanges()
+        {
+            KeepMine();
+            base.SaveChanges();
+        }
+
+        public override void DiscardChanges()
+        {
+            TakeFile();
+            base.DiscardChanges();
+        }
+
+        private void SetFileConflict(bool conflict)
+        {
+            _fileConflict = conflict;
+            hasUnsavedChanges = conflict;
+            saveChangesMessage = "The file changed on disk while this window has unsaved text. Save the text from the window over it?";
+            Repaint();
+        }
+
+        private void ReplaceText(string onDisk)
+        {
+            _text = onDisk;
+            _fileText = onDisk;
+            _isDirty = false;
+            _checkedText = null;
+            _branchIssues = null;
+            _lastEditTime = double.NegativeInfinity;
+            // The text area edits its own copy while it has focus and would hand the old text back.
+            _releaseTextArea = true;
+            SetFileConflict(false);
+            UpdateTitle();
+        }
+
+        // A profile may have been made or changed, and with it the limits and the libraries.
+        private void OnProjectChange()
+        {
+            _profileFound = false;
+            _checkedText = null;
+        }
+
+        internal IReadOnlyList<ScriptIssue> Issues => _branchIssues ?? _issues;
+
+        // Runs the quick checks once the typing has paused; true when it ran them.
+        internal bool UpdateIssues(double now)
+        {
+            if (_text == _checkedText || now - _lastEditTime < CheckPauseSeconds)
+                return false;
+            if (!_profileFound)
+            {
+                _profile = ScriptChecker.FindProfile(AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(_assetPath));
+                _profileFound = true;
+            }
+            _issues = ScriptChecker.Quick(_text, _profile);
+            _checkedText = _text;
+            return true;
+        }
+
+        // A walk's line numbers go stale with the next edit, so its results last until then.
+        internal void ShowBranchIssues(IReadOnlyList<ScriptIssue> issues) => _branchIssues = issues;
+
+        internal void EditText(string text, double now)
+        {
+            _text = text;
+            _isDirty = true;
+            _lastEditTime = now;
+            _branchIssues = null;
+            UpdateTitle();
+        }
+
+        internal static ScriptLineMark MarkForLine(IReadOnlyList<ScriptIssue> issues, int line)
+        {
+            var mark = ScriptLineMark.None;
+            foreach (ScriptIssue issue in issues)
+            {
+                if (issue.Line != line)
+                    continue;
+                if (issue.IsError)
+                    return ScriptLineMark.Error;
+                mark = ScriptLineMark.Warning;
+            }
+            return mark;
+        }
+
+        internal static string Summary(IReadOnlyList<ScriptIssue> issues)
+        {
+            if (issues.Count == 0)
+                return "No problems.";
+            int errors = issues.Count(i => i.IsError);
+            int warnings = issues.Count - errors;
+            return $"{errors} {(errors == 1 ? "error" : "errors")}, {warnings} {(warnings == 1 ? "warning" : "warnings")}";
         }
 
         private void OnLostFocus() => SaveIfDirty();
@@ -80,20 +274,50 @@ namespace NovelForge.Editor
         private void OnDestroy()
         {
             SaveIfDirty();
+            KeepUnsavedTextInACopy();
             if (_assetPath != null && OpenWindows.TryGetValue(_assetPath, out var registered) && registered == this)
                 OpenWindows.Remove(_assetPath);
         }
 
+        // A conflict that came up on closing has no panel left to choose on, and neither version may be lost.
+        private void KeepUnsavedTextInACopy()
+        {
+            if (!_fileConflict || !_isDirty)
+                return;
+            string copy = UnsavedCopyPath(_assetPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(copy));
+            File.WriteAllText(copy, _text);
+            Debug.LogWarning($"NovelForge: '{_assetPath}' changed on disk as its window closed; the unsaved text is in '{copy}'.");
+        }
+
         private void OnGUI()
         {
+            if (Event.current.type == EventType.Layout)
+            {
+                _showFileConflict = _fileConflict;
+                if (_releaseTextArea)
+                {
+                    _releaseTextArea = false;
+                    GUI.FocusControl(null);
+                }
+            }
             HandleKeyboardShortcuts();
-            ReparseIfNeeded();
+            if (Event.current.type == EventType.MouseMove)
+                Repaint();
 
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField(_assetPath, EditorStyles.miniLabel);
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                {
+                    if (GUILayout.Button("Play from here", EditorStyles.toolbarButton, GUILayout.Width(100)))
+                        PlayFromHere();
+                }
                 _previewMode = GUILayout.Toggle(_previewMode, "Preview", EditorStyles.toolbarButton, GUILayout.Width(70));
             }
+
+            if (_showFileConflict)
+                DrawFileConflict();
 
             _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
             if (_previewMode)
@@ -102,7 +326,11 @@ namespace NovelForge.Editor
                 DrawEditableTextArea();
             EditorGUILayout.EndScrollView();
 
-            DrawErrorPanel();
+            DrawIssuesPanel();
+
+            // The text editor is shared between windows, so only the focused window may read the caret from it.
+            if (Event.current.type == EventType.Repaint && focusedWindow == this && GUI.GetNameOfFocusedControl() == TextAreaControlName)
+                _lastCaret = GetCaretPosition();
 
             if (PendingLine > 0 && Event.current.type == EventType.Repaint)
             {
@@ -119,6 +347,53 @@ namespace NovelForge.Editor
             }
         }
 
+        private void DrawFileConflict()
+        {
+            EditorGUILayout.HelpBox("The file changed on disk, and this window has unsaved text. Nothing is saved until you choose.", MessageType.Warning);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Use the file"))
+                {
+                    TakeFile();
+                    GUIUtility.ExitGUI();
+                }
+                if (GUILayout.Button("Keep my text"))
+                {
+                    KeepMine();
+                    GUIUtility.ExitGUI();
+                }
+            }
+        }
+
+        // The nearest label above the caret, with the state the story has on reaching it.
+        private void PlayFromHere()
+        {
+            SaveIfDirty();
+            if (_fileConflict)
+            {
+                ShowFileConflictNotice();
+                return;
+            }
+            string label = StartRequestBridge.NearestLabelAbove(_text, _lastCaret);
+            if (label == null)
+            {
+                ShowNotification(new GUIContent("No label above the caret"));
+                return;
+            }
+            var script = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(_assetPath);
+            StoryStartRequest request = StartRequestBridge.Build(script, label, StartRequestBridge.LoadOverrides(script), out string warning);
+            if (request == null)
+            {
+                ShowNotification(new GUIContent(warning));
+                return;
+            }
+            if (warning != null)
+                Debug.LogWarning($"NovelForge: {warning}");
+            StartRequestBridge.Play(request);
+        }
+
+        private void ShowFileConflictNotice() => ShowNotification(new GUIContent("Not saved: choose a version above"));
+
         private void HandleKeyboardShortcuts()
         {
             Event e = Event.current;
@@ -128,6 +403,8 @@ namespace NovelForge.Editor
             if (e.keyCode == KeyCode.S && (e.control || e.command))
             {
                 SaveIfDirty();
+                if (_fileConflict)
+                    ShowFileConflictNotice();
                 e.Use();
                 return;
             }
@@ -149,13 +426,79 @@ namespace NovelForge.Editor
         // error HelpBox, the "Go to line" button).
         private void DrawEditableTextArea()
         {
-            GUI.SetNextControlName(TextAreaControlName);
-            string newText = EditorGUILayout.TextArea(_text, GUILayout.ExpandHeight(true));
-            if (newText != _text)
+            float gutterWidth = GutterWidth();
+            using (new EditorGUILayout.HorizontalScope())
             {
-                _text = newText;
-                _isDirty = true;
-                UpdateTitle();
+                GUILayout.Space(gutterWidth);
+                GUI.SetNextControlName(TextAreaControlName);
+                bool mouseDown = Event.current.type == EventType.MouseDown;
+                string newText = EditorGUILayout.TextArea(_text, GUILayout.ExpandHeight(true));
+                // A first click puts the caret under the mouse, then Unity selects everything on mouse up, so typing
+                // would replace the whole script. Without the field (a renamed internal) it only selects as before.
+                if (mouseDown)
+                    SelectAllOnMouseUpField?.SetValue(null, false);
+                if (newText != _text)
+                    EditText(newText, EditorApplication.timeSinceStartup);
+            }
+            // The last rect is the scope's: the text area fills it past the gutter. Marks draw over the finished area.
+            if (Event.current.type == EventType.Repaint)
+            {
+                Rect area = GUILayoutUtility.GetLastRect();
+                area.xMin += gutterWidth;
+                DrawLineMarks(area, gutterWidth);
+            }
+        }
+
+        private float GutterWidth()
+        {
+            int lines = _layout?.Count ?? 1000;
+            return EditorStyles.miniLabel.CalcSize(new GUIContent(lines.ToString())).x + MarkWidth + 8f;
+        }
+
+        // The layout costs a pass over every line, so it waits for the typing pause; numbers lag a moment behind then.
+        private void UpdateLayout(GUIStyle style, float width)
+        {
+            bool typing = _text != _checkedText;
+            bool current = _layoutText == _text && _layoutWidth == width;
+            if (_layout != null && (typing || current))
+                return;
+            var content = new GUIContent();
+            _layout = ScriptLineLayout.Compute(_text, line =>
+            {
+                content.text = line;
+                return style.CalcHeight(content, width) - style.padding.vertical;
+            });
+            _layoutText = _text;
+            _layoutWidth = width;
+        }
+
+        private void DrawLineMarks(Rect area, float gutterWidth)
+        {
+            GUIStyle style = EditorStyles.textArea;
+            UpdateLayout(style, area.width);
+            IReadOnlyList<ScriptIssue> issues = Issues;
+            float origin = area.y + style.padding.top;
+            float viewTop = _scrollPosition.y;
+            float viewBottom = viewTop + position.height;
+            for (int i = 0; i < _layout.Count; i++)
+            {
+                (float top, float height) = _layout[i];
+                float y = origin + top;
+                if (y + height < viewTop)
+                    continue;
+                if (y > viewBottom)
+                    break;
+                int line = i + 1;
+                ScriptLineMark mark = MarkForLine(issues, line);
+                var gutter = new Rect(area.x - gutterWidth, y, gutterWidth, height);
+                string tooltip = mark == ScriptLineMark.None ? null
+                    : string.Join("\n", issues.Where(issue => issue.Line == line).Select(issue => issue.Message));
+                GUI.Label(new Rect(gutter.x, y, gutter.width - MarkWidth, height), new GUIContent(line.ToString(), tooltip), EditorStyles.miniLabel);
+                if (mark == ScriptLineMark.None)
+                    continue;
+                Color color = mark == ScriptLineMark.Error ? ErrorColor : WarningColor;
+                EditorGUI.DrawRect(new Rect(gutter.xMax - MarkWidth, y, MarkWidth, height), color);
+                EditorGUI.DrawRect(new Rect(area.x, y, area.width, height), new Color(color.r, color.g, color.b, 0.2f));
             }
         }
 
@@ -165,35 +508,44 @@ namespace NovelForge.Editor
             EditorGUILayout.LabelField(DslSyntaxHighlighter.ToRichText(_text), previewStyle, GUILayout.ExpandHeight(true));
         }
 
-        private void DrawErrorPanel()
+        private void DrawIssuesPanel()
         {
-            if (_currentError == null)
+            IReadOnlyList<ScriptIssue> issues = Issues;
+            using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.HelpBox("No errors.", MessageType.Info);
-                return;
+                EditorGUILayout.LabelField(_branchIssues != null ? $"{Summary(issues)} (branches checked)" : Summary(issues), EditorStyles.boldLabel);
+                if (GUILayout.Button("Check branches", GUILayout.Width(110)))
+                    CheckBranches();
             }
-
-            EditorGUILayout.HelpBox(_currentError.Message, MessageType.Error);
-            if (GUILayout.Button("Go to line", GUILayout.Width(100)))
-                JumpToLine(_currentError.LineNumber);
-        }
-
-        private void ReparseIfNeeded()
-        {
-            if (_text == _lastParsedText)
+            if (_profileFound && _profile == null)
+                EditorGUILayout.LabelField("No Script Check Profile for this script: content ids are not checked.", EditorStyles.miniLabel);
+            if (issues.Count == 0)
                 return;
 
-            _lastParsedText = _text;
-            try
+            float rowHeight = EditorGUIUtility.singleLineHeight + EditorGUIUtility.standardVerticalSpacing;
+            _issuesScroll = EditorGUILayout.BeginScrollView(_issuesScroll, GUILayout.Height(rowHeight * Mathf.Min(issues.Count, VisibleIssueRows) + 4f));
+            foreach (ScriptIssue issue in issues)
+                DrawIssueRow(issue);
+            EditorGUILayout.EndScrollView();
+        }
+
+        private void DrawIssueRow(ScriptIssue issue)
+        {
+            Texture icon = EditorGUIUtility.IconContent(issue.IsError ? "console.erroricon.sml" : "console.warnicon.sml").image;
+            var content = new GUIContent(issue.Line > 0 ? $"line {issue.Line}: {issue.Message}" : issue.Message, icon);
+            if (issue.Line > 0)
             {
-                new NovelForge.Runtime.ScriptCompiler().Compile(_text);
-                _currentError = null;
+                if (GUILayout.Button(content, EditorStyles.label))
+                    JumpToLine(issue.Line);
             }
-            catch (ParseException e)
+            else
             {
-                _currentError = e;
+                GUILayout.Label(content);
             }
         }
+
+        // Checks the text as it stands, without saving it, so a running story does not reload for a check.
+        private void CheckBranches() => ShowBranchIssues(ScriptChecker.Branches(_text, _profile));
 
         private void JumpToLine(int lineNumber)
         {
@@ -203,7 +555,9 @@ namespace NovelForge.Editor
             _previewMode = false;
 
             // The text area does not scroll its enclosing view to the caret, so the view moves to the line itself.
-            _scrollPosition.y = ScrollYForLine(lineNumber, EditorStyles.textArea.lineHeight, position.height);
+            _scrollPosition.y = _layout != null && lineNumber >= 1 && lineNumber <= _layout.Count
+                ? Mathf.Max(0f, _layout[lineNumber - 1].Top - position.height / 2f)
+                : ScrollYForLine(lineNumber, EditorStyles.textArea.lineHeight, position.height);
             // The caret is set once the text area has taken focus: setting it in the same pass as the focus request
             // is undone when the area starts editing.
             _pendingCaret = CaretIndexOfLine(_text, lineNumber);
@@ -256,9 +610,7 @@ namespace NovelForge.Editor
             while (start > 0 && (char.IsLetterOrDigit(_text[start - 1]) || _text[start - 1] == '_'))
                 start--;
 
-            _text = _text.Substring(0, start) + candidate + _text.Substring(end);
-            _isDirty = true;
-            UpdateTitle();
+            EditText(_text.Substring(0, start) + candidate + _text.Substring(end), EditorApplication.timeSinceStartup);
             Repaint();
         }
 
@@ -302,17 +654,34 @@ namespace NovelForge.Editor
 
         private static bool TryGetRecycledEditor(out TextEditor editor)
         {
-            FieldInfo field = typeof(EditorGUI).GetField("s_RecycledEditor", BindingFlags.NonPublic | BindingFlags.Static);
-            editor = field?.GetValue(null) as TextEditor;
+            editor = RecycledEditorField?.GetValue(null) as TextEditor;
             return editor != null;
         }
 
-        private void SaveIfDirty()
+        internal static FieldInfo RecycledEditorField { get; } = FindRecycledEditorField();
+
+        // The field is called s_RecycledEditorInternal in Unity 6.6 and s_RecycledEditor before it.
+        private static FieldInfo FindRecycledEditorField()
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+            return typeof(EditorGUI).GetField("s_RecycledEditorInternal", flags) ?? typeof(EditorGUI).GetField("s_RecycledEditor", flags);
+        }
+
+        internal static FieldInfo SelectAllOnMouseUpField { get; } =
+            typeof(EditorGUI).GetField("s_SelectAllOnMouseUp", BindingFlags.NonPublic | BindingFlags.Static);
+
+        internal void SaveIfDirty()
         {
             if (!_isDirty || string.IsNullOrEmpty(_assetPath))
                 return;
 
+            CheckFile();
+            if (_fileConflict || !_isDirty)
+                return;
+
             File.WriteAllText(_assetPath, _text);
+            _fileText = _text;
+            _checkedWriteTime = File.GetLastWriteTimeUtc(_assetPath);
             AssetDatabase.ImportAsset(_assetPath, ImportAssetOptions.ForceUpdate);
             _isDirty = false;
             UpdateTitle();

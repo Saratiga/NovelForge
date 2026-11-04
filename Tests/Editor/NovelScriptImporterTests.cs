@@ -58,13 +58,18 @@ namespace NovelForge.Editor.Tests
             string assetPath = WriteScriptFile("dependency.nfscript", "label start\nunknown_cmd_xyz 1\n");
             LogAssert.Expect(LogType.Error, "NovelForge: Line 2: Unknown command 'unknown_cmd_xyz'.");
             AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            // A script of the host project with an error of its own, which this test must not trip over.
+            string foreignPath = WriteScriptFile("foreign.nfscript", "label start\nforeign_cmd 1\n");
+            LogAssert.Expect(LogType.Error, "NovelForge: Line 2: Unknown command 'foreign_cmd'.");
+            AssetDatabase.ImportAsset(foreignPath, ImportAssetOptions.ForceSynchronousImport);
             int importsBefore = NovelScriptImporter.ImportCountForTesting;
 
+            // Every script of the host project reimports here, and any of them may log errors of its own.
+            LogAssert.ignoreFailingMessages = true;
             try
             {
                 // Simulates a new [NovelCommand] class appearing: the registered command-set hash changes.
                 AssetDatabase.RegisterCustomDependency(NovelCommandDependency.Name, Hash128.Compute("changed-" + System.Guid.NewGuid()));
-                LogAssert.Expect(LogType.Error, "NovelForge: Line 2: Unknown command 'unknown_cmd_xyz'.");
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
                 Assert.Greater(NovelScriptImporter.ImportCountForTesting, importsBefore);
@@ -72,8 +77,15 @@ namespace NovelForge.Editor.Tests
             finally
             {
                 AssetDatabase.RegisterCustomDependency(NovelCommandDependency.Name, NovelCommandDependency.ComputeHash());
-                AssetDatabase.DeleteAsset(TestFolder);
-                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                try
+                {
+                    AssetDatabase.DeleteAsset(TestFolder);
+                    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                }
+                finally
+                {
+                    LogAssert.ignoreFailingMessages = false;
+                }
             }
         }
 

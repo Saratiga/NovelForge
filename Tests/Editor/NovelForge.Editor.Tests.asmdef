@@ -3,7 +3,9 @@
     "rootNamespace": "NovelForge.Editor.Tests",
     "references": [
         "NovelForge.Runtime",
-        "NovelForge.Editor"
+        "NovelForge.Editor",
+        "NovelForge.UI",
+        "NovelForge.Runtime.Tests"
     ],
     "includePlatforms": [
         "Editor"

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NovelForge.Runtime;
+using UnityEditor;
 
 namespace NovelForge.Editor
 {
@@ -17,21 +18,17 @@ namespace NovelForge.Editor
             NovelScript script;
             try
             {
-                script = new ScriptCompiler().Compile(source);
+                script = new NovelForge.Runtime.ScriptCompiler().Compile(source);
             }
             catch (ParseException e)
             {
                 return Only(new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Reason));
             }
 
-            var issues = new List<ScriptIssue>();
-            issues.AddRange(GraphIssues(source));
-            issues.AddRange(ScriptLineChecks.Find(source, profile.Characters, profile.Backgrounds, profile.Audio,
-                profile.MaxLineLength, profile.MaxChoiceLength));
+            var issues = new List<ScriptIssue>(StaticIssues(source, profile));
 
             WalkResult walk = StoryWalker.Explore(script);
-            // One broken tail reached by many paths reports the same line many times; one row per place is enough.
-            issues.AddRange(walk.Issues.GroupBy(i => (i.Line, i.Kind)).Select(g => g.First()));
+            issues.AddRange(WalkIssues(walk));
 
             RunStats runs = StoryWalker.RandomRuns(script, profile.RandomRuns, profile.Seed);
             var endings = walk.Endings.ToDictionary(e => e, e => runs.EndingCounts.TryGetValue(e, out int n) ? n : 0);
@@ -50,6 +47,66 @@ namespace NovelForge.Editor
                     : 0,
                 CompletedRuns = runs.CompletedRuns,
             };
+        }
+
+        // Every check cheap enough to run while the author types: the compile, the graph and the line checks, in line
+        // order. A script that does not compile has only that one issue. A null profile means the default limits and no
+        // content id checks.
+        public static IReadOnlyList<ScriptIssue> Quick(string source, ScriptCheckProfile profile)
+        {
+            source ??= string.Empty;
+            try
+            {
+                new NovelForge.Runtime.ScriptCompiler().Compile(source);
+            }
+            catch (ParseException e)
+            {
+                return new[] { new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Reason) };
+            }
+            return StaticIssues(source, profile).OrderBy(i => i.Line).ToList();
+        }
+
+        // The quick checks plus the walk over every branch (dead ends, loops), without the random runs: an endless loop
+        // would cost each of them its whole step budget.
+        public static IReadOnlyList<ScriptIssue> Branches(string source, ScriptCheckProfile profile)
+        {
+            source ??= string.Empty;
+            NovelScript script;
+            try
+            {
+                script = new NovelForge.Runtime.ScriptCompiler().Compile(source);
+            }
+            catch (ParseException e)
+            {
+                return new[] { new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Reason) };
+            }
+            return StaticIssues(source, profile).Concat(WalkIssues(StoryWalker.Explore(script))).OrderBy(i => i.Line).ToList();
+        }
+
+        // One broken tail reached by many paths reports the same line many times; one row per place is enough.
+        private static IEnumerable<ScriptIssue> WalkIssues(WalkResult walk) =>
+            walk.Issues.GroupBy(i => (i.Line, i.Kind)).Select(g => g.First());
+
+        // The first profile made for this script; null when there is none.
+        public static ScriptCheckProfile FindProfile(NovelScriptAsset script)
+        {
+            if (script == null)
+                return null;
+            foreach (string guid in AssetDatabase.FindAssets("t:ScriptCheckProfile"))
+            {
+                var profile = AssetDatabase.LoadAssetAtPath<ScriptCheckProfile>(AssetDatabase.GUIDToAssetPath(guid));
+                if (profile != null && profile.Script == script)
+                    return profile;
+            }
+            return null;
+        }
+
+        private static IEnumerable<ScriptIssue> StaticIssues(string source, ScriptCheckProfile profile)
+        {
+            IEnumerable<ScriptIssue> lineIssues = profile == null
+                ? ScriptLineChecks.Find(source, null, null, null)
+                : ScriptLineChecks.Find(source, profile.Characters, profile.Backgrounds, profile.Audio, profile.MaxLineLength, profile.MaxChoiceLength);
+            return GraphIssues(source).Concat(lineIssues);
         }
 
         private static ScriptCheckReport Only(ScriptIssue issue) => new()

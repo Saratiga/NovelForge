@@ -18,12 +18,20 @@ namespace NovelForge.Editor
 
         static NovelCommandDependency()
         {
-            Hash128 hash = ComputeHash();
+            Register(AssetDatabase.IsAssetImportWorkerProcess(), ComputeHash(), () => EditorApplication.delayCall += AssetDatabase.Refresh);
+        }
+
+        // An Asset Import Worker reads the dependency the main editor registered. Its SessionState starts empty, so it
+        // would take every start for a changed command set and ask for a Refresh of its own.
+        internal static void Register(bool isImportWorker, Hash128 hash, Action refresh)
+        {
+            if (isImportWorker)
+                return;
             AssetDatabase.RegisterCustomDependency(Name, hash);
             if (SessionState.GetString(LastHashKey, string.Empty) == hash.ToString())
                 return;
             SessionState.SetString(LastHashKey, hash.ToString());
-            EditorApplication.delayCall += AssetDatabase.Refresh;
+            refresh();
         }
 
         public static Hash128 ComputeHash() => ComputeHash(CommandRegistry.CreateDefault().RegisteredNames);

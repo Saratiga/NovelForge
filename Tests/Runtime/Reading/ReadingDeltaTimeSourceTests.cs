@@ -5,6 +5,17 @@ namespace NovelForge.Runtime.Tests
     public class ReadingDeltaTimeSourceTests
     {
         [Test]
+        public void InstantReturnsHugeStepInAnyMode()
+        {
+            var source = new ReadingDeltaTimeSource(new FakeDeltaTimeSource { DeltaTime = 0.016f }) { Instant = true };
+
+            Assert.That(source.DeltaTime, Is.EqualTo(ReadingDeltaTimeSource.SkipStep));
+
+            source.Instant = false;
+            Assert.That(source.DeltaTime, Is.EqualTo(0.016f));
+        }
+
+        [Test]
         public void SkipReturnsHugeStep()
         {
             var source = new ReadingDeltaTimeSource(new FakeDeltaTimeSource { DeltaTime = 0.016f });

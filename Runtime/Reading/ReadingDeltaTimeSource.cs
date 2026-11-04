@@ -15,6 +15,9 @@ namespace NovelForge.Runtime
 
         public ReadingState State { get; set; }
 
-        public float DeltaTime => State?.Mode == ReadingMode.Skip ? SkipStep : _inner.DeltaTime;
+        // Every fade ends in one frame whatever the mode; set while a live reload shows the scene again.
+        public bool Instant { get; set; }
+
+        public float DeltaTime => Instant || State?.Mode == ReadingMode.Skip ? SkipStep : _inner.DeltaTime;
     }
 }

@@ -19,6 +19,9 @@ namespace NovelForge.Editor
     {
         public int callbackOrder => 0;
 
+        // Compiler-made names hold < and >; a link.xml with those unescaped would stop the build.
+        internal static string XmlName(string name) => System.Security.SecurityElement.Escape(name);
+
         public string GenerateAdditionalLinkXmlFile(BuildReport report, UnityLinkerBuildPipelineData data)
         {
             var xml = new StringBuilder("<linker>\n");
@@ -28,14 +31,14 @@ namespace NovelForge.Editor
             foreach (IGrouping<string, Type> assembly in byAssembly)
             {
                 // TypeCache also sees Editor-only and test assemblies, which never reach the player.
-                xml.Append("  <assembly fullname=\"").Append(assembly.Key).Append("\" ignoreIfMissing=\"1\">\n");
+                xml.Append("  <assembly fullname=\"").Append(XmlName(assembly.Key)).Append("\" ignoreIfMissing=\"1\">\n");
                 foreach (Type type in assembly.OrderBy(t => t.FullName, StringComparer.Ordinal))
-                    xml.Append("    <type fullname=\"").Append(type.FullName.Replace('+', '/')).Append("\" preserve=\"all\" />\n");
+                    xml.Append("    <type fullname=\"").Append(XmlName(type.FullName.Replace('+', '/'))).Append("\" preserve=\"all\" />\n");
                 xml.Append("  </assembly>\n");
             }
             xml.Append("</linker>\n");
 
-            string path = Path.GetFullPath(Path.Combine("Temp", "NovelForge", "NovelCommands.link.xml"));
+            string path = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", "Temp", "NovelForge", "NovelCommands.link.xml"));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, xml.ToString());
             return path;

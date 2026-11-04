@@ -33,6 +33,7 @@ public class DemoFlow : MonoBehaviour
     [SerializeField] private string[] slotIds = { "slot-0", "slot-1", AutoSlot, QuickSlot };
 
     private NovelSaves _saves;
+    private bool _storyOnScreen;
 
     private void Awake()
     {
@@ -40,11 +41,11 @@ public class DemoFlow : MonoBehaviour
         continueButton.onClick.AddListener(OnContinue);
         loadGameButton.onClick.AddListener(OnOpenLoad);
         saveButton.onClick.AddListener(OnOpenSave);
-        closeSaveLoadButton.onClick.AddListener(() => saveLoadPanel.SetActive(false));
+        closeSaveLoadButton.onClick.AddListener(() => ClosePanel(saveLoadPanel));
         titleSettingsButton.onClick.AddListener(OpenSettings);
         gameSettingsButton.onClick.AddListener(OpenSettings);
-        closeSettingsButton.onClick.AddListener(() => settingsPanel.SetActive(false));
-        saveLoadView.OnSaveCompleted += () => saveLoadPanel.SetActive(false);
+        closeSettingsButton.onClick.AddListener(() => ClosePanel(settingsPanel));
+        saveLoadView.OnSaveCompleted += () => ClosePanel(saveLoadPanel);
         saveLoadView.OnLoadSucceeded += OnLoadSucceeded;
         quickSave.LoadFailed += _ => OnOpenLoad();
         runner.OnFinished += ShowTitle;
@@ -59,7 +60,12 @@ public class DemoFlow : MonoBehaviour
         settingsView.Bind(runner.Settings);
         ScreenModeSetting.Apply(runner.Settings.FullScreen);
         settingsPanel.SetActive(false);
-        ShowTitle();
+        saveLoadPanel.SetActive(false);
+        // "Play from label" in the editor goes straight to the story.
+        if (runner.HasStartRequest)
+            OnNewGame();
+        else
+            ShowTitle();
     }
 
     private void ShowTitle()
@@ -95,20 +101,31 @@ public class DemoFlow : MonoBehaviour
     // NovelSaves checks a slot before it touches the running story, so the list opens over the game as it is.
     private void OnOpenLoad()
     {
-        StopReadingModes();
-        saveLoadPanel.SetActive(true);
+        OpenPanel(saveLoadPanel);
         saveLoadView.ShowLoadMode();
     }
 
     private void OnOpenSave()
     {
-        // Auto and skip would keep turning lines behind the save panel; the save would hold an unseen line.
-        StopReadingModes();
-        saveLoadPanel.SetActive(true);
+        OpenPanel(saveLoadPanel);
         saveLoadView.ShowSaveMode();
     }
 
-    private void OpenSettings() => settingsPanel.SetActive(true);
+    private void OpenSettings() => OpenPanel(settingsPanel);
+
+    // Auto and skip would keep turning lines behind a panel; a save would hold an unseen line.
+    private void OpenPanel(GameObject panel)
+    {
+        StopReadingModes();
+        panel.SetActive(true);
+        RefreshStoryKeys();
+    }
+
+    private void ClosePanel(GameObject panel)
+    {
+        panel.SetActive(false);
+        RefreshStoryKeys();
+    }
 
     private void StopReadingModes()
     {
@@ -123,9 +140,16 @@ public class DemoFlow : MonoBehaviour
         SetStoryKeys(true);
     }
 
-    // Wheel, Ctrl, F5 and F9 act only while the story is on screen.
-    private void SetStoryKeys(bool on)
+    private void SetStoryKeys(bool storyOnScreen)
     {
+        _storyOnScreen = storyOnScreen;
+        RefreshStoryKeys();
+    }
+
+    // Wheel, Ctrl, F5 and F9 act only while the story is on screen with no panel over it.
+    private void RefreshStoryKeys()
+    {
+        bool on = _storyOnScreen && !saveLoadPanel.activeSelf && !settingsPanel.activeSelf;
         var keys = runner.GetComponent<ReadingKeyboardInput>();
         if (keys != null)
             keys.enabled = on;

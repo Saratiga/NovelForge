@@ -32,6 +32,7 @@ namespace NovelForge.UI
             public string incompatible;
             public string scriptMismatch;
             public string scriptChanged;
+            public string saveFailed;
             public string autoSlot;
             public string quickSlot;
             // A .NET date format for the slot date, shown in local time.
@@ -45,6 +46,7 @@ namespace NovelForge.UI
                 incompatible = "This save is from an incompatible version.",
                 scriptMismatch = "This save belongs to a different story.",
                 scriptChanged = "The story changed after this save; you may land in a different place. Click again to load.",
+                saveFailed = "Could not save the game.",
                 autoSlot = "Autosave",
                 quickSlot = "Quicksave",
                 dateFormat = "yyyy-MM-dd HH:mm",
@@ -116,8 +118,9 @@ namespace NovelForge.UI
                 ShowThumbnail(slot, peeked.Data);
 
                 string slotId = slot.slotId;
+                bool loadOnly = slot.loadOnly;
                 slot.button.onClick.RemoveAllListeners();
-                slot.button.onClick.AddListener(() => OnSlotClicked(slotId));
+                slot.button.onClick.AddListener(() => OnSlotClicked(slotId, loadOnly));
             }
         }
 
@@ -164,7 +167,8 @@ namespace NovelForge.UI
             Texture2D picture = null;
             if (data?.Thumbnail != null && data.Thumbnail.Length > 0)
             {
-                picture = new Texture2D(2, 2);
+                // Drawn at about its own size, so mip levels would only take memory.
+                picture = new Texture2D(2, 2, TextureFormat.RGB24, mipChain: false);
                 if (picture.LoadImage(data.Thumbnail))
                 {
                     _thumbnails.Add(picture);
@@ -176,7 +180,9 @@ namespace NovelForge.UI
                 }
             }
             slot.thumbnail.texture = picture;
-            slot.thumbnail.gameObject.SetActive(picture != null);
+            // Only the picture goes: a game may keep a frame or a placeholder on or under this object.
+            slot.thumbnail.gameObject.SetActive(true);
+            slot.thumbnail.enabled = picture != null;
         }
 
         private void DestroyThumbnails()
@@ -193,15 +199,20 @@ namespace NovelForge.UI
             _thumbnails.Clear();
         }
 
-        private void OnSlotClicked(string slotId)
+        private void OnSlotClicked(string slotId, bool loadOnly)
         {
             if (_saves == null)
                 return;
 
             if (_saveMode)
             {
-                if (!_saves.Save(slotId))
+                if (loadOnly)
                     return;
+                if (!_saves.Save(slotId))
+                {
+                    SetStatus(Text(texts.saveFailed, Texts.English.saveFailed));
+                    return;
+                }
                 Refresh();
                 OnSaveCompleted?.Invoke();
                 return;

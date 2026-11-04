@@ -313,8 +313,8 @@ namespace NovelForge.UI.Tests
             Texture first = view.slots[0].thumbnail.texture;
             Assert.IsNotNull(first);
             Assert.AreEqual(320, first.width);
-            Assert.IsTrue(view.slots[0].thumbnail.gameObject.activeSelf);
-            Assert.IsFalse(view.slots[1].thumbnail.gameObject.activeSelf);
+            Assert.IsTrue(view.slots[0].thumbnail.enabled);
+            Assert.IsFalse(view.slots[1].thumbnail.enabled);
 
             view.ShowLoadMode();
 
@@ -406,6 +406,81 @@ namespace NovelForge.UI.Tests
 
             Assert.AreEqual(0, loads);
             Assert.AreEqual(SaveLoadView.Texts.English.scriptChanged, view.statusText.text);
+        }
+
+        // A scene built with the thumbnail object switched off, as older scenes were, must still show the picture.
+        [Test]
+        public void AThumbnailObjectLeftInactive_IsSwitchedOnToShowThePicture()
+        {
+            NovelSaves saves = Saves(thumbnails: new FakeThumbnails { Bytes = Jpeg(320, 180) });
+            saves.Save("slot1");
+            SaveLoadView.SlotUI slot = CreateSlot("slot1", withExtras: true);
+            slot.thumbnail.gameObject.SetActive(false);
+            var view = CreateView(saves, slot);
+
+            view.ShowLoadMode();
+
+            Assert.IsTrue(view.slots[0].thumbnail.gameObject.activeSelf);
+            Assert.IsTrue(view.slots[0].thumbnail.enabled);
+        }
+
+        [Test]
+        public void AnEmptySlot_KeepsTheObjectsUnderItsThumbnail()
+        {
+            var view = CreateView(Saves(), CreateSlot("slot1", withExtras: true));
+
+            view.ShowLoadMode();
+
+            Assert.IsTrue(view.slots[0].thumbnail.gameObject.activeSelf);
+            Assert.IsFalse(view.slots[0].thumbnail.enabled);
+        }
+
+        [Test]
+        public void TheThumbnailTexture_HasNoMipLevels()
+        {
+            NovelSaves saves = Saves(thumbnails: new FakeThumbnails { Bytes = Jpeg(320, 180) });
+            saves.Save("slot1");
+            var view = CreateView(saves, CreateSlot("slot1", withExtras: true));
+
+            view.ShowLoadMode();
+
+            Assert.AreEqual(1, view.slots[0].thumbnail.texture.mipmapCount);
+        }
+
+        [Test]
+        public void AFailedWrite_ShowsAStatus()
+        {
+            // A file in the folder's place makes every write fail.
+            File.WriteAllText(_directory, "not a folder");
+            try
+            {
+                var view = CreateView("slot1");
+                view.ShowSaveMode();
+                bool completed = false;
+                view.OnSaveCompleted += () => completed = true;
+
+                LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("NovelForge: could not write save slot"));
+                view.slots[0].button.onClick.Invoke();
+
+                Assert.AreEqual(SaveLoadView.Texts.English.saveFailed, view.statusText.text);
+                Assert.IsNotEmpty(view.statusText.text);
+                Assert.IsFalse(completed);
+            }
+            finally
+            {
+                File.Delete(_directory);
+            }
+        }
+
+        [Test]
+        public void ALoadOnlySlot_IsNotSavedIntoEvenWhenClicked()
+        {
+            var view = CreateView(Saves(), CreateSlot("auto", loadOnly: true));
+            view.ShowSaveMode();
+
+            view.slots[0].button.onClick.Invoke();
+
+            Assert.IsFalse(_storage.SlotExists("auto"));
         }
     }
 }

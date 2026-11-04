@@ -228,5 +228,30 @@ namespace NovelForge.UI.Tests
             Assert.DoesNotThrow(() => _controls.QuickLoad());
             Assert.DoesNotThrow(() => _controls.Tick());
         }
+
+        [Test]
+        public void SaveKey_BeforeAnyRun_DoesNothingAndLogsNothing()
+        {
+            _controls.Bind(_saves, _runner);
+            _f5 = true;
+
+            _controls.Tick();
+
+            Assert.That(_storage.SaveCount, Is.EqualTo(0));
+            Assert.That(_controls.savedText.gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void Disabling_HidesTheSavedText()
+        {
+            _controls.Bind(_saves, _runner);
+            RunAt(1);
+            _controls.QuickSave();
+            Assert.That(_controls.savedText.gameObject.activeSelf, Is.True);
+
+            _controls.OnDisable();
+
+            Assert.That(_controls.savedText.gameObject.activeSelf, Is.False);
+        }
     }
 }

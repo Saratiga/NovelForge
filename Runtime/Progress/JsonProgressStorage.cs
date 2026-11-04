@@ -45,7 +45,7 @@ namespace NovelForge.Runtime
             try
             {
                 Directory.CreateDirectory(_directory);
-                File.WriteAllText(FilePath, JsonConvert.SerializeObject(data));
+                AtomicFile.Write(FilePath, JsonConvert.SerializeObject(data));
             }
             catch (Exception e)
             {

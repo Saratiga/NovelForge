@@ -18,6 +18,20 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Replay_WithoutMusic_DoesNotTouchTheMusic()
+        {
+            var audio = new RecordingAudioPresenter();
+            var context = new StoryContext { Audio = audio };
+            context.Scene.Music = "rain";
+
+            CoroutineTestUtil.RunToCompletion(context.Scene.Replay(context, null, includeMusic: false));
+            Assert.IsEmpty(audio.MusicCalls);
+
+            CoroutineTestUtil.RunToCompletion(context.Scene.Replay(context));
+            CollectionAssert.AreEqual(new[] { "rain" }, audio.MusicCalls);
+        }
+
+        [Test]
         public void Bg_SetsBackgroundAndClearsCg()
         {
             SceneState scene = Run("cg sunset\nbg room\n").Scene;

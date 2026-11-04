@@ -18,6 +18,14 @@ namespace NovelForge.Editor.Tests
         public void ScrollYForLine(int line, float lineHeight, float viewHeight, float expected) =>
             Assert.That(NovelScriptEditorWindow.ScrollYForLine(line, lineHeight, viewHeight), Is.EqualTo(expected));
 
+        // Caret moves and reads go through this internal field; when Unity renames it they silently stop working.
+        [Test]
+        public void TheRecycledTextEditorFieldIsFound()
+        {
+            Assert.That(NovelScriptEditorWindow.RecycledEditorField, Is.Not.Null);
+            Assert.That(typeof(UnityEngine.TextEditor).IsAssignableFrom(NovelScriptEditorWindow.RecycledEditorField.FieldType));
+        }
+
         // Check Script opens a script at an issue's line; the editor jumps there on its next repaint.
         [Test]
         public void Open_WithLine_QueuesTheJump()

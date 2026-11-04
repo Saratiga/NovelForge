@@ -180,5 +180,105 @@ namespace NovelForge.Editor.Tests
             Assert.That(profile.RandomRuns, Is.EqualTo(500));
             Assert.That(profile.Seed, Is.EqualTo(1));
         }
+
+        [Test]
+        public void Quick_ACompileError_IsTheOnlyIssue()
+        {
+            var issues = ScriptChecker.Quick("> ok\njump nowhere\nset unused = 1\n", null);
+
+            Assert.AreEqual(1, issues.Count);
+            Assert.AreEqual(ScriptIssueKind.CompileError, issues[0].Kind);
+            Assert.AreEqual(2, issues[0].Line);
+        }
+
+        [Test]
+        public void Quick_WithoutAProfile_FindsGraphAndLineIssuesInLineOrder()
+        {
+            var issues = ScriptChecker.Quick("set unused = 1\nend good\nlabel lost\n> never\nend bad\n", null);
+
+            CollectionAssert.AreEqual(new[] { ScriptIssueKind.SetNeverRead, ScriptIssueKind.UnreachableLabel }, issues.Select(i => i.Kind));
+            CollectionAssert.AreEqual(new[] { 1, 3 }, issues.Select(i => i.Line));
+        }
+
+        [Test]
+        public void Quick_WithoutAProfile_UsesTheDefaultLineLimit()
+        {
+            var issues = ScriptChecker.Quick("> " + new string('a', 181) + "\nend good\n", null);
+
+            Assert.AreEqual(ScriptIssueKind.LongLine, issues.Single().Kind);
+        }
+
+        [Test]
+        public void Quick_DoesNotWalkTheBranches()
+        {
+            var issues = ScriptChecker.Quick("> runs off the end\n", null);
+
+            Assert.IsEmpty(issues);
+        }
+
+        [TestCase(ScriptIssueKind.CompileError, true)]
+        [TestCase(ScriptIssueKind.BrokenReference, true)]
+        [TestCase(ScriptIssueKind.MissingContent, true)]
+        [TestCase(ScriptIssueKind.DeadEnd, true)]
+        [TestCase(ScriptIssueKind.Loop, true)]
+        [TestCase(ScriptIssueKind.UnreachableLabel, false)]
+        [TestCase(ScriptIssueKind.ReadNeverSet, false)]
+        [TestCase(ScriptIssueKind.SetNeverRead, false)]
+        [TestCase(ScriptIssueKind.LongLine, false)]
+        [TestCase(ScriptIssueKind.LongChoice, false)]
+        public void IsError_FollowsTheKind(ScriptIssueKind kind, bool expected)
+        {
+            Assert.AreEqual(expected, new ScriptIssue(1, kind, "m").IsError);
+        }
+
+        [Test]
+        public void Branches_AddsTheWalkToTheQuickChecks()
+        {
+            var issues = ScriptChecker.Branches("set unused = 1\n> runs off the end\n", null);
+
+            CollectionAssert.AreEquivalent(new[] { ScriptIssueKind.SetNeverRead, ScriptIssueKind.DeadEnd }, issues.Select(i => i.Kind));
+        }
+
+        [Test]
+        public void Branches_AnEndlessLoopWithoutChoices_IsFoundWithoutRandomRuns()
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
+            var issues = ScriptChecker.Branches("label a\n> again\njump a\n", null);
+
+            Assert.IsTrue(issues.Any(i => i.Kind == ScriptIssueKind.Loop));
+            Assert.Less(watch.Elapsed.TotalSeconds, 10.0);
+        }
+
+        [Test]
+        public void Branches_ACompileError_IsTheOnlyIssue()
+        {
+            var issues = ScriptChecker.Branches("jump nowhere\n", null);
+
+            Assert.AreEqual(ScriptIssueKind.CompileError, issues.Single().Kind);
+        }
+
+        [Test]
+        public void FindProfile_ReturnsNullWithoutOne()
+        {
+            var script = ScriptableObject.CreateInstance<NovelScriptAsset>();
+
+            Assert.IsNull(ScriptChecker.FindProfile(script));
+        }
+
+        // The walk runs the story's commands; the player's endings and CGs must stay what the player reached.
+        [Test]
+        public void Run_DoesNotWriteThePlayersProgress()
+        {
+            string path = System.IO.Path.Combine(Application.persistentDataPath, JsonProgressStorage.FileName);
+            bool existed = System.IO.File.Exists(path);
+            string before = existed ? System.IO.File.ReadAllText(path) : null;
+
+            ScriptChecker.Run(Profile("label start\ncg sea\nhide cg\nend walkthrough_only_ending\n", randomRuns: 3));
+
+            Assert.That(System.IO.File.Exists(path), Is.EqualTo(existed));
+            if (existed)
+                Assert.That(System.IO.File.ReadAllText(path), Is.EqualTo(before));
+        }
     }
 }

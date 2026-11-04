@@ -330,15 +330,23 @@ namespace NovelForge.Runtime
 
         private static object ParseLiteral(string token, int lineNumber)
         {
-            if (token == "true") return true;
-            if (token == "false") return false;
-            if (token.StartsWith("\"") && token.EndsWith("\"") && token.Length >= 2)
-                return token.Substring(1, token.Length - 2);
-            if (int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i))
-                return i;
-            if (float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float f))
-                return f;
+            if (TryParseLiteral(token, out object value))
+                return value;
             throw new ParseException(lineNumber, $"Could not parse value '{token}' — expected true/false, a number, or a \"quoted string\".");
+        }
+
+        internal static bool TryParseLiteral(string token, out object value)
+        {
+            value = null;
+            if (token == "true") value = true;
+            else if (token == "false") value = false;
+            else if (token.StartsWith("\"") && token.EndsWith("\"") && token.Length >= 2)
+                value = token.Substring(1, token.Length - 2);
+            else if (int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i))
+                value = i;
+            else if (float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float f))
+                value = f;
+            return value != null;
         }
     }
 }

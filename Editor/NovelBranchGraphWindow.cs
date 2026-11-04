@@ -92,6 +92,8 @@ namespace NovelForge.Editor
         // invisible/unreachable on a window whose rootVisualElement is populated (the UI Toolkit
         // content draws over it entirely), so the toolbar has to be UI Toolkit too, built fresh
         // alongside the graph on every rebuild.
+        internal ScriptStats Stats { get; private set; }
+
         private void RebuildGraphView()
         {
             RebuildCountForTesting++;
@@ -100,6 +102,9 @@ namespace NovelForge.Editor
             var toolbar = new UnityEditor.UIElements.Toolbar();
             var saveButton = new UnityEditor.UIElements.ToolbarButton(SaveIfDirty) { text = "Save" };
             toolbar.Add(saveButton);
+            ScriptCheckProfile profile = ScriptChecker.FindProfile(AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(_assetPath));
+            Stats = ScriptStats.Compute(_text, profile != null ? profile.WordsPerMinute : ScriptStats.DefaultWordsPerMinute);
+            toolbar.Add(new Label($"All text of the script, not one playthrough: {ScriptStats.Describe(Stats.Total)}") { name = "script-stats" });
             var pathLabel = new Label(_assetPath);
             pathLabel.style.unityTextAlign = TextAnchor.MiddleRight;
             pathLabel.style.flexGrow = 1;
@@ -375,6 +380,9 @@ namespace NovelForge.Editor
                 GraphNode node = document.Nodes[i];
                 bool hasFallThrough = document.GetFallThroughTarget(i) != null;
                 var nodeView = new BranchGraphNodeView(i, node, hasFallThrough, _window);
+                nodeView.ShowStats(node.LabelName != null && _window.Stats.PerLabel.TryGetValue(node.LabelName, out ScriptTextSize size)
+                    ? size
+                    : _window.Stats.BeforeFirstLabel);
 
                 Vector2 position = node.LabelName != null && layout.TryGetValue(node.LabelName, out Vector2 saved)
                     ? saved
@@ -496,6 +504,17 @@ namespace NovelForge.Editor
                 if (FallThroughPort != null)
                     yield return FallThroughPort;
             }
+        }
+
+        // Right after the title, which stays the label's name: the far end of the bar is under the next node.
+        public void ShowStats(ScriptTextSize size)
+        {
+            var caption = new Label(ScriptStats.Describe(size)) { name = "node-stats" };
+            caption.style.unityTextAlign = TextAnchor.MiddleLeft;
+            caption.style.flexGrow = 1;
+            caption.style.marginLeft = 8;
+            caption.style.color = new StyleColor(new Color(0.9f, 0.85f, 0.6f));
+            titleContainer.Insert(1, caption);
         }
 
         public BranchGraphNodeView(int nodeIndex, GraphNode node, bool hasFallThrough, NovelBranchGraphWindow window)

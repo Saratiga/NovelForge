@@ -19,8 +19,8 @@ namespace NovelForge.UI
         [SerializeField] internal string slotId = "quick";
         [SerializeField] internal bool keyboard = true;
 
-        internal Func<bool> SaveKeyDown = DefaultSaveKeyDown;
-        internal Func<bool> LoadKeyDown = DefaultLoadKeyDown;
+        internal Func<bool> SaveKeyDown = DesktopKeys.F5Down;
+        internal Func<bool> LoadKeyDown = DesktopKeys.F9Down;
         internal Func<float> UnscaledTime = () => Time.unscaledTime;
 
         private NovelSaves _saves;
@@ -46,6 +46,9 @@ namespace NovelForge.UI
 
         public void QuickSave()
         {
+            // The key may come before any story has started: there is nothing to save yet.
+            if (_runner == null || _runner.Playback == null)
+                return;
             if (_saves == null || !_saves.Save(slotId))
                 return;
             if (savedText != null)
@@ -70,7 +73,14 @@ namespace NovelForge.UI
             Loaded?.Invoke();
         }
 
-        private void OnEnable() => RefreshLoadButton();
+        private void OnEnable()
+        {
+            RefreshLoadButton();
+            if (keyboard)
+                DesktopKeys.WarnIfUnavailable();
+        }
+
+        internal void OnDisable() => HideSavedText();
 
         private void OnDestroy()
         {
@@ -116,13 +126,5 @@ namespace NovelForge.UI
             if (quickLoadButton != null)
                 quickLoadButton.interactable = _saves != null && _saves.SlotExists(slotId);
         }
-
-#if ENABLE_LEGACY_INPUT_MANAGER
-        private static bool DefaultSaveKeyDown() => Input.GetKeyDown(KeyCode.F5);
-        private static bool DefaultLoadKeyDown() => Input.GetKeyDown(KeyCode.F9);
-#else
-        private static bool DefaultSaveKeyDown() => false;
-        private static bool DefaultLoadKeyDown() => false;
-#endif
     }
 }

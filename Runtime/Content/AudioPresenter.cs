@@ -20,6 +20,10 @@ namespace NovelForge.Runtime
 
         private AudioSource _activeMusicSource;
         private int _musicFadeGeneration;
+        // Bumped whenever the voices are stopped: a sound that was cut off leaves its voice to whoever has it now.
+        private int _sfxGeneration;
+        // The track whose crossfade ran to its end and that nothing has changed since; a fade cut short leaves it null.
+        private string _steadyTrack;
         // Fade level of each music source, 0..1; the source plays at level × MusicVolume.
         private float _levelA = 1f;
         private float _levelB = 1f;
@@ -53,8 +57,12 @@ namespace NovelForge.Runtime
             }
         }
 
+        // True when this track plays at full level with no fade under way, so it can be left alone.
+        internal bool IsSteadyOn(string trackId) => trackId != null && trackId == _steadyTrack;
+
         public IEnumerator PlayMusic(string trackId)
         {
+            _steadyTrack = null;
             if (library == null)
             {
                 Debug.LogError("NovelForge: AudioPresenter is missing library — skipping music.");
@@ -103,10 +111,12 @@ namespace NovelForge.Runtime
             from.Stop();
             SetLevel(from, 1f);
             _activeMusicSource = to;
+            _steadyTrack = trackId;
         }
 
         public IEnumerator StopMusic()
         {
+            _steadyTrack = null;
             if (musicSourceA == null || musicSourceB == null)
             {
                 Debug.LogError("NovelForge: AudioPresenter is missing musicSourceA/musicSourceB — skipping music stop.");
@@ -152,6 +162,7 @@ namespace NovelForge.Runtime
                 yield break;
             }
 
+            int generation = _sfxGeneration;
             var source = AcquireSfxVoice();
             source.clip = clip;
             source.volume = _sfxVolume;
@@ -162,14 +173,18 @@ namespace NovelForge.Runtime
             {
                 elapsed += TimeSource.DeltaTime;
                 yield return null;
+                if (generation != _sfxGeneration)
+                    yield break;
             }
 
-            source.Stop();
+            if (source != null)
+                source.Stop();
             _busySfxSources.Remove(source);
         }
 
         public void ResetView()
         {
+            _steadyTrack = null;
             _musicFadeGeneration++;
             _activeMusicSource = null;
             foreach (var source in new[] { musicSourceA, musicSourceB })
@@ -180,8 +195,18 @@ namespace NovelForge.Runtime
                 source.clip = null;
                 SetLevel(source, 1f);
             }
+            StopSfx();
+        }
+
+        // Silences every sound effect and frees its voice; the music goes on.
+        internal void StopSfx()
+        {
+            _sfxGeneration++;
             foreach (var voice in _sfxPool)
-                voice.Stop();
+            {
+                if (voice != null)
+                    voice.Stop();
+            }
             _busySfxSources.Clear();
         }
 
@@ -204,6 +229,7 @@ namespace NovelForge.Runtime
 
         private AudioSource AcquireSfxVoice()
         {
+            _sfxPool.RemoveAll(voice => voice == null);
             foreach (var source in _sfxPool)
             {
                 if (!_busySfxSources.Contains(source))
@@ -223,11 +249,6 @@ namespace NovelForge.Runtime
             return voice;
         }
 
-        private void OnDisable()
-        {
-            foreach (var source in _sfxPool)
-                source.Stop();
-            _busySfxSources.Clear();
-        }
+        internal void OnDisable() => StopSfx();
     }
 }

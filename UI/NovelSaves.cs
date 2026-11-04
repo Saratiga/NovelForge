@@ -86,7 +86,9 @@ namespace NovelForge.UI
 
         /// <summary>
         /// The slot of this story saved last; slots without a date (saved before 0.4.0) come after dated ones, and
-        /// slots that do not read or belong to another story are skipped. Null when there is none.
+        /// slots that do not read, belong to another story or point at a place the story no longer has are skipped.
+        /// A save made before a script edit counts: a load reports <see cref="SaveLoadStatus.ScriptChanged"/>.
+        /// Null when there is none.
         /// </summary>
         public string LatestSlot(IEnumerable<string> slotIds)
         {
@@ -96,8 +98,9 @@ namespace NovelForge.UI
             {
                 if (!_storage.SlotExists(slotId))
                     continue;
-                SaveLoadResult stored = _storage.Load(slotId);
-                if (stored.Status != SaveLoadStatus.Success || stored.Data == null || stored.Data.ScriptId != _scriptId)
+                SaveLoadResult stored = Peek(slotId);
+                bool loadable = stored.Status == SaveLoadStatus.Success || stored.Status == SaveLoadStatus.ScriptChanged;
+                if (!loadable || stored.Data == null)
                     continue;
                 DateTime? date = stored.Data.SavedAtUtc;
                 bool newer = latest == null || (date != null && (latestDate == null || date > latestDate));
