@@ -44,11 +44,20 @@ namespace NovelForge.Editor
                 Debug.LogError("NovelForge: the scene was not built — " + problem);
                 return null;
             }
+            if (setup.ContentRoot == null)
+            {
+                Debug.LogError($"NovelForge: the scene was not built — setup '{setup.name}' is not saved as an asset, so its scene has no place.");
+                return null;
+            }
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             BuiltScene built = BuildIntoActiveScene(setup);
             string path = ScenePathFor(AssetDatabase.GetAssetPath(setup), setup.scenePath);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            EditorSceneManager.SaveScene(scene, path);
+            if (!EditorSceneManager.SaveScene(scene, path))
+            {
+                Debug.LogError($"NovelForge: the scene could not be saved to '{path}'.");
+                return null;
+            }
             EditorBuildSettings.scenes = WithScene(EditorBuildSettings.scenes, path);
             AssetDatabase.SaveAssets();
             return built;
@@ -76,6 +85,13 @@ namespace NovelForge.Editor
                 return $"setup '{setup.name}' has no story.";
             if (setup.theme == null)
                 return $"setup '{setup.name}' has no theme.";
+            if (setup.endings == null)
+                return $"setup '{setup.name}' has no endings list; an empty one means no endings screen.";
+            if (setup.manualSlots < 1)
+                return $"setup '{setup.name}' needs manualSlots of at least 1.";
+            string path = setup.scenePath ?? string.Empty;
+            if (!path.EndsWith(".unity", StringComparison.Ordinal) || Path.IsPathRooted(path) || path.Contains(".."))
+                return $"setup '{setup.name}' needs a scenePath ending in .unity inside its folder, not '{path}'.";
             return null;
         }
 
@@ -252,12 +268,17 @@ namespace NovelForge.Editor
             return canvas;
         }
 
+        // By name, so panels from several extensions come in the same order on every build.
+        internal static IReadOnlyList<Type> ExtensionTypes() =>
+            TypeCache.GetTypesDerivedFrom<INovelSceneExtension>()
+                .Where(type => !type.IsAbstract && !type.ContainsGenericParameters)
+                .OrderBy(type => type.FullName, StringComparer.Ordinal)
+                .ToList();
+
         private static void RunExtensions(BuiltScene built)
         {
-            foreach (Type type in TypeCache.GetTypesDerivedFrom<INovelSceneExtension>())
+            foreach (Type type in ExtensionTypes())
             {
-                if (type.IsAbstract || type.GetConstructor(Type.EmptyTypes) == null && !type.IsNestedPrivate)
-                    continue;
                 try
                 {
                     ((INovelSceneExtension)Activator.CreateInstance(type, true)).Extend(built);

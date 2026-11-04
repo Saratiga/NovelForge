@@ -90,6 +90,140 @@ namespace NovelForge.Editor.Tests
 
         private static string TextOf(Transform t) => t.GetComponentInChildren<TMP_Text>(true).text;
 
+        // A top-level extension need not have a public constructor.
+        internal class InternalConstructorExtension : INovelSceneExtension
+        {
+            public static int Runs;
+
+            internal InternalConstructorExtension()
+            {
+            }
+
+            public void Extend(BuiltScene scene) => Runs++;
+        }
+
+        internal abstract class AbstractExtension : INovelSceneExtension
+        {
+            public abstract void Extend(BuiltScene scene);
+        }
+
+        internal class GenericExtension<T> : INovelSceneExtension
+        {
+            public void Extend(BuiltScene scene)
+            {
+            }
+        }
+
+        [Test]
+        public void ExtensionTypes_AreConcreteAndInAStableOrder()
+        {
+            var types = NovelSceneBuilder.ExtensionTypes();
+
+            Assert.That(types, Has.Member(typeof(InternalConstructorExtension)));
+            Assert.That(types, Has.No.Member(typeof(AbstractExtension)));
+            Assert.That(types, Has.No.Member(typeof(GenericExtension<>)));
+            Assert.That(types.Select(t => t.FullName).ToList(), Is.EqualTo(types.Select(t => t.FullName).OrderBy(n => n, System.StringComparer.Ordinal).ToList()));
+        }
+
+        [Test]
+        public void Extension_WithoutAPublicConstructor_Runs()
+        {
+            InternalConstructorExtension.Runs = 0;
+
+            Build();
+
+            Assert.That(InternalConstructorExtension.Runs, Is.EqualTo(1));
+        }
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        public void Validate_RefusesNoManualSlots(int slots)
+        {
+            _setup.manualSlots = slots;
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("manualSlots"));
+        }
+
+        [TestCase("")]
+        [TestCase("C:/Elsewhere/Main.unity")]
+        [TestCase("/Main.unity")]
+        [TestCase("../Main.unity")]
+        [TestCase("Scenes/Main")]
+        public void Validate_RefusesABadScenePath(string path)
+        {
+            _setup.scenePath = path;
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("scenePath"));
+        }
+
+        [Test]
+        public void Validate_RefusesNoEndingsList()
+        {
+            _setup.endings = null;
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("endings"));
+        }
+
+        [Test]
+        public void Build_UnsavedSetup_LeavesTheOpenSceneAlone()
+        {
+            Scene before = SceneManager.GetActiveScene();
+            var marker = new GameObject("StillHere");
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("not saved as an asset"));
+
+            Assert.That(NovelSceneBuilder.Build(_setup), Is.Null);
+
+            Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(before));
+            Assert.That(marker != null, Is.True);
+        }
+
+        [Test]
+        public void Wiring_ConnectsTheRightButtons()
+        {
+            NovelFlow flow = Build().Flow;
+
+            Assert.That(flow.newGameButton.name, Is.EqualTo("NewGameButton"));
+            Assert.That(flow.continueButton.name, Is.EqualTo("ContinueButton"));
+            Assert.That(flow.loadGameButton.name, Is.EqualTo("LoadGameButton"));
+            Assert.That(flow.exitButton.name, Is.EqualTo("ExitButton"));
+            Assert.That(flow.menuButton.name, Is.EqualTo("MenuButton"));
+            Assert.That(flow.hideUiButton.name, Is.EqualTo("HideUiButton"));
+            Assert.That(flow.revealArea.name, Is.EqualTo("RevealArea"));
+            Assert.That(flow.menuSaveButton.name, Is.EqualTo("SaveButton"));
+            Assert.That(flow.menuLoadButton.name, Is.EqualTo("LoadButton"));
+            Assert.That(flow.menuTitleButton.name, Is.EqualTo("TitleButton"));
+            Assert.That(flow.menuSaveButton.transform.IsChildOf(flow.menuPanel.transform), Is.True);
+            Assert.That(flow.menuPanel.closeButton.transform.IsChildOf(flow.menuPanel.transform), Is.True);
+            Assert.That(flow.settingsPanel.GetComponent<SettingsView>(), Is.EqualTo(flow.settingsView));
+            Assert.That(flow.saveLoadPanel.GetComponent<SaveLoadView>(), Is.EqualTo(flow.saveLoadView));
+            Assert.That(flow.openers.Count(o => o.panel == flow.settingsPanel), Is.EqualTo(2), "from the title and from the menu");
+        }
+
+        // Later siblings draw and take clicks first.
+        [Test]
+        public void SiblingOrder_KeepsWhatCoversWhat()
+        {
+            BuiltScene built = Build();
+            int Index(string name) => Find(built, name).GetSiblingIndex();
+
+            Assert.That(Index("ReadingControls"), Is.GreaterThan(Index("Choices")), "the blocker must not cover the reading controls");
+            Assert.That(Index("History"), Is.EqualTo(Find(built, "History").parent.childCount - 1), "history covers the rest of the chrome");
+            Assert.That(Index("RevealArea"), Is.GreaterThan(Index("Chrome")));
+            Assert.That(Index("Chrome"), Is.GreaterThan(Index("AdvanceArea")));
+            Assert.That(Index("Panels"), Is.GreaterThan(Index("Title")));
+            Assert.That(Index("Title"), Is.GreaterThan(Index("SafeArea")));
+            Assert.That(Index("Options"), Is.GreaterThan(Index("ChoiceBlocker")));
+        }
+
+        [Test]
+        public void KeyboardSubmit_BelongsToTheStory()
+        {
+            BuiltScene built = Build();
+
+            foreach (string name in new[] { "AutoToggle", "SkipToggle", "HistoryButton", "QuickSaveButton", "QuickLoadButton", "TextSpeedSlider" })
+                Assert.That(Find(built, name).GetComponent<Selectable>().navigation.mode, Is.EqualTo(Navigation.Mode.None), name);
+        }
+
         [Test]
         public void Build_WiresEveryFlowField()
         {
