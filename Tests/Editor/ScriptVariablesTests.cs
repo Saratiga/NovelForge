@@ -55,5 +55,17 @@ namespace NovelForge.Editor.Tests
         {
             Assert.IsFalse(ScriptCompiler.TryParseLiteral("abc", out _));
         }
+
+        [Test]
+        public void Cached_ScansOncePerText()
+        {
+            var cached = new ScriptVariables.Cached();
+
+            var first = cached.Find("set n = 1\n");
+
+            Assert.That(cached.Find("set n = 1\n"), Is.SameAs(first));
+            Assert.That(cached.Find("set m = 1\n"), Is.Not.SameAs(first));
+            Assert.That(cached.Find("set m = 1\n")[0].Name, Is.EqualTo("m"));
+        }
     }
 }

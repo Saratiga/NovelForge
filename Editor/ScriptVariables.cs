@@ -9,6 +9,23 @@ namespace NovelForge.Editor
     {
         // In first-seen order. A name given literals of different types keeps the first type; a literal that does
         // not parse says nothing about the type, so the name waits for the next one.
+        // Remembers the last scan, for a window that asks on every Layout.
+        internal sealed class Cached
+        {
+            private string _source;
+            private IReadOnlyList<(string Name, Type Type)> _found;
+
+            public IReadOnlyList<(string Name, Type Type)> Find(string source)
+            {
+                if (_found == null || source != _source)
+                {
+                    _source = source;
+                    _found = ScriptVariables.Find(source);
+                }
+                return _found;
+            }
+        }
+
         public static IReadOnlyList<(string Name, Type Type)> Find(string source)
         {
             var found = new List<(string Name, Type Type)>();

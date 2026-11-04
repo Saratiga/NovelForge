@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -33,7 +34,19 @@ namespace NovelForge.Runtime
                     return null;
                 // Parsed first, so a file that is not JSON fails as a whole while one bad value costs only its own key.
                 JObject stored = JObject.Parse(File.ReadAllText(FilePath));
-                return stored.ToObject<SettingsData>(JsonSerializer.Create(new JsonSerializerSettings { Error = SkipBadKey }));
+                var badKeys = new List<string>();
+                SettingsData data = stored.ToObject<SettingsData>(JsonSerializer.Create(new JsonSerializerSettings
+                {
+                    Error = (_, e) =>
+                    {
+                        if (!badKeys.Contains(e.ErrorContext.Path))
+                            badKeys.Add(e.ErrorContext.Path);
+                        e.ErrorContext.Handled = true;
+                    },
+                }));
+                if (badKeys.Count > 0)
+                    Debug.LogWarning($"NovelForge: using defaults for {string.Join(", ", badKeys)} in '{FilePath}'.");
+                return data;
             }
             // Any failure at this file boundary only costs the settings, which fall back to their defaults.
             catch (Exception e)
@@ -41,12 +54,6 @@ namespace NovelForge.Runtime
                 Debug.LogWarning($"NovelForge: could not read '{FilePath}', using default settings — {e.Message}");
                 return null;
             }
-        }
-
-        private void SkipBadKey(object sender, Newtonsoft.Json.Serialization.ErrorEventArgs e)
-        {
-            Debug.LogWarning($"NovelForge: ignoring '{e.ErrorContext.Path}' in '{FilePath}' — {e.ErrorContext.Error.Message}");
-            e.ErrorContext.Handled = true;
         }
 
         public void Save(SettingsData data)

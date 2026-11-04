@@ -24,6 +24,13 @@ namespace NovelForge.Editor
         [SerializeField] private string _text = string.Empty;
         [SerializeField] private bool _isDirty;
         [SerializeField] private bool _previewMode;
+        // What the file held when this window last read or wrote it; anything else on disk is someone else's edit.
+        [SerializeField] private string _fileText;
+        // Someone else edited the file while this window has unsaved text; nothing is saved until the author chooses.
+        [SerializeField] private bool _fileConflict;
+        [System.NonSerialized] private System.DateTime _checkedWriteTime;
+        [System.NonSerialized] private bool _showFileConflict;
+        [System.NonSerialized] private bool _releaseTextArea;
         // The quick checks' results for _checkedText; a walk's results replace them until the next edit.
         // A domain reload would keep these strings while the issues and layout they describe reset to empty.
         [System.NonSerialized] private string _checkedText;
@@ -72,6 +79,7 @@ namespace NovelForge.Editor
             var window = CreateInstance<NovelScriptEditorWindow>();
             window._assetPath = assetPath;
             window._text = File.ReadAllText(assetPath);
+            window._fileText = window._text;
             window._isDirty = false;
             window._previewMode = false;
             window.UpdateTitle();
@@ -98,6 +106,76 @@ namespace NovelForge.Editor
         {
             if (UpdateIssues(EditorApplication.timeSinceStartup))
                 Repaint();
+            if (!string.IsNullOrEmpty(_assetPath) && File.GetLastWriteTimeUtc(_assetPath) != _checkedWriteTime)
+                CheckFile();
+        }
+
+        internal string Text => _text;
+        internal bool IsDirty => _isDirty;
+        internal bool HasFileConflict => _fileConflict;
+
+        // Takes in an edit made outside this window. Over unsaved text it only raises the conflict: both versions stay.
+        internal void CheckFile()
+        {
+            if (string.IsNullOrEmpty(_assetPath) || !File.Exists(_assetPath))
+                return;
+            _checkedWriteTime = File.GetLastWriteTimeUtc(_assetPath);
+            string onDisk = File.ReadAllText(_assetPath);
+            _fileText ??= onDisk;
+            if (onDisk == _fileText)
+                SetFileConflict(false);
+            else if (!_isDirty || onDisk == _text)
+                ReplaceText(onDisk);
+            else
+                SetFileConflict(true);
+        }
+
+        internal void TakeFile()
+        {
+            if (!string.IsNullOrEmpty(_assetPath) && File.Exists(_assetPath))
+                ReplaceText(File.ReadAllText(_assetPath));
+        }
+
+        internal void KeepMine()
+        {
+            _fileText = File.ReadAllText(_assetPath);
+            SetFileConflict(false);
+            SaveIfDirty();
+        }
+
+        // Unity asks about these when the author closes the window during a conflict.
+        public override void SaveChanges()
+        {
+            KeepMine();
+            base.SaveChanges();
+        }
+
+        public override void DiscardChanges()
+        {
+            TakeFile();
+            base.DiscardChanges();
+        }
+
+        private void SetFileConflict(bool conflict)
+        {
+            _fileConflict = conflict;
+            hasUnsavedChanges = conflict;
+            saveChangesMessage = "The file changed on disk while this window has unsaved text. Save the text from the window over it?";
+            Repaint();
+        }
+
+        private void ReplaceText(string onDisk)
+        {
+            _text = onDisk;
+            _fileText = onDisk;
+            _isDirty = false;
+            _checkedText = null;
+            _branchIssues = null;
+            _lastEditTime = double.NegativeInfinity;
+            // The text area edits its own copy while it has focus and would hand the old text back.
+            _releaseTextArea = true;
+            SetFileConflict(false);
+            UpdateTitle();
         }
 
         // A profile may have been made or changed, and with it the limits and the libraries.
@@ -170,6 +248,15 @@ namespace NovelForge.Editor
 
         private void OnGUI()
         {
+            if (Event.current.type == EventType.Layout)
+            {
+                _showFileConflict = _fileConflict;
+                if (_releaseTextArea)
+                {
+                    _releaseTextArea = false;
+                    GUI.FocusControl(null);
+                }
+            }
             HandleKeyboardShortcuts();
             if (Event.current.type == EventType.MouseMove)
                 Repaint();
@@ -184,6 +271,9 @@ namespace NovelForge.Editor
                 }
                 _previewMode = GUILayout.Toggle(_previewMode, "Preview", EditorStyles.toolbarButton, GUILayout.Width(70));
             }
+
+            if (_showFileConflict)
+                DrawFileConflict();
 
             _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
             if (_previewMode)
@@ -210,6 +300,24 @@ namespace NovelForge.Editor
                 SetCaretPosition(_pendingCaret);
                 _pendingCaret = -1;
                 Repaint();
+            }
+        }
+
+        private void DrawFileConflict()
+        {
+            EditorGUILayout.HelpBox("The file changed on disk, and this window has unsaved text. Nothing is saved until you choose.", MessageType.Warning);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Use the file"))
+                {
+                    TakeFile();
+                    GUIUtility.ExitGUI();
+                }
+                if (GUILayout.Button("Keep my text"))
+                {
+                    KeepMine();
+                    GUIUtility.ExitGUI();
+                }
             }
         }
 
@@ -270,7 +378,12 @@ namespace NovelForge.Editor
             {
                 GUILayout.Space(gutterWidth);
                 GUI.SetNextControlName(TextAreaControlName);
+                bool mouseDown = Event.current.type == EventType.MouseDown;
                 string newText = EditorGUILayout.TextArea(_text, GUILayout.ExpandHeight(true));
+                // A first click puts the caret under the mouse, then Unity selects everything on mouse up, so typing
+                // would replace the whole script. Without the field (a renamed internal) it only selects as before.
+                if (mouseDown)
+                    SelectAllOnMouseUpField?.SetValue(null, false);
                 if (newText != _text)
                     EditText(newText, EditorApplication.timeSinceStartup);
             }
@@ -501,12 +614,21 @@ namespace NovelForge.Editor
             return typeof(EditorGUI).GetField("s_RecycledEditorInternal", flags) ?? typeof(EditorGUI).GetField("s_RecycledEditor", flags);
         }
 
-        private void SaveIfDirty()
+        internal static FieldInfo SelectAllOnMouseUpField { get; } =
+            typeof(EditorGUI).GetField("s_SelectAllOnMouseUp", BindingFlags.NonPublic | BindingFlags.Static);
+
+        internal void SaveIfDirty()
         {
             if (!_isDirty || string.IsNullOrEmpty(_assetPath))
                 return;
 
+            CheckFile();
+            if (_fileConflict || !_isDirty)
+                return;
+
             File.WriteAllText(_assetPath, _text);
+            _fileText = _text;
+            _checkedWriteTime = File.GetLastWriteTimeUtc(_assetPath);
             AssetDatabase.ImportAsset(_assetPath, ImportAssetOptions.ForceUpdate);
             _isDirty = false;
             UpdateTitle();

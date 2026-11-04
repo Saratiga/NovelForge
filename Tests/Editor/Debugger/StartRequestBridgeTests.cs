@@ -5,6 +5,7 @@ using NovelForge.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace NovelForge.Editor.Tests
 {
@@ -189,6 +190,54 @@ namespace NovelForge.Editor.Tests
         {
             CollectionAssert.AreEqual(new[] { "Late_Scene", "scene2" },
                 StoryDebuggerWindow.FilterLabels(new[] { "intro", "Late_Scene", "scene2" }, "SCENE"));
+        }
+
+        [Test]
+        public void Take_ABrokenStoredRequest_IsNoRequest()
+        {
+            SessionState.SetString("NovelForge.StartRequest", "{not json");
+
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("^NovelForge: .*start request"));
+            Assert.That(StartRequestBridge.Take(), Is.Null);
+        }
+
+        [Test]
+        public void Take_AStoredNull_IsNoRequest()
+        {
+            SessionState.SetString("NovelForge.StartRequest", "null");
+
+            Assert.That(StartRequestBridge.Take(), Is.Null);
+        }
+
+        [Test]
+        public void Store_AScriptThatIsNoAsset_IsRefused()
+        {
+            var scriptInMemory = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            var request = new StoryStartRequest { Script = scriptInMemory, Position = new ScriptPosition { Label = "sub" } };
+
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("^NovelForge: .*not an asset"));
+            Assert.That(StartRequestBridge.Store(request), Is.False);
+
+            Assert.That(StartRequestBridge.Take(), Is.Null);
+            Object.DestroyImmediate(scriptInMemory);
+        }
+
+        [Test]
+        public void MissingRunnerWarning_FollowsTheOpenScene()
+        {
+            Assert.That(StartRequestBridge.MissingRunnerWarning(), Is.Not.Null.And.Contain("NovelRunner"));
+
+            var go = new GameObject("Runner");
+            go.AddComponent<NovelForge.UI.NovelRunner>();
+            go.SetActive(false);
+            try
+            {
+                Assert.That(StartRequestBridge.MissingRunnerWarning(), Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
     }
 }

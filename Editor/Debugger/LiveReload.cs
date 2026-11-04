@@ -18,6 +18,16 @@ namespace NovelForge.Editor
             set => EditorPrefs.SetBool(EnabledKey, value);
         }
 
+        // With domain reload off, a result would otherwise carry over into the next Play.
+        [InitializeOnLoadMethod]
+        private static void ForgetOnLeavingPlayMode() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
+
+        internal static void OnPlayModeChanged(PlayModeStateChange change)
+        {
+            if (change == PlayModeStateChange.EnteredEditMode)
+                LastResult = null;
+        }
+
         // What the last applied edit did, for the Story Debugger; null until one was applied.
         public static StoryReloadResult? LastResult { get; set; }
 

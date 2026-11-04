@@ -40,6 +40,17 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Settings_SeveralBadKeys_LogOneLine()
+        {
+            File.WriteAllText(InDirectory(JsonSettingsStorage.FileName), "{\"TextSpeed\":\"fast\",\"AutoSpeed\":\"slow\"}");
+
+            LogAssert.Expect(LogType.Warning, new Regex("NovelForge: .*TextSpeed.*AutoSpeed"));
+            new JsonSettingsStorage(_directory).Load();
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
         public void Settings_AFileThatIsNotJson_LoadsNothing()
         {
             File.WriteAllText(InDirectory(JsonSettingsStorage.FileName), "{not json");
@@ -99,7 +110,9 @@ namespace NovelForge.Runtime.Tests
             Assert.That(Directory.GetFiles(_directory), Has.Length.EqualTo(1));
         }
 
+        // Only Windows enforces the lock this test holds.
         [Test]
+        [Platform(Include = "Win")]
         public void Saves_ASlotThatCannotBeRead_IsIncompatibleWithoutThrowing()
         {
             var storage = new JsonSaveStorage(_directory);

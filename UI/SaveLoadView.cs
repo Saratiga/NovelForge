@@ -181,6 +181,7 @@ namespace NovelForge.UI
             }
             slot.thumbnail.texture = picture;
             // Only the picture goes: a game may keep a frame or a placeholder on or under this object.
+            slot.thumbnail.gameObject.SetActive(true);
             slot.thumbnail.enabled = picture != null;
         }
 

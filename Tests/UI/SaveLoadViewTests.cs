@@ -408,6 +408,22 @@ namespace NovelForge.UI.Tests
             Assert.AreEqual(SaveLoadView.Texts.English.scriptChanged, view.statusText.text);
         }
 
+        // A scene built with the thumbnail object switched off, as older scenes were, must still show the picture.
+        [Test]
+        public void AThumbnailObjectLeftInactive_IsSwitchedOnToShowThePicture()
+        {
+            NovelSaves saves = Saves(thumbnails: new FakeThumbnails { Bytes = Jpeg(320, 180) });
+            saves.Save("slot1");
+            SaveLoadView.SlotUI slot = CreateSlot("slot1", withExtras: true);
+            slot.thumbnail.gameObject.SetActive(false);
+            var view = CreateView(saves, slot);
+
+            view.ShowLoadMode();
+
+            Assert.IsTrue(view.slots[0].thumbnail.gameObject.activeSelf);
+            Assert.IsTrue(view.slots[0].thumbnail.enabled);
+        }
+
         [Test]
         public void AnEmptySlot_KeepsTheObjectsUnderItsThumbnail()
         {

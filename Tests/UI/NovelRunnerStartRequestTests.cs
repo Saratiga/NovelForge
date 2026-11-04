@@ -92,17 +92,36 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
-        public void AnotherScript_LogsOneErrorAndStartsFromTheBeginning()
+        public void AnotherScript_StartsFromTheBeginningAndLeavesTheRequestForItsRunner()
         {
+            NovelScriptAsset other = Asset(Story);
             NovelRunner.PendingStart = RequestAt("sub");
-            NovelRunner.PendingStart.Script = Asset(Story);
+            NovelRunner.PendingStart.Script = other;
 
-            LogAssert.Expect(LogType.Error, new Regex("^NovelForge: .*another script"));
+            LogAssert.Expect(LogType.Warning, new Regex("^NovelForge: .*another script"));
             _runner.Prepare();
 
             Assert.AreEqual(0, _runner.Playback.CurrentIndex);
-            Assert.IsFalse(_runner.HasStartRequest);
             Assert.IsFalse(_runner.Context.Variables.TryGet("n", out _));
+            Assert.IsTrue(_runner.HasStartRequest);
+
+            _runner.Prepare(other);
+
+            Assert.AreEqual(_runner.Playback.Script.Labels["sub"], _runner.Playback.CurrentIndex);
+            Assert.IsFalse(_runner.HasStartRequest);
+        }
+
+        [Test]
+        public void ALostPositionWithoutALabel_SaysWhereItWas()
+        {
+            StoryStartRequest request = RequestAt("sub");
+            request.Position = new ScriptPosition { Label = null, Offset = -1 };
+            NovelRunner.PendingStart = request;
+
+            LogAssert.Expect(LogType.Error, new Regex("^NovelForge: .*before the first label.*starting from the beginning"));
+            _runner.Prepare();
+
+            Assert.AreEqual(0, _runner.Playback.CurrentIndex);
         }
 
         [Test]

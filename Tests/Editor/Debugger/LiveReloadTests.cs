@@ -99,9 +99,23 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
-        public void Apply_ARunNotBegun_LeavesNoResult()
+        public void Apply_ARunNotBegun_TakesTheNewText()
         {
             NovelRunner runner = RunnerOn(_asset);
+            _asset.Source = "label a\n> edited\nend good\n";
+
+            LiveReload.Apply(new[] { runner }, _asset);
+
+            Assert.AreEqual(_asset.Source, runner.LoadedSource);
+            Assert.IsFalse(runner.IsRunning);
+        }
+
+        [Test]
+        public void Apply_ARunThatStopped_LeavesNoResult()
+        {
+            NovelRunner runner = RunnerOn(_asset);
+            runner.Begin();
+            runner.Stop();
             _asset.Source = "label a\n> edited\nend good\n";
 
             LiveReload.Apply(new[] { runner }, _asset);
@@ -121,6 +135,18 @@ namespace NovelForge.Editor.Tests
 
             Assert.AreEqual(StoryReloadStatus.CompileError, LiveReload.LastResult.Value.Status);
             Assert.AreEqual(1, LiveReload.LastResult.Value.Line);
+        }
+
+        [Test]
+        public void LeavingPlayMode_ForgetsTheLastResult()
+        {
+            LiveReload.LastResult = new StoryReloadResult(StoryReloadStatus.Reloaded, "done", 1);
+
+            LiveReload.OnPlayModeChanged(UnityEditor.PlayModeStateChange.ExitingPlayMode);
+            Assert.That(LiveReload.LastResult, Is.Not.Null);
+
+            LiveReload.OnPlayModeChanged(UnityEditor.PlayModeStateChange.EnteredEditMode);
+            Assert.That(LiveReload.LastResult, Is.Null);
         }
     }
 }

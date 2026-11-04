@@ -113,6 +113,8 @@ namespace NovelForge.UI
         /// </summary>
         public bool IsRunning { get; private set; }
 
+        // True once this Prepare's run has started; a run that ended or stopped cannot take edited text.
+        private bool _begun;
         private ReadLog _readLog;
         private NovelSettings _settings;
         private ISettingsStorage _settingsStorage;
@@ -127,6 +129,7 @@ namespace NovelForge.UI
             StopAllCoroutines();
             _fadeTime.Instant = false;
             IsRunning = false;
+            _begun = false;
             Context = null;
             Playback = null;
 
@@ -198,11 +201,12 @@ namespace NovelForge.UI
         /// <summary>
         /// Puts edited script text under the running story and continues at the same label and offset; the current
         /// command runs again. Variables, scene, ending, reading history and reading mode stay. Anything but
-        /// <see cref="StoryReloadStatus.Reloaded"/> leaves the running story untouched.
+        /// <see cref="StoryReloadStatus.Reloaded"/> leaves the running story untouched. A run prepared but not begun
+        /// takes the new text in the same way and still waits for <see cref="Begin"/>.
         /// </summary>
         public StoryReloadResult Reload(string source)
         {
-            if (!IsRunning)
+            if (Playback == null || (_begun && !IsRunning))
                 return new StoryReloadResult(StoryReloadStatus.NotRunning, null, 0);
 
             NovelScript compiled;
@@ -235,18 +239,24 @@ namespace NovelForge.UI
                 return new StoryReloadResult(StoryReloadStatus.PositionLost, message, 0);
             }
 
-            StopAllCoroutines();
-            bool keepMusic = audio != null && audio.IsSteadyOn(Context.Scene.Music);
-            ResetStage();
-            if (keepMusic)
-                audio.StopSfx();
-            else if (audio != null)
-                audio.ResetView();
+            bool running = IsRunning;
+            bool keepMusic = false;
+            if (running)
+            {
+                StopAllCoroutines();
+                keepMusic = audio != null && audio.IsSteadyOn(Context.Scene.Music);
+                ResetStage();
+                if (keepMusic)
+                    audio.StopSfx();
+                else if (audio != null)
+                    audio.ResetView();
+            }
 
             Playback = new PlaybackController(compiled, Context);
             Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = index, CallStack = stack });
             LoadedSource = source;
-            StartCoroutine(RunAndNotify(instantReplay: true, includeMusic: !keepMusic));
+            if (running)
+                StartCoroutine(RunAndNotify(instantReplay: true, includeMusic: !keepMusic));
 
             int line = compiled.LineOf(index);
             string where = position.Label == null ? "before the first label" : $"'{position.Label}'";
@@ -259,13 +269,14 @@ namespace NovelForge.UI
             StoryStartRequest request = PendingStart;
             if (request == null)
                 return;
-            PendingStart = null;
 
+            // Left in place: a runner on the requested script may still prepare.
             if (request.Script != target)
             {
-                Debug.LogError($"NovelForge: the start request is for another script than '{target.name}' — starting from the beginning.");
+                Debug.LogWarning($"NovelForge: the start request is for another script than '{target.name}' — this run starts from the beginning.");
                 return;
             }
+            PendingStart = null;
 
             ScriptPosition[] stack = request.CallStack ?? Array.Empty<ScriptPosition>();
             var stackIndices = new int[stack.Length];
@@ -278,7 +289,8 @@ namespace NovelForge.UI
             }
             if (!resolved)
             {
-                Debug.LogError($"NovelForge: the start request's label '{lost.Label}' is not in script '{target.name}' — starting from the beginning.");
+                string place = lost.Label == null ? $"place before the first label (offset {lost.Offset})" : $"label '{lost.Label}'";
+                Debug.LogError($"NovelForge: the start request's {place} is not in script '{target.name}' — starting from the beginning.");
                 return;
             }
 
@@ -377,6 +389,7 @@ namespace NovelForge.UI
         internal IEnumerator RunAndNotify(bool instantReplay = false, bool includeMusic = true)
         {
             IsRunning = true;
+            _begun = true;
             _fadeTime.Instant = instantReplay;
             yield return Context.Scene.Replay(Context, routine => StartCoroutine(routine), includeMusic);
             _fadeTime.Instant = false;

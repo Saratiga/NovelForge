@@ -86,19 +86,33 @@ namespace NovelForge.Editor
             };
         }
 
-        public static void Store(StoryStartRequest request) => Store(request, DateTime.UtcNow);
+        // Only a warning: the runner may come with a scene the open one loads.
+        internal static string MissingRunnerWarning() =>
+            UnityEngine.Object.FindAnyObjectByType<NovelRunner>(FindObjectsInactive.Include) != null
+                ? null
+                : "No NovelRunner in the open scene, so a start from a label applies only if a later scene brings one.";
 
-        internal static void Store(StoryStartRequest request, DateTime storedAtUtc)
+        public static bool Store(StoryStartRequest request) => Store(request, DateTime.UtcNow);
+
+        // Only an asset can be found again after the domain reload on entering Play Mode.
+        internal static bool Store(StoryStartRequest request, DateTime storedAtUtc)
         {
+            string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(request.Script));
+            if (string.IsNullOrEmpty(guid))
+            {
+                Debug.LogError($"NovelForge: script '{(request.Script != null ? request.Script.name : "none")}' is not an asset, so the story cannot start from a label.");
+                return false;
+            }
             SessionState.SetString(RequestKey, JsonConvert.SerializeObject(new Stored
             {
                 StoredAtUtc = storedAtUtc,
-                ScriptGuid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(request.Script)),
+                ScriptGuid = guid,
                 Position = request.Position,
                 CallStack = request.CallStack,
                 Variables = request.Variables,
                 Scene = request.Scene,
             }));
+            return true;
         }
 
         public static StoryStartRequest Take()
@@ -108,8 +122,17 @@ namespace NovelForge.Editor
             if (json.Length == 0)
                 return null;
 
-            Stored stored = JsonConvert.DeserializeObject<Stored>(json);
-            if (DateTime.UtcNow - stored.StoredAtUtc > MaxRequestAge)
+            Stored stored;
+            try
+            {
+                stored = JsonConvert.DeserializeObject<Stored>(json);
+            }
+            catch (JsonException e)
+            {
+                Debug.LogWarning($"NovelForge: ignoring a broken start request — {e.Message}");
+                return null;
+            }
+            if (stored == null || DateTime.UtcNow - stored.StoredAtUtc > MaxRequestAge)
                 return null;
             return new StoryStartRequest
             {
@@ -123,7 +146,11 @@ namespace NovelForge.Editor
 
         public static void Play(StoryStartRequest request)
         {
-            Store(request);
+            if (!Store(request))
+                return;
+            string warning = MissingRunnerWarning();
+            if (warning != null)
+                Debug.LogWarning($"NovelForge: {warning}");
             EditorApplication.isPlaying = true;
         }
 

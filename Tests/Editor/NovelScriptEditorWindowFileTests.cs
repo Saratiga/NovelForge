@@ -1,0 +1,180 @@
+using System.IO;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace NovelForge.Editor.Tests
+{
+    public class NovelScriptEditorWindowFileTests
+    {
+        private const string Folder = "Assets/Temp_ScriptEditorFileTests";
+        private const string ScriptPath = Folder + "/story.nfscript";
+        private const string Original = "label start\n> original\n";
+        private const string External = "label start\n> from outside\n";
+        private const string Mine = "label start\n> typed in the window\n";
+
+        private NovelScriptEditorWindow _window;
+
+        [SetUp]
+        public void SetUp()
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(ScriptPath, Original);
+            AssetDatabase.ImportAsset(ScriptPath, ImportAssetOptions.ForceSynchronousImport);
+            _window = NovelScriptEditorWindow.Open(ScriptPath);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_window != null)
+            {
+                _window.TakeFile();
+                _window.Close();
+            }
+            AssetDatabase.DeleteAsset(Folder);
+        }
+
+        [Test]
+        public void AnExternalEdit_WithNothingUnsaved_IsReadIntoTheWindow()
+        {
+            File.WriteAllText(ScriptPath, External);
+
+            _window.CheckFile();
+
+            Assert.That(_window.Text, Is.EqualTo(External));
+            Assert.That(_window.IsDirty, Is.False);
+            Assert.That(_window.HasFileConflict, Is.False);
+        }
+
+        [Test]
+        public void AnExternalEdit_OverUnsavedText_IsAConflictAndKeepsBoth()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+
+            _window.CheckFile();
+
+            Assert.That(_window.HasFileConflict, Is.True);
+            Assert.That(_window.Text, Is.EqualTo(Mine));
+            Assert.That(File.ReadAllText(ScriptPath), Is.EqualTo(External));
+        }
+
+        // The window saves itself when it loses focus; that must not wipe out the external edit.
+        [Test]
+        public void SavingOverAnExternalEdit_DoesNotWrite()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+
+            _window.SaveIfDirty();
+
+            Assert.That(File.ReadAllText(ScriptPath), Is.EqualTo(External));
+            Assert.That(_window.HasFileConflict, Is.True);
+            Assert.That(_window.IsDirty, Is.True);
+        }
+
+        [Test]
+        public void TakeFile_ReplacesTheWindowText()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+            _window.CheckFile();
+
+            _window.TakeFile();
+
+            Assert.That(_window.Text, Is.EqualTo(External));
+            Assert.That(_window.IsDirty, Is.False);
+            Assert.That(_window.HasFileConflict, Is.False);
+        }
+
+        [Test]
+        public void KeepMine_OverwritesTheFile()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+            _window.CheckFile();
+
+            _window.KeepMine();
+
+            Assert.That(File.ReadAllText(ScriptPath), Is.EqualTo(Mine));
+            Assert.That(_window.IsDirty, Is.False);
+            Assert.That(_window.HasFileConflict, Is.False);
+        }
+
+        [Test]
+        public void TheSameTextOnBothSides_IsNoConflict()
+        {
+            _window.EditText(External, 0);
+            File.WriteAllText(ScriptPath, External);
+
+            _window.CheckFile();
+
+            Assert.That(_window.HasFileConflict, Is.False);
+            Assert.That(_window.IsDirty, Is.False);
+        }
+
+        [Test]
+        public void TheFileGoingBackToWhatTheWindowKnew_EndsTheConflict()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+            _window.CheckFile();
+
+            File.WriteAllText(ScriptPath, Original);
+            _window.CheckFile();
+
+            Assert.That(_window.HasFileConflict, Is.False);
+            Assert.That(_window.IsDirty, Is.True);
+        }
+
+        [Test]
+        public void TheWindowsOwnSave_IsNotAnExternalEdit()
+        {
+            _window.EditText(Mine, 0);
+            _window.SaveIfDirty();
+
+            _window.CheckFile();
+
+            Assert.That(File.ReadAllText(ScriptPath), Is.EqualTo(Mine));
+            Assert.That(_window.Text, Is.EqualTo(Mine));
+            Assert.That(_window.HasFileConflict, Is.False);
+        }
+
+        [Test]
+        public void AnExternalEdit_AfterTheWindowsOwnSave_IsSeen()
+        {
+            _window.EditText(Mine, 0);
+            _window.SaveIfDirty();
+            File.WriteAllText(ScriptPath, External);
+
+            _window.CheckFile();
+
+            Assert.That(_window.Text, Is.EqualTo(External));
+        }
+
+        // Selecting all on the first click goes through this internal field; when Unity renames it the fix silently stops.
+        [Test]
+        public void TheSelectAllOnMouseUpFieldIsFound()
+        {
+            Assert.That(NovelScriptEditorWindow.SelectAllOnMouseUpField, Is.Not.Null);
+            Assert.That(NovelScriptEditorWindow.SelectAllOnMouseUpField.FieldType, Is.EqualTo(typeof(bool)));
+        }
+
+        [Test]
+        public void TheFirstClickInTheText_SelectsNothing()
+        {
+            _window.position = new Rect(100f, 100f, 800f, 500f);
+            _window.Focus();
+            _window.SendEvent(new Event { type = EventType.Layout });
+            var inside = new Vector2(80f, 60f);
+            _window.SendEvent(new Event { type = EventType.MouseDown, mousePosition = inside, button = 0, clickCount = 1 });
+            _window.SendEvent(new Event { type = EventType.MouseUp, mousePosition = inside, button = 0, clickCount = 1 });
+
+            var editor = (TextEditor)NovelScriptEditorWindow.RecycledEditorField.GetValue(null);
+            Assert.That(editor, Is.Not.Null);
+            Assert.That(editor.text, Is.EqualTo(Original), "the click must have reached the text area");
+            Assert.That(editor.hasSelection, Is.False);
+        }
+    }
+}

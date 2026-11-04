@@ -56,16 +56,60 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
-        public void NotBegun_ReturnsNotRunningAndChangesNothing()
+        public void NotPrepared_ReturnsNotRunning()
+        {
+            StoryReloadResult result = _runner.Reload("> new\nend x\n");
+
+            Assert.AreEqual(StoryReloadStatus.NotRunning, result.Status);
+        }
+
+        [Test]
+        public void PreparedButNotBegun_TakesTheNewTextWithoutStarting()
         {
             _runner.Prepare();
             PlaybackController before = _runner.Playback;
 
             StoryReloadResult result = _runner.Reload("> new\nend x\n");
 
+            Assert.AreEqual(StoryReloadStatus.Reloaded, result.Status);
+            Assert.AreNotSame(before, _runner.Playback);
+            Assert.AreEqual("> new\nend x\n", _runner.LoadedSource);
+            Assert.IsFalse(_runner.IsRunning);
+        }
+
+        [Test]
+        public void PreparedAndRestoredButNotBegun_KeepsItsPlace()
+        {
+            _runner.Prepare();
+            _runner.Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = _runner.Playback.Script.Labels["sub"], CallStack = new[] { 3 } });
+
+            StoryReloadResult result = _runner.Reload("> more\n" + Story);
+
+            Assert.AreEqual(StoryReloadStatus.Reloaded, result.Status);
+            Assert.AreEqual(_runner.Playback.Script.Labels["sub"], _runner.Playback.CurrentIndex);
+        }
+
+        [Test]
+        public void Stopped_ReturnsNotRunning()
+        {
+            BeginInsideTheSubroutine();
+            _runner.Stop();
+
+            StoryReloadResult result = _runner.Reload("> new\nend x\n");
+
             Assert.AreEqual(StoryReloadStatus.NotRunning, result.Status);
-            Assert.AreSame(before, _runner.Playback);
-            Assert.AreEqual(Story, _runner.LoadedSource);
+        }
+
+        [Test]
+        public void Finished_ReturnsNotRunning()
+        {
+            _runner.Prepare();
+            _runner.Context.Dialogue = new RecordingDialoguePresenter();
+            CoroutineTestUtil.RunToCompletion(_runner.RunAndNotify());
+
+            StoryReloadResult result = _runner.Reload("> new\nend x\n");
+
+            Assert.AreEqual(StoryReloadStatus.NotRunning, result.Status);
         }
 
         [Test]

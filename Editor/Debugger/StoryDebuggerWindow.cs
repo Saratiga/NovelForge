@@ -37,6 +37,7 @@ namespace NovelForge.Editor
         private MessageType _startMessageType;
         private bool _showFilter;
         private string[] _labels = Array.Empty<string>();
+        [NonSerialized] private readonly ScriptVariables.Cached _runningVariables = new();
         [NonSerialized] private string _compiledSource;
         [NonSerialized] private string _compileError;
         private string[] _allLabels = Array.Empty<string>();
@@ -212,7 +213,7 @@ namespace NovelForge.Editor
             _runner = _runners.Length == 0 ? null : _runners[Mathf.Min(_runnerIndex, _runners.Length - 1)];
             _state = StoryDebugState.Capture(_runner);
             _reloadResult = LiveReload.LastResult;
-            _runningKnown = ScriptVariables.Find(_state.Script != null ? _state.Script.Source : null);
+            _runningKnown = _runningVariables.Find(_state.Script != null ? _state.Script.Source : null);
         }
 
         private void DrawPlaying()
