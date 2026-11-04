@@ -153,6 +153,35 @@ namespace NovelForge.Editor.Tests
             Assert.That(_window.Text, Is.EqualTo(External));
         }
 
+        [Test]
+        public void KeepMine_WithTheFileDeleted_WritesTheFileAgain()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+            _window.CheckFile();
+            File.Delete(ScriptPath);
+
+            _window.KeepMine();
+
+            Assert.That(File.ReadAllText(ScriptPath), Is.EqualTo(Mine));
+            Assert.That(_window.HasFileConflict, Is.False);
+        }
+
+        [Test]
+        [Platform(Include = "Win")]
+        public void KeepMine_WithTheFileHeld_ThrowsNothingAndKeepsTheConflict()
+        {
+            _window.EditText(Mine, 0);
+            File.WriteAllText(ScriptPath, External);
+            _window.CheckFile();
+
+            using (new FileStream(ScriptPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.DoesNotThrow(() => _window.KeepMine());
+
+            Assert.That(_window.HasFileConflict, Is.True);
+            Assert.That(_window.Text, Is.EqualTo(Mine));
+        }
+
         // A conflict found only as the window closes has no panel left to choose on.
         [Test]
         public void ClosingWithAConflictFoundJustThen_KeepsTheTextInACopy()

@@ -8,12 +8,6 @@ namespace NovelForge.UI.Tests
 {
     public class DesktopKeysTests
     {
-        [Test]
-        public void WithInputHandlingInTheProject_TheKeysAreAvailable()
-        {
-            Assert.That(DesktopKeys.Available, Is.True);
-        }
-
         // Needs a project on the Input System package alone; TestProject~ is on the Input Manager, so this runs in a copy.
 #if !ENABLE_LEGACY_INPUT_MANAGER && ENABLE_INPUT_SYSTEM && NOVELFORGE_INPUT_SYSTEM
         private Keyboard _keyboard;

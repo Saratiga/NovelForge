@@ -58,7 +58,13 @@ namespace NovelForge.UI
             ShowValues();
         }
 
-        internal void OnEnable() => ShowValues();
+        // Only on opening: at Bind the game has yet to apply the stored mode, and the mode it started in must not replace it.
+        internal void OnEnable()
+        {
+            if (_settings != null && IsDesktop && ActualFullScreen() is bool actual)
+                _settings.FullScreen = actual;
+            ShowValues();
+        }
 
         internal void OnDisable() => _settings?.Save();
 
@@ -76,8 +82,6 @@ namespace NovelForge.UI
             if (autoSpeed != null) autoSpeed.SetValueWithoutNotify(_settings.AutoSpeed);
             if (musicVolume != null) musicVolume.SetValueWithoutNotify(_settings.MusicVolume);
             if (sfxVolume != null) sfxVolume.SetValueWithoutNotify(_settings.SfxVolume);
-            if (IsDesktop && ActualFullScreen() is bool actual)
-                _settings.FullScreen = actual;
             if (fullScreen != null) fullScreen.SetIsOnWithoutNotify(_settings.FullScreen);
             if (skipUnread != null) skipUnread.SetIsOnWithoutNotify(_settings.SkipUnread);
         }

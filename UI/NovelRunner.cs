@@ -39,7 +39,7 @@ namespace NovelForge.UI
                 return mine == null || PendingStart.Script == mine;
             }
         }
-        // One-shot, taken by the next Prepare that compiles. Static: the editor sets it before any runner wakes.
+        // One-shot, taken by the next Prepare of the requested script that compiles. Static: the editor sets it before any runner wakes.
         internal static StoryStartRequest PendingStart;
         public ReadingState Reading => Context?.Reading;
         // The ending the story reached through 'end'; null before that or when it ended without one.
@@ -234,7 +234,10 @@ namespace NovelForge.UI
             PlaybackSnapshot snapshot = Playback.CreateSnapshot();
             ScriptPosition position = current.ToPosition(snapshot.PointerIndex);
             var stack = new int[snapshot.CallStack.Length];
-            bool resolved = compiled.TryResolveExact(position, out int index);
+            // A run still waiting at the very top has no place to lose, even if the first label got another name.
+            bool atTheTop = !IsRunning && snapshot.PointerIndex == 0 && stack.Length == 0;
+            int index = 0;
+            bool resolved = atTheTop || compiled.TryResolveExact(position, out index);
             ScriptPosition lost = position;
             for (int i = 0; resolved && i < stack.Length; i++)
             {

@@ -246,11 +246,26 @@ namespace NovelForge.UI.Tests
             _settings.FullScreen = true;
             SettingsView view = FullView();
             view.ActualFullScreen = () => false;
-
             view.Bind(_settings);
+
+            view.OnEnable();
 
             Assert.That(view.fullScreen.isOn, Is.False);
             Assert.That(_settings.FullScreen, Is.False);
+        }
+
+        // A game binds at startup and then applies the stored mode; the mode the game happened to start in must not replace it.
+        [Test]
+        public void Binding_LeavesTheStoredScreenMode()
+        {
+            _settings.FullScreen = false;
+            SettingsView view = FullView();
+            view.ActualFullScreen = () => true;
+
+            view.Bind(_settings);
+
+            Assert.That(_settings.FullScreen, Is.False);
+            Assert.That(view.fullScreen.isOn, Is.False);
         }
 
         [Test]
@@ -259,8 +274,9 @@ namespace NovelForge.UI.Tests
             _settings.FullScreen = true;
             SettingsView view = FullView();
             view.ActualFullScreen = () => null;
-
             view.Bind(_settings);
+
+            view.OnEnable();
 
             Assert.That(view.fullScreen.isOn, Is.True);
         }
@@ -272,8 +288,9 @@ namespace NovelForge.UI.Tests
             _settings.FullScreen = true;
             SettingsView view = FullView();
             view.ActualFullScreen = () => false;
-
             view.Bind(_settings);
+
+            view.OnEnable();
 
             Assert.That(_settings.FullScreen, Is.True);
         }

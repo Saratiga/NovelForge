@@ -77,6 +77,20 @@ namespace NovelForge.UI.Tests
             Assert.IsFalse(_runner.IsRunning);
         }
 
+        // A game waits on its title with a run prepared at the top; renaming the first label loses nothing there.
+        [Test]
+        public void PreparedAtTheTop_TakesTheNewTextEvenWithTheFirstLabelRenamed()
+        {
+            _runner.Prepare();
+            _runner.Reload("label one\n> A\n");
+            Assert.AreEqual("label one\n> A\n", _runner.LoadedSource);
+
+            StoryReloadResult result = _runner.Reload("label renamed\n> A\n");
+
+            Assert.AreEqual(StoryReloadStatus.Reloaded, result.Status);
+            Assert.AreEqual(0, _runner.Playback.CurrentIndex);
+        }
+
         [Test]
         public void PreparedAndRestoredButNotBegun_KeepsItsPlace()
         {

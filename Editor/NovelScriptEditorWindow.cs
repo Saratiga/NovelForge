@@ -124,22 +124,12 @@ namespace NovelForge.Editor
             if (string.IsNullOrEmpty(_assetPath))
                 return;
             System.DateTime writeTime = File.GetLastWriteTimeUtc(_assetPath);
-            string onDisk;
-            try
-            {
-                if (!File.Exists(_assetPath))
-                {
-                    _checkedWriteTime = writeTime;
-                    return;
-                }
-                onDisk = File.ReadAllText(_assetPath);
-            }
-            // Another program is holding the file; the write time stays unseen, so the next check tries again.
-            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
-            {
+            // While another program holds the file the write time stays unseen, so the next check tries again.
+            if (!TryReadFile(out string onDisk))
                 return;
-            }
             _checkedWriteTime = writeTime;
+            if (onDisk == null)
+                return;
             _fileText ??= onDisk;
             if (onDisk == _fileText)
                 SetFileConflict(false);
@@ -151,15 +141,38 @@ namespace NovelForge.Editor
 
         internal void TakeFile()
         {
-            if (!string.IsNullOrEmpty(_assetPath) && File.Exists(_assetPath))
-                ReplaceText(File.ReadAllText(_assetPath));
+            if (TryReadFile(out string onDisk) && onDisk != null)
+                ReplaceText(onDisk);
+            else
+                ShowNotification(new GUIContent("The file cannot be read"));
         }
 
         internal void KeepMine()
         {
-            _fileText = File.ReadAllText(_assetPath);
+            if (!TryReadFile(out string onDisk))
+            {
+                ShowNotification(new GUIContent("The file cannot be read"));
+                return;
+            }
+            _fileText = onDisk ?? _text;
             SetFileConflict(false);
             SaveIfDirty();
+        }
+
+        // False while another program holds the file; a missing file reads as null.
+        private bool TryReadFile(out string text)
+        {
+            text = null;
+            try
+            {
+                if (!string.IsNullOrEmpty(_assetPath) && File.Exists(_assetPath))
+                    text = File.ReadAllText(_assetPath);
+                return true;
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                return false;
+            }
         }
 
         // Unity asks about these when the author closes the window during a conflict.

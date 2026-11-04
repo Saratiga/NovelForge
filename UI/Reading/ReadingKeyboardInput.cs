@@ -77,15 +77,5 @@ namespace NovelForge.UI
             if ((escapeClosesHistory && EscapeDown()) || (wheel < 0f && _wasAtBottom && history.AtBottom))
                 history.Close();
         }
-
-#if ENABLE_LEGACY_INPUT_MANAGER
-        private static bool DefaultCtrlHeld() => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-        private static bool DefaultEscapeDown() => Input.GetKeyDown(KeyCode.Escape);
-        private static float DefaultWheel() => Input.mouseScrollDelta.y;
-#else
-        private static bool DefaultCtrlHeld() => false;
-        private static bool DefaultEscapeDown() => false;
-        private static float DefaultWheel() => 0f;
-#endif
     }
 }

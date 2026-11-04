@@ -173,8 +173,8 @@ CG и останавливает музыку. Поэтому следующая
 - `SaveLoadView` — сетка именованных слотов в режиме сохранения или загрузки
   (`ShowSaveMode()`/`ShowLoadMode()`), подключается через `Initialize(NovelSaves)`. У слота
   (`SlotUI`) кроме `button` и `label` есть необязательные `date` (`TMP_Text`, дата в
-  местном времени по формату `texts.dateFormat`), `thumbnail` (`RawImage`, прячется у
-  пустого слота) и `loadOnly` — слот только для загрузки, в режиме сохранения неактивен
+  местном времени по формату `texts.dateFormat`), `thumbnail` (`RawImage`; у пустого слота гаснет только картинка,
+  сам объект и его дети остаются) и `loadOnly` — слот только для загрузки, в режиме сохранения неактивен
   (для `auto` и `quick`). Надписи — поле `texts` (`SaveLoadView.Texts`: `empty`, `occupied`,
   `notFound`, `incompatible`, `scriptMismatch`, `scriptChanged`, `saveFailed`, `autoSlot`, `quickSlot`,
   `dateFormat`); по умолчанию английские, пустое поле тоже показывается по-английски.
@@ -259,14 +259,14 @@ JPEG шириной 320 и высотой по пропорциям экрана
 | `TextSpeed` | 0..1 | 0.5 | `secondsPerCharacter = 0.04 × (1 − v)`; 1 — строка сразу целиком |
 | `AutoSpeed` | 0..1 | 0.5 | `autoDelaySeconds = 2 × (1 − v)`, `autoSecondsPerCharacter = 0.08 × (1 − v)` |
 | `MusicVolume`, `SfxVolume` | 0..1 | 1 | `AudioPresenter.MusicVolume`/`SfxVolume`, слышно сразу и посреди перехода |
-| `FullScreen` | bool | true | только сборки для ПК, через `ScreenModeSetting.Apply` |
+| `FullScreen` | bool | режим, в котором запущена игра, пока нет файла | только сборки для ПК, через `ScreenModeSetting.Apply`; при открытии панели `SettingsView` показывает и запоминает фактический режим (Alt+Enter) |
 | `SkipUnread` | bool | false | `Reading.SkipUnread` каждого запуска |
 
 Значения по умолчанию дают прежние числа окна диалога. Настройки заменяют скорости,
 выставленные в инспекторе `DialogueBoxView`: раннер применяет их при каждом изменении и в
 каждом `Prepare()`. Полный экран раннер не трогает: его применяют `SettingsView` и игра при
 старте (`ScreenModeSetting.Apply(runner.Settings.FullScreen)`). Сохраняйте настройки через
-`Settings.Save()`; `SettingsView` делает это сам при закрытии панели и сворачивании.
+`Settings.Save()`; `SettingsView` делает это сам при закрытии панели и сворачивании. Файл пишется, только если что-то изменилось.
 
 `SettingsView` — панель настроек: ползунки `textSpeed`, `autoSpeed`, `musicVolume`,
 `sfxVolume` (диапазон 0..1 вид выставляет сам) и переключатели `fullScreen` (вне ПК
@@ -422,7 +422,7 @@ Assert.That(report.Endings.Keys, Is.EquivalentTo(new[] { "good", "bad" }));
 закрытия редактора, кнопка **Reset to the values on the way** их сбрасывает. Если метка недостижима, окно предупредит:
 сцена и стек будут пустыми, запуск не блокируется.
 
-Запрос на старт применяет следующий `Prepare`. Чтобы пройти мимо титульного экрана, добавьте в игру одну строку там, где он
+Запрос на старт применяет следующий `Prepare` этого скрипта; раннер на другом скрипте начинает с начала и пишет предупреждение. Чтобы пройти мимо титульного экрана, добавьте в игру одну строку там, где он
 показывается:
 
 ```csharp
