@@ -98,6 +98,27 @@ namespace NovelForge.Editor.Tests
             Assert.That(LineIdStamper.Stamp("label a\n> bob@example.com\n"), Is.EqualTo("label a\n> bob@example.com @a_1\n"));
         }
 
+        [TestCase("vera: Hello #left")]
+        [TestCase("vera: go    left")]
+        [TestCase("vera: go\tleft")]
+        [TestCase("vera: a #n  left")]
+        [TestCase("vera: turn-left")]
+        [TestCase("vera: go left #sad")]
+        [TestCase("vera: left")]
+        [TestCase(">text")]
+        [TestCase("vera: mail bob@example now   ")]
+        public void Stamp_OddLine_KeepsShownTextAndHash(string line)
+        {
+            string source = "label a\n" + line + "\n";
+            string stamped = LineIdStamper.Stamp(source);
+            var at = new ScriptPosition { Label = "a", Offset = 0 };
+
+            Assert.That(stamped, Does.Contain("@a_1"));
+            Assert.That(new RecordingLines(stamped).Lines, Is.EqualTo(new RecordingLines(source).Lines));
+            Assert.That(new NovelForge.Runtime.ScriptCompiler().Compile(stamped).SegmentHash(at),
+                Is.EqualTo(new NovelForge.Runtime.ScriptCompiler().Compile(source).SegmentHash(at)));
+        }
+
         [Test]
         public void Stamp_DoesNotChangeTheShownText()
         {

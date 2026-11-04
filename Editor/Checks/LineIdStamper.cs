@@ -85,12 +85,19 @@ namespace NovelForge.Editor
                 return body.Substring(0, arrow).TrimEnd() + tag + " " + body.Substring(arrow) + lineEnd;
             }
 
-            // Narration has no position: a trailing "left" is its text.
+            // Narration has no position: a trailing "left" is its text. A word glued to what precedes it ("#left",
+            // "turn-left") takes the tag after it. Otherwise the tag goes before the spaces ahead of the position,
+            // which stay as they are: the segment hash reads them.
             if (!DslGrammar.NarrationLine.IsMatch(text))
             {
                 var position = DslGrammar.TrailingPosition.Match(body);
-                if (position.Success)
-                    return body.Substring(0, position.Index).TrimEnd() + tag + " " + position.Value + lineEnd;
+                if (position.Success && position.Index > 0 && char.IsWhiteSpace(body[position.Index - 1]))
+                {
+                    int spaces = position.Index;
+                    while (char.IsWhiteSpace(body[spaces - 1]))
+                        spaces--;
+                    return body.Insert(spaces, tag) + lineEnd;
+                }
             }
             return body + tag + lineEnd;
         }
