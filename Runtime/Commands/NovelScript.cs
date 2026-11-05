@@ -12,6 +12,8 @@ namespace NovelForge.Runtime
         private readonly IReadOnlyList<int> _lines;
         private readonly IReadOnlyList<string> _texts;
 
+        private Dictionary<string, string> _sourceTexts;
+
         public IReadOnlyList<Command> Commands { get; }
         public IReadOnlyDictionary<string, int> Labels { get; }
 
@@ -26,6 +28,33 @@ namespace NovelForge.Runtime
             foreach (var pair in labels)
                 _labelsByStart.Add((pair.Value, pair.Key));
             _labelsByStart.Sort((a, b) => a.start != b.start ? a.start.CompareTo(b.start) : string.CompareOrdinal(a.name, b.name));
+        }
+
+        // The text a line or a choice option has in the script; null for an id it does not hold.
+        public string SourceTextOf(string lineId)
+        {
+            if (lineId == null)
+                return null;
+            _sourceTexts ??= BuildSourceTexts();
+            return _sourceTexts.TryGetValue(lineId, out string text) ? text : null;
+        }
+
+        private Dictionary<string, string> BuildSourceTexts()
+        {
+            var texts = new Dictionary<string, string>();
+            foreach (Command command in Commands)
+            {
+                if (command is SayLineCommand line)
+                {
+                    texts[line.LineId] = line.SourceText;
+                }
+                else if (command is ChoiceCommand choice)
+                {
+                    for (int i = 0; i < choice.OptionIds.Count; i++)
+                        texts[choice.OptionIds[i]] = choice.OptionTexts[i];
+                }
+            }
+            return texts;
         }
 
         // The 1-based source line a command was compiled from; 0 when out of range or when the script was built

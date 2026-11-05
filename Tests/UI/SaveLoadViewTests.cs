@@ -61,6 +61,33 @@ namespace NovelForge.UI.Tests
         private NovelSaves Saves(string scriptId = "test-script", ISaveThumbnailSource thumbnails = null) =>
             new(_runner, _story, _storage, scriptId, thumbnails);
 
+        [Test]
+        public void TranslatesItsTexts_AndKeepsTheSourceForAMissingKey()
+        {
+            var file = new TextAsset("{\"ui.saveLoad.empty\": \"Пусто\", \"ui.saveLoad.scriptMismatch\": \"Чужая история\"}");
+            _spawned.Add(file);
+            var languages = new NovelLanguages("en", "English", new[] { new LanguageEntry { code = "ru", name = "Русский", file = file } });
+            languages.Select("ru");
+            var go = new GameObject("SaveLoad");
+            _spawned.Add(go);
+            var view = go.AddComponent<SaveLoadView>();
+            view.Languages = languages;
+            SaveLoadView.SlotUI slot = CreateSlot("slot-0");
+            view.slots = new[] { slot };
+            view.statusText = new GameObject("Status").AddComponent<TextMeshProUGUI>();
+            _spawned.Add(view.statusText.gameObject);
+            view.Initialize(Saves());
+            view.ShowLoadMode();
+
+            Assert.That(slot.label.text, Is.EqualTo("Пусто"));
+
+            new NovelSaves(_runner, _story, _storage, "other-script").Save("slot-0");
+            view.ShowLoadMode();
+            slot.button.onClick.Invoke();
+
+            Assert.That(view.statusText.text, Is.EqualTo("Чужая история"));
+        }
+
         private SaveLoadView.SlotUI CreateSlot(string slotId, bool loadOnly = false, bool withExtras = false)
         {
             var go = new GameObject($"Slot_{slotId}");

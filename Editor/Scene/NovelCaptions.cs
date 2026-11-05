@@ -13,15 +13,16 @@ namespace NovelForge.Editor
         public string newGame, continueGame, loadGame, exit, endings, gallery, settings;
         public string menu, pauseHeading, save, load, toTitle, resume, back;
         public string saveLoadHeading, settingsHeading, endingsHeading, galleryHeading, historyHeading;
-        public string textSpeed, autoSpeed, music, sfx, fullScreen, skipUnread;
+        public string textSpeed, autoSpeed, music, sfx, fullScreen, skipUnread, language;
         public string endingHidden, galleryLocked;
         public string auto, skip, history, quickSave, quickLoad, saved, option;
         public SaveLoadView.Texts saveLoad = SaveLoadView.Texts.English;
 
-        // The names of the captions nobody filled in.
-        internal IReadOnlyList<string> EmptyFields() => typeof(NovelCaptions)
+        // The names of the captions nobody filled in. The language row's caption shows only with translations.
+        internal IReadOnlyList<string> EmptyFields(bool withLanguageRow = true) => typeof(NovelCaptions)
             .GetFields(BindingFlags.Public | BindingFlags.Instance)
             .Where(field => field.FieldType == typeof(string) && string.IsNullOrEmpty((string)field.GetValue(this)))
+            .Where(field => withLanguageRow || field.Name != nameof(language))
             .Select(field => field.Name)
             .ToList();
 
@@ -52,6 +53,7 @@ namespace NovelForge.Editor
             sfx = "Звуки",
             fullScreen = "Полный экран",
             skipUnread = "Пропускать непрочитанное",
+            language = "Язык",
             endingHidden = "???",
             galleryLocked = "???",
             auto = "Авто",
@@ -103,6 +105,7 @@ namespace NovelForge.Editor
             sfx = "Sounds",
             fullScreen = "Full screen",
             skipUnread = "Skip unread text",
+            language = "Language",
             endingHidden = "???",
             galleryLocked = "???",
             auto = "Auto",

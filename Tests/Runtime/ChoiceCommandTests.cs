@@ -76,7 +76,7 @@ namespace NovelForge.Runtime.Tests
             command.ResolveTarget(0, 10);
             command.ResolveTarget(1, 20);
 
-            LogAssert.Expect(LogType.Warning, "NovelForge: no translation for line id 'opt_2' — falling back to source text.");
+            LogAssert.Expect(LogType.Warning, "NovelForge: no translation for 'opt_2' — falling back to source text.");
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));
 
             CollectionAssert.AreEqual(new[] { "Хорошо, спасибо!", "Not great..." }, choices.Calls[0]);

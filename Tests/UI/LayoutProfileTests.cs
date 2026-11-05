@@ -33,6 +33,27 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void AreaHeights_FollowTheProfile()
+        {
+            var root = new GameObject("Layout");
+            try
+            {
+                var area = new GameObject("Area", typeof(RectTransform)).AddComponent<LayoutElement>();
+                area.transform.SetParent(root.transform);
+                var profile = root.AddComponent<LayoutProfile>();
+                profile.heights = new[] { new LayoutProfile.AreaHeight { element = area, normal = 300f, compact = 500f } };
+
+                profile.Apply();
+
+                Assert.That(area.preferredHeight, Is.EqualTo(profile.Compact ? 500f : 300f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void Configure_AppliesTheSizesItIsGiven()
         {
             var root = new GameObject("Layout");

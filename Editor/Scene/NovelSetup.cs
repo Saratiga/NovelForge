@@ -17,7 +17,11 @@ namespace NovelForge.Editor
         public CharacterLibrary characters;
         public BackgroundLibrary backgrounds;
         public AudioLibrary audio;
-        public TextAsset localization;
+        [Tooltip("The language of the script, library names, this setup and the theme's captions. Needed only with translations.")]
+        public string sourceLanguageCode;
+        [Tooltip("In that language: \"English\". The settings panel shows it.")]
+        public string sourceLanguageName;
+        public LanguageEntry[] languages = new LanguageEntry[0];
         public NovelTheme theme;
 
         [Tooltip("Relative to this asset's folder.")]

@@ -51,6 +51,19 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Language_RoundTrip_AndAnOldFileHasNone()
+        {
+            var settings = NovelSettings.Load(new JsonSettingsStorage(_directory));
+            settings.Language = "ru";
+            settings.Save();
+
+            Assert.That(NovelSettings.Load(new JsonSettingsStorage(_directory)).Language, Is.EqualTo("ru"));
+
+            File.WriteAllText(Path.Combine(_directory, JsonSettingsStorage.FileName), "{\"TextSpeed\": 0.1}");
+            Assert.That(NovelSettings.Load(new JsonSettingsStorage(_directory)).Language, Is.Null);
+        }
+
+        [Test]
         public void MissingFile_DefaultsSilently()
         {
             var settings = NovelSettings.Load(new JsonSettingsStorage(_directory));

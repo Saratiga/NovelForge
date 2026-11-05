@@ -14,6 +14,32 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void SourceTextOf_FindsLinesAndOptions()
+        {
+            NovelScript script = new ScriptCompiler().Compile("vera: Hello. #sad @hi left\n> Two.\nchoice\n\"Yes\" @yes -> a\n\"No\" -> a\nlabel a\nend e\n");
+
+            Assert.That(script.SourceTextOf("hi"), Is.EqualTo("Hello."));
+            Assert.That(script.SourceTextOf("yes"), Is.EqualTo("Yes"));
+        }
+
+        [Test]
+        public void SourceTextOf_AutomaticId_IsFound()
+        {
+            NovelScript script = new ScriptCompiler().Compile("label a\n> One\n");
+
+            Assert.That(script.SourceTextOf("a_1"), Is.EqualTo("One"));
+        }
+
+        [Test]
+        public void SourceTextOf_Unknown_IsNull()
+        {
+            NovelScript script = new ScriptCompiler().Compile("> One @x\n");
+
+            Assert.That(script.SourceTextOf("nothing"), Is.Null);
+            Assert.That(script.SourceTextOf(null), Is.Null);
+        }
+
+        [Test]
         public void AutoId_SkipsANumberAnExplicitIdTakes()
         {
             Assert.That(Ids("label a\n> one\n> two @a_3\n> three\n"), Is.EqualTo(new[] { "a_1", "a_3", "a_4" }));
@@ -54,10 +80,10 @@ namespace NovelForge.Runtime.Tests
 
             Assert.That(ids, Is.EqualTo(new[]
             {
-                new LineIdEntry(2, "a_1", false),
-                new LineIdEntry(3, "named", true),
-                new LineIdEntry(5, "a_3", false),
-                new LineIdEntry(7, "nope", true),
+                new LineIdEntry(2, "a_1", false, "one"),
+                new LineIdEntry(3, "named", true, "Hi"),
+                new LineIdEntry(5, "a_3", false, "Yes"),
+                new LineIdEntry(7, "nope", true, "No"),
             }));
         }
 
@@ -204,7 +230,7 @@ label the_end
             var context = new StoryContext { Dialogue = dialogue, Choices = choices, Localization = localization };
             var controller = new PlaybackController(script, context);
 
-            LogAssert.Expect(LogType.Warning, "NovelForge: no translation for line id 'bad_path_1' — falling back to source text.");
+            LogAssert.Expect(LogType.Warning, "NovelForge: no translation for 'bad_path_1' — falling back to source text.");
             CoroutineTestUtil.RunToCompletion(controller.RunAll());
 
             CollectionAssert.AreEqual(new[] { "Хорошо, спасибо!", "Не очень..." }, choices.Calls[0]);

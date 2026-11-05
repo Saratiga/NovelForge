@@ -35,6 +35,22 @@ namespace NovelForge.UI.Tests
         private string[] Rows() => _root.GetComponentsInChildren<TMP_Text>(false).Select(t => t.text).ToArray();
 
         [Test]
+        public void ShowsTheTranslatedTitleAndHiddenText()
+        {
+            var file = new TextAsset("{\"ending.good\": \"Хороший\", \"ui.endingHidden\": \"Скрыто\"}");
+            var languages = new NovelLanguages("en", "English", new[] { new LanguageEntry { code = "ru", name = "Русский", file = file } });
+            languages.Select("ru");
+            _view.Languages = languages;
+            var progress = new PlayerProgress(null);
+            progress.MarkEnding("good");
+
+            _view.Show(progress);
+
+            Assert.That(Rows(), Is.EqualTo(new[] { "Хороший", "Скрыто" }));
+            Object.DestroyImmediate(file);
+        }
+
+        [Test]
         public void EmptyProgress_ShowsEveryRowHidden()
         {
             _view.Show(new PlayerProgress(null));

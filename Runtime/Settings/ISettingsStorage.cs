@@ -16,5 +16,7 @@ namespace NovelForge.Runtime
         public float SfxVolume = 1f;
         public bool FullScreen = true;
         public bool SkipUnread;
+        // The language the player picked; null until they pick one.
+        public string Language;
     }
 }

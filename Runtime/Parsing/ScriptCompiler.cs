@@ -154,7 +154,7 @@ namespace NovelForge.Runtime
                     for (int i = 0; i < options.Count; i++)
                     {
                         optionIds[i] = AllocateId(options[i].id, ref lineIdOrdinal, currentLabel, usedIds, explicitIds, lineNumber);
-                        ids?.Add(new LineIdEntry(options[i].line, optionIds[i], options[i].id != null));
+                        ids?.Add(new LineIdEntry(options[i].line, optionIds[i], options[i].id != null, options[i].text));
                     }
 
                     var choiceCommand = new ChoiceCommand(options.ConvertAll(o => o.text), optionIds, options.Count);
@@ -200,7 +200,7 @@ namespace NovelForge.Runtime
                     if (text.Length == 0)
                         throw new ParseException(lineNumber, "Narration line '>' has no text.");
                     string lineId = AllocateId(explicitId, ref lineIdOrdinal, currentLabel, usedIds, explicitIds, lineNumber);
-                    ids?.Add(new LineIdEntry(lineNumber, lineId, explicitId != null));
+                    ids?.Add(new LineIdEntry(lineNumber, lineId, explicitId != null, text));
                     commands.Add(Attach(new SayLineCommand(null, text, null, null, lineId), ref pendingComment));
                     continue;
                 }
@@ -211,7 +211,7 @@ namespace NovelForge.Runtime
                     string characterId = dialogueMatch.Groups[1].Value;
                     (string text, string emotion, string position, string explicitId) = ParseDialogueRest(dialogueMatch.Groups[2].Value);
                     string lineId = AllocateId(explicitId, ref lineIdOrdinal, currentLabel, usedIds, explicitIds, lineNumber);
-                    ids?.Add(new LineIdEntry(lineNumber, lineId, explicitId != null));
+                    ids?.Add(new LineIdEntry(lineNumber, lineId, explicitId != null, text));
                     commands.Add(Attach(new SayLineCommand(characterId, text, emotion, position, lineId), ref pendingComment));
                     continue;
                 }

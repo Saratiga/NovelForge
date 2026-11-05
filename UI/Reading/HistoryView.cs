@@ -15,6 +15,10 @@ namespace NovelForge.UI
         [SerializeField] internal CharacterLibrary library;
         [SerializeField] internal Button closeButton;
 
+        // Set by the runner in Prepare. Null shows what the entry holds.
+        internal NovelLanguages Languages;
+        internal System.Func<HistoryEntry, string> TextOf;
+
         private ReadingState _reading;
         private bool _wired;
 
@@ -101,7 +105,8 @@ namespace NovelForge.UI
                     // A speaker missing from the library (renamed since an old save) shows by raw id.
                     CharacterDefinition character = null;
                     bool known = library != null && library.TryGetCharacter(entry.CharacterId, out character);
-                    row.nameText.text = known ? character.DisplayName : entry.CharacterId;
+                    string name = known ? character.DisplayName : entry.CharacterId;
+                    row.nameText.text = known && Languages != null ? Languages.Text("name." + entry.CharacterId, name) : name;
                     row.nameText.color = known ? character.NameColor : Color.white;
                 }
             }
@@ -110,7 +115,8 @@ namespace NovelForge.UI
                 return;
             // Rows are fresh clones of the template, so only a choice row changes colour.
             bool choice = entry.Kind == HistoryEntryKind.Choice;
-            row.bodyText.text = choice ? "→ " + entry.Text : entry.Text;
+            string text = TextOf != null ? TextOf(entry) : entry.Text;
+            row.bodyText.text = choice ? "→ " + text : text;
             if (choice)
                 row.bodyText.color = row.choiceColor;
         }

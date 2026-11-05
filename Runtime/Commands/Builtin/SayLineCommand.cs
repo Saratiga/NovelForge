@@ -22,6 +22,8 @@ namespace NovelForge.Runtime
 
         public string CharacterId => _characterId;
         public string Emotion => _emotion;
+        internal string LineId => _lineId;
+        internal string SourceText => _text;
 
         public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
         {
@@ -39,7 +41,7 @@ namespace NovelForge.Runtime
             // load, so recording at the start would list it twice.
             if (context.Reading != null)
             {
-                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, CharacterId = _characterId, Text = text });
+                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, CharacterId = _characterId, Text = text, LineId = _lineId });
                 context.Reading.MarkLineRead(_lineId);
             }
         }
@@ -50,7 +52,7 @@ namespace NovelForge.Runtime
                 return _text;
             if (context.Localization.TryGetText(_lineId, out string translated))
                 return translated;
-            Debug.LogWarning($"NovelForge: no translation for line id '{_lineId}' — falling back to source text.");
+            context.Localization.WarnMissingOnce(_lineId);
             return _text;
         }
     }

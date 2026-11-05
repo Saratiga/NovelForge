@@ -22,7 +22,12 @@ namespace NovelForge.UI
         [SerializeField] internal TMP_Text rowTemplate;
         [SerializeField] internal string hiddenText = "???";
 
+        // Set by NovelFlow. Null shows the source titles.
+        internal NovelLanguages Languages;
+
         private readonly List<TMP_Text> _rows = new();
+
+        private string Translated(string key, string source) => Languages != null ? Languages.Text(key, source) : source;
 
         public void Show(PlayerProgress progress)
         {
@@ -43,7 +48,7 @@ namespace NovelForge.UI
             for (int i = 0; i < endings.Length; i++)
             {
                 bool reached = progress != null && progress.HasEnding(endings[i].id);
-                _rows[i].text = reached ? endings[i].title : hiddenText;
+                _rows[i].text = reached ? Translated("ending." + endings[i].id, endings[i].title) : Translated("ui.endingHidden", hiddenText);
             }
         }
     }

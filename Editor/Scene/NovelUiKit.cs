@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using NovelForge.UI;
 using TMPro;
 using UnityEditor;
@@ -21,6 +22,25 @@ namespace NovelForge.Editor
         public float ButtonHeight => Theme.normal.button;
         // The captions of the settings panel, which grow with the dialogue in the compact profile.
         internal List<TMP_Text> ReadingCaptions { get; } = new();
+        // Settings rows are tap targets too, and the compact profile makes them taller.
+        internal List<LayoutElement> SettingsRows { get; } = new();
+
+        // A caption of the theme by its field name, tagged with the key it translates by.
+        public CaptionText Caption(string field)
+        {
+            FieldInfo info = typeof(NovelCaptions).GetField(field, BindingFlags.Public | BindingFlags.Instance);
+            if (info == null || info.FieldType != typeof(string))
+                throw new System.ArgumentException($"NovelCaptions has no text field '{field}'.", nameof(field));
+            return new CaptionText((string)info.GetValue(Theme.captions), "ui." + field);
+        }
+
+        // The text follows the player's language; what it holds now is its source text.
+        public void Localize(TMP_Text text, string key)
+        {
+            var label = text.gameObject.AddComponent<LocalizedLabel>();
+            label.key = key;
+            label.sourceText = text.text;
+        }
 
         public RectTransform Node(string name, Transform parent)
         {
@@ -57,10 +77,12 @@ namespace NovelForge.Editor
             return image;
         }
 
-        public TMP_Text Text(string name, Transform parent, string text, float size, bool bold, Color color, TextAlignmentOptions alignment)
+        public TMP_Text Text(string name, Transform parent, CaptionText text, float size, bool bold, Color color, TextAlignmentOptions alignment)
         {
             var tmp = Node(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
-            tmp.text = text ?? string.Empty;
+            tmp.text = text.Text ?? string.Empty;
+            if (text.Key != null)
+                Localize(tmp, text.Key);
             // Wide enough to read in a panel's column, which does not control widths; callers set their own size.
             tmp.rectTransform.sizeDelta = new Vector2(TextWidth, size * 1.5f);
             TMP_FontAsset font = bold ? Theme.boldFont : Theme.bodyFont;
@@ -74,10 +96,10 @@ namespace NovelForge.Editor
             return tmp;
         }
 
-        public TMP_Text BodyText(string name, Transform parent, string text, float size) =>
+        public TMP_Text BodyText(string name, Transform parent, CaptionText text, float size) =>
             Text(name, parent, text, size, false, Theme.paper, TextAlignmentOptions.Center);
 
-        public Button Button(string name, Transform parent, string label)
+        public Button Button(string name, Transform parent, CaptionText label)
         {
             Button button = IconButton(name, parent);
             TMP_Text text = BodyText("Label", button.transform, label, LabelSize);
@@ -115,7 +137,7 @@ namespace NovelForge.Editor
         }
 
         // A small button for the row above the dialogue box: keyboard submit belongs to the story, not to it.
-        public Button RowButton(string name, Transform parent, string label)
+        public Button RowButton(string name, Transform parent, CaptionText label)
         {
             Button button = Button(name, parent, label);
             button.GetComponentInChildren<TMP_Text>().fontSize = SmallLabelSize;
@@ -124,7 +146,7 @@ namespace NovelForge.Editor
         }
 
         // A free-standing button in a corner of the parent, sized like the in-game menu button but wider.
-        public Button CornerButton(string name, Transform parent, string label, Vector2 corner, Vector2 offset)
+        public Button CornerButton(string name, Transform parent, CaptionText label, Vector2 corner, Vector2 offset)
         {
             Button button = Button(name, parent, label);
             var rect = (RectTransform)button.transform;
@@ -135,7 +157,7 @@ namespace NovelForge.Editor
         }
 
         // A compact toggle in the button style: a bar in the accent colour under the label marks it on.
-        public Toggle Toggle(string name, Transform parent, string label)
+        public Toggle Toggle(string name, Transform parent, CaptionText label)
         {
             RectTransform rect = Node(name, parent);
             Image background = Image(rect, Theme.button);
@@ -163,11 +185,12 @@ namespace NovelForge.Editor
             return toggle;
         }
 
-        public Toggle SettingsToggle(string name, Transform parent, string caption)
+        public Toggle SettingsToggle(string name, Transform parent, CaptionText caption)
         {
             Toggle toggle = Toggle(name, parent, caption);
             ((RectTransform)toggle.transform).sizeDelta = new Vector2(640f, ButtonHeight);
             toggle.GetComponent<LayoutElement>().preferredHeight = ButtonHeight;
+            SettingsRows.Add(toggle.GetComponent<LayoutElement>());
             TMP_Text label = toggle.GetComponentInChildren<TMP_Text>();
             label.fontSize = LabelSize;
             ReadingCaptions.Add(label);
@@ -175,17 +198,9 @@ namespace NovelForge.Editor
         }
 
         // A settings row: the caption on the left, a 0..1 slider in the theme's colours on the right.
-        public Slider SettingsSlider(string name, Transform parent, string caption)
+        public Slider SettingsSlider(string name, Transform parent, CaptionText caption)
         {
-            RectTransform row = Node(name + "Row", parent);
-            row.sizeDelta = new Vector2(1000f, ButtonHeight);
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = ButtonHeight;
-            TMP_Text label = Text("Label", row, caption, LabelSize, false, Theme.paper, TextAlignmentOptions.Right);
-            label.rectTransform.anchorMin = new Vector2(0f, 0f);
-            label.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            label.rectTransform.offsetMin = Vector2.zero;
-            label.rectTransform.offsetMax = Vector2.zero;
-            ReadingCaptions.Add(label);
+            RectTransform row = SettingsRow(name + "Row", parent, caption);
             var resources = new DefaultControls.Resources
             {
                 standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"),
@@ -250,6 +265,38 @@ namespace NovelForge.Editor
             return content;
         }
 
+        // A settings row: the caption on the left, a button on the right that shows a value it does not translate.
+        public Button SettingsValueButton(string name, Transform parent, CaptionText caption, out GameObject rowObject, out TMP_Text value)
+        {
+            RectTransform row = SettingsRow(name + "Row", parent, caption);
+            rowObject = row.gameObject;
+            Button button = Button(name + "Button", row, string.Empty);
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = new Vector2(0.52f, 0.5f);
+            rect.anchorMax = new Vector2(1f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(0f, ButtonHeight);
+            value = button.GetComponentInChildren<TMP_Text>();
+            return button;
+        }
+
+        private RectTransform SettingsRow(string name, Transform parent, CaptionText caption)
+        {
+            RectTransform row = Node(name, parent);
+            row.sizeDelta = new Vector2(1000f, ButtonHeight);
+            var rowElement = row.gameObject.AddComponent<LayoutElement>();
+            rowElement.preferredHeight = ButtonHeight;
+            SettingsRows.Add(rowElement);
+            TMP_Text label = Text("Label", row, caption, LabelSize, false, Theme.paper, TextAlignmentOptions.Right);
+            label.rectTransform.anchorMin = new Vector2(0f, 0f);
+            label.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            label.rectTransform.offsetMin = Vector2.zero;
+            label.rectTransform.offsetMax = Vector2.zero;
+            ReadingCaptions.Add(label);
+            return row;
+        }
+
         public RectTransform Column(string name, Transform parent, Vector2 anchor)
         {
             RectTransform column = Node(name, parent);
@@ -266,7 +313,7 @@ namespace NovelForge.Editor
         }
 
         // A panel: its background fills the screen, its column sits inside the safe area. Hidden until opened.
-        public NovelPanel Panel(string name, Transform parent, string heading, bool opaque, out RectTransform column)
+        public NovelPanel Panel(string name, Transform parent, CaptionText heading, bool opaque, out RectTransform column)
         {
             RectTransform root = Node(name, parent);
             Stretch(root);
@@ -287,7 +334,7 @@ namespace NovelForge.Editor
             return panel;
         }
 
-        public Button CloseButton(NovelPanel panel, Transform column, string label)
+        public Button CloseButton(NovelPanel panel, Transform column, CaptionText label)
         {
             Button close = Button("CloseButton", column, label);
             panel.closeButton = close;

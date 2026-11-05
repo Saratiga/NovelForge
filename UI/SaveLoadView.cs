@@ -62,6 +62,9 @@ namespace NovelForge.UI
         public event Action OnSaveCompleted;
         public event Action OnLoadSucceeded;
 
+        // Set by NovelFlow. Null shows the texts as they are.
+        internal NovelLanguages Languages;
+
         private NovelSaves _saves;
         private bool _saveMode;
         // A slot whose script changed after it was saved: the next click on it loads anyway.
@@ -112,7 +115,7 @@ namespace NovelForge.UI
                     ? _saves.Peek(slot.slotId)
                     : new SaveLoadResult { Status = SaveLoadStatus.NotFound };
                 bool occupied = peeked.Status != SaveLoadStatus.NotFound;
-                slot.label.text = occupied ? OccupiedLabel(slot) : Text(texts.empty, Texts.English.empty);
+                slot.label.text = occupied ? OccupiedLabel(slot) : Text(nameof(Texts.empty), texts.empty, Texts.English.empty);
                 slot.button.interactable = _saveMode ? !slot.loadOnly : occupied;
                 ShowDate(slot, peeked.Data);
                 ShowThumbnail(slot, peeked.Data);
@@ -127,10 +130,10 @@ namespace NovelForge.UI
         private string OccupiedLabel(SlotUI slot)
         {
             if (!slot.loadOnly)
-                return Text(texts.occupied, Texts.English.occupied);
+                return Text(nameof(Texts.occupied), texts.occupied, Texts.English.occupied);
             return slot.slotId == QuickSlotId
-                ? Text(texts.quickSlot, Texts.English.quickSlot)
-                : Text(texts.autoSlot, Texts.English.autoSlot);
+                ? Text(nameof(Texts.quickSlot), texts.quickSlot, Texts.English.quickSlot)
+                : Text(nameof(Texts.autoSlot), texts.autoSlot, Texts.English.autoSlot);
         }
 
         private void ShowDate(SlotUI slot, SaveData data)
@@ -144,7 +147,7 @@ namespace NovelForge.UI
         // A malformed format from the game must not break the panel: it falls back to the English one.
         private string FormatDate(DateTime local)
         {
-            string format = Text(texts.dateFormat, Texts.English.dateFormat);
+            string format = Text(nameof(Texts.dateFormat), texts.dateFormat, Texts.English.dateFormat);
             try
             {
                 return local.ToString(format);
@@ -210,7 +213,7 @@ namespace NovelForge.UI
                     return;
                 if (!_saves.Save(slotId))
                 {
-                    SetStatus(Text(texts.saveFailed, Texts.English.saveFailed));
+                    SetStatus(Text(nameof(Texts.saveFailed), texts.saveFailed, Texts.English.saveFailed));
                     return;
                 }
                 Refresh();
@@ -228,23 +231,27 @@ namespace NovelForge.UI
                     OnLoadSucceeded?.Invoke();
                     break;
                 case SaveLoadStatus.NotFound:
-                    SetStatus(Text(texts.notFound, Texts.English.notFound));
+                    SetStatus(Text(nameof(Texts.notFound), texts.notFound, Texts.English.notFound));
                     break;
                 case SaveLoadStatus.Incompatible:
-                    SetStatus(Text(texts.incompatible, Texts.English.incompatible));
+                    SetStatus(Text(nameof(Texts.incompatible), texts.incompatible, Texts.English.incompatible));
                     break;
                 case SaveLoadStatus.ScriptMismatch:
-                    SetStatus(Text(texts.scriptMismatch, Texts.English.scriptMismatch));
+                    SetStatus(Text(nameof(Texts.scriptMismatch), texts.scriptMismatch, Texts.English.scriptMismatch));
                     break;
                 case SaveLoadStatus.ScriptChanged:
                     _pendingChangedSlot = slotId;
-                    SetStatus(Text(texts.scriptChanged, Texts.English.scriptChanged));
+                    SetStatus(Text(nameof(Texts.scriptChanged), texts.scriptChanged, Texts.English.scriptChanged));
                     break;
             }
         }
 
         // Texts serialized before a field existed come back empty; those fall back to English.
-        private static string Text(string value, string fallback) => string.IsNullOrEmpty(value) ? fallback : value;
+        private string Text(string field, string value, string fallback)
+        {
+            string source = string.IsNullOrEmpty(value) ? fallback : value;
+            return Languages != null ? Languages.Text("ui.saveLoad." + field, source) : source;
+        }
 
         private void SetStatus(string message)
         {
