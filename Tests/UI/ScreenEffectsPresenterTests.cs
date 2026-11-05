@@ -152,6 +152,23 @@ namespace NovelForge.UI.Tests
             Assert.That(_camera.orthographicSize, Is.LessThan(5f));
         }
 
+        // A panel over the story sets the time scale to 0: the stage shows through it and must stand still.
+        [Test]
+        public void Shake_ZeroTime_HoldsTheCamera()
+        {
+            IEnumerator routine = _effects.Shake(0.1f, 100f);
+            routine.MoveNext();
+            Vector3 held = _camera.transform.position;
+            float size = _camera.orthographicSize;
+            _time.DeltaTime = 0f;
+
+            for (int i = 0; i < 5; i++)
+                Assert.That(routine.MoveNext(), Is.True);
+
+            Assert.That(_camera.transform.position, Is.EqualTo(held));
+            Assert.That(_camera.orthographicSize, Is.EqualTo(size));
+        }
+
         [Test]
         public void Shake_End_RestoresTheCamera()
         {

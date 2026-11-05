@@ -34,6 +34,20 @@ namespace NovelForge.UI
             }
         }
 
+        // A choice may have more options than the scene has buttons: a dropped option would be a branch nobody can take.
+        private void AddButtonsUpTo(int count)
+        {
+            int had = optionButtons.Length;
+            if (count <= had)
+                return;
+            Array.Resize(ref optionButtons, count);
+            for (int i = had; i < count; i++)
+            {
+                optionButtons[i] = Instantiate(optionButtons[0], optionButtons[0].transform.parent);
+                optionButtons[i].name = "Option" + i;
+            }
+        }
+
         public IEnumerator PresentChoices(IReadOnlyList<string> optionTexts, Action<int> onSelected)
         {
             if (optionButtons == null || optionButtons.Length == 0)
@@ -43,11 +57,7 @@ namespace NovelForge.UI
             }
 
             int count = optionTexts.Count;
-            if (count > optionButtons.Length)
-            {
-                Debug.LogError($"NovelForge: ChoiceView has {optionButtons.Length} button(s) but {count} option(s) were requested — truncating.");
-                count = optionButtons.Length;
-            }
+            AddButtonsUpTo(count);
 
             int selected = -1;
             for (int i = 0; i < optionButtons.Length; i++)

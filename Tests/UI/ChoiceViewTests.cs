@@ -137,15 +137,43 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
-        public void PresentChoices_MoreOptionsThanButtons_LogsErrorAndTruncates()
+        public void PresentChoices_MoreOptionsThanButtons_AddsButtons()
         {
-            var view = CreateView(1);
+            var view = CreateView(2);
+            int picked = -1;
 
-            LogAssert.Expect(LogType.Error, "NovelForge: ChoiceView has 1 button(s) but 2 option(s) were requested — truncating.");
-            var routine = view.PresentChoices(new[] { "Yes", "No" }, _ => { });
+            var routine = view.PresentChoices(new[] { "A", "B", "C" }, i => picked = i);
+            routine.MoveNext();
+            foreach (Button button in view.optionButtons)
+                _spawned.Add(button.gameObject);
+
+            Assert.AreEqual(3, view.optionButtons.Length);
+            Assert.IsTrue(view.optionButtons[2].gameObject.activeSelf);
+            Assert.AreEqual("C", view.optionButtons[2].GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual("Option2", view.optionButtons[2].name);
+            Assert.AreEqual(view.optionButtons[0].transform.parent, view.optionButtons[2].transform.parent);
+
+            view.optionButtons[2].onClick.Invoke();
             routine.MoveNext();
 
-            Assert.IsTrue(view.optionButtons[0].gameObject.activeSelf);
+            Assert.AreEqual(2, picked);
+            Assert.IsFalse(view.optionButtons[2].gameObject.activeSelf);
+        }
+
+        [Test]
+        public void PresentChoices_AddedButton_TakesOnlyItsOwnClick()
+        {
+            var view = CreateView(1);
+            int picked = -1;
+
+            var routine = view.PresentChoices(new[] { "A", "B" }, i => picked = i);
+            routine.MoveNext();
+            foreach (Button button in view.optionButtons)
+                _spawned.Add(button.gameObject);
+            view.optionButtons[1].onClick.Invoke();
+            routine.MoveNext();
+
+            Assert.AreEqual(1, picked, "a copy made while the first button listens must not report the first option");
         }
 
         [Test]

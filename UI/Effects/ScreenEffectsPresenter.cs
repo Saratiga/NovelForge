@@ -80,7 +80,14 @@ namespace NovelForge.UI
             float t = 0f;
             while (t < seconds && generation == _shakeGeneration)
             {
-                t += TimeSource.DeltaTime;
+                float delta = TimeSource.DeltaTime;
+                // Paused: the stage shows through a dimmed panel, so the camera holds where it is.
+                if (delta <= 0f)
+                {
+                    yield return null;
+                    continue;
+                }
+                t += delta;
                 float strengthLeft = Mathf.Clamp01(1f - t / seconds);
                 // Set every frame: a fitter refitting mid-shake (a resized window) restores the full size.
                 stageCamera.orthographicSize = StageLayout.ShakeOrthoSize(_sizeHome, amplitude, aspect);

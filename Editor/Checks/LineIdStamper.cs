@@ -23,6 +23,13 @@ namespace NovelForge.Editor
             stamped = missing.Count;
             // Split on \n alone: a line keeps its \r, and the compiler counts lines the same way.
             string[] lines = source.Split('\n');
+            // Checked first: a label may be any text, but a tag must be an identifier. Written as is, such a tag would
+            // show in the line or read as another id.
+            foreach (LineIdEntry entry in missing)
+            {
+                if (!DslGrammar.IsIdentifier(entry.Id))
+                    throw new ParseException(entry.Line, $"automatic id '{entry.Id}' cannot be written as an @id: rename its label to Latin letters, digits and '_', or give the line an @id by hand.");
+            }
             foreach (LineIdEntry entry in missing)
                 lines[entry.Line - 1] = WithTag(lines[entry.Line - 1], entry.Id);
             return string.Join("\n", lines);

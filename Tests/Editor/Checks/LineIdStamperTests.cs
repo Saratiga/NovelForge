@@ -147,6 +147,39 @@ namespace NovelForge.Editor.Tests
             Assert.Throws<ParseException>(() => LineIdStamper.Stamp("jump nowhere\n"));
         }
 
+        // A tag must be an identifier, but a label need not be: its automatic ids could not be written back.
+        [TestCase("label act-1\n> x\n> y\n", "act-1_1")]
+        [TestCase("label глава1\n> текст\n", "глава1_1")]
+        public void Stamp_AnIdThatCannotBeATag_Refuses(string source, string id)
+        {
+            var e = Assert.Throws<ParseException>(() => LineIdStamper.Stamp(source));
+
+            Assert.That(e.Message, Does.Contain(id));
+            Assert.That(e.LineNumber, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Stamp_ALabelThatCannotTag_IsFineWhenItsLinesHaveIds()
+        {
+            const string source = "label act-1\n> x @mine\n";
+
+            Assert.That(LineIdStamper.Stamp(source), Is.EqualTo(source));
+        }
+
+        [Test]
+        public void StampAsset_AnIdThatCannotBeATag_LeavesTheFile()
+        {
+            const string source = "label act-1\n> x\n> y\n";
+            File.WriteAllText(TempAsset, source);
+            AssetDatabase.ImportAsset(TempAsset);
+            var asset = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(TempAsset);
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, new System.Text.RegularExpressions.Regex("not stamped"));
+
+            Assert.That(LineIdStamper.StampAsset(asset), Is.EqualTo(0));
+
+            Assert.That(File.ReadAllText(TempAsset), Is.EqualTo(source));
+        }
+
         [Test]
         public void Stamped_SurvivesTheGraphRoundTrip()
         {

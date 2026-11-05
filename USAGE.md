@@ -93,7 +93,7 @@ GUID существующих ассетов сохраняются. Новый 
 |---|---|---|
 | Метка | `label <name>` | Цель для `jump`/`gosub`. Сбрасывает автогенерацию id локализации. |
 | Комментарий | `// текст` | Привязывается к следующей команде; сохраняется при round-trip через редактор графа веток. |
-| Реплика | `<CharacterId>: <текст> [#emotion] [@id] [left\|right\|center]` | `#emotion` выбирает спрайт-позу; `@id` — явный id локализации (если не указан, генерируется как `<label>_<ordinal>`); позиция — отдельное слово `left`/`right`/`center` в конце строки. |
+| Реплика | `<CharacterId>: <текст> [#emotion] [@id] [left\|right\|center]` | `#emotion` выбирает спрайт-позу (без позиции актёр встаёт в слот `center`); `@id` — явный id локализации (если не указан, генерируется как `<label>_<ordinal>`); позиция — отдельное слово `left`/`right`/`center` в конце строки. |
 | Рассказчик | `> <текст> [@id]` | Реплика без имени и без спрайта. Разбирается только `@id`: `#слово` и `left`/`right`/`center` в конце остаются частью текста. Id локализации генерируется так же, как у реплик. Пустая строка `>` — ошибка разбора. |
 | Присваивание | `set <var> = <value>` / `+=` / `-=` | Значение: `true`/`false`, целое число, дробное число или строка в `"кавычках"`. |
 | Условие | `if <var> <op> <value>` ... `else` ... `endif` | `op`: `== != > >= < <=`. `else`/`endif` — опционально/обязательно, как в любом C-подобном языке. |
@@ -131,12 +131,12 @@ using System.Collections;
 using System.Globalization;
 using NovelForge.Runtime;
 
-[NovelCommand("shake")]
-public class ShakeCommand : Command
+[NovelCommand("pan_camera")]
+public class PanCameraCommand : Command
 {
     private readonly float _seconds;
 
-    public ShakeCommand(string rawArgs) =>
+    public PanCameraCommand(string rawArgs) =>
         _seconds = float.Parse(rawArgs.Trim(), CultureInfo.InvariantCulture);
 
     public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
@@ -147,12 +147,12 @@ public class ShakeCommand : Command
 }
 ```
 
-В скрипте: `shake 0.5`.
+В скрипте: `pan_camera 0.5`.
 
 - Класс не абстрактный и имеет публичный конструктор `(string rawArgs)` — в него
   приходит всё, что стоит после имени команды.
 - Имя — латинские буквы, цифры и `_`, не начинается с цифры. Оно не должно совпадать
-  со встроенными командами `bg`, `cg`, `music`, `sfx`, `wait`, `hide`, с ключевыми словами DSL
+  со встроенными командами `bg`, `cg`, `music`, `sfx`, `wait`, `hide`, `fade`, `flash`, `shake`, с ключевыми словами DSL
   (`label`, `jump`, `gosub`, `set`, `if`, `else`, `endif`, `choice`, `return`) и с другой
   собственной командой. Иначе в консоль один раз пишется ошибка, а команда пропускается.
 - Команды работают и в IL2CPP-билдах с managed code stripping: пакет сам передаёт
@@ -195,6 +195,9 @@ public class ShakeCommand : Command
 `OnFinished += () => runner.Play(chapter2)`, начнётся с пустого экрана и тишины: задайте в её начале `bg` и `music`.
 
 `Samples~/GettingStarted` собран тем же сборщиком: другая тема и английские подписи.
+
+В проекте только на Input System сцена демо не отвечает на ввод: в ней `StandaloneInputModule`. Выделите `Demo Setup` и выполните
+**NovelForge → Rebuild Scene**: сборщик выберет модуль под включённую систему и добавит сцену демо в Build Settings.
 
 ## Сохранения и данные
 
