@@ -19,8 +19,8 @@ MonoBehaviour:
   button: {r: 0.82, g: 0.84, b: 0.86, a: 1}
   panel: {r: 0.97, g: 0.97, b: 0.95, a: 0.92}
   dim: {r: 0.94, g: 0.94, b: 0.91, a: 0.85}
-  bodyFont: {fileID: 0}
-  boldFont: {fileID: 0}
+  bodyFont: {fileID: 11400000, guid: cfabeeb04177cfd498d4b2cfed6c7400, type: 2}
+  boldFont: {fileID: 11400000, guid: 2c72ee7c645ade043a44259b12e8ced6, type: 2}
   normal:
     body: 34
     name: 30
@@ -61,6 +61,7 @@ MonoBehaviour:
     sfx: Sounds
     fullScreen: Full screen
     skipUnread: Skip unread text
+    language: Language
     endingHidden: ???
     galleryLocked: ???
     auto: Auto

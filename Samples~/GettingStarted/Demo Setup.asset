@@ -19,7 +19,12 @@ MonoBehaviour:
   characters: {fileID: 11400000, guid: f541d529c9fc5024ea8416607254531e, type: 2}
   backgrounds: {fileID: 11400000, guid: 0bcb0652fb1e2a0499b5f47c9a22e45b, type: 2}
   audio: {fileID: 11400000, guid: c47048274631cf4488fa6040b5e4caa6, type: 2}
-  localization: {fileID: 0}
+  sourceLanguageCode: en
+  sourceLanguageName: English
+  languages:
+  - code: ru
+    name: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439"
+    file: {fileID: 4900000, guid: 1ac55e8433bef9f4482021d8a0fa5c2e, type: 3}
   theme: {fileID: 11400000, guid: c3a59afffeb3fac4799bfb8e4f209482, type: 2}
   scenePath: GettingStarted.unity
   manualSlots: 3
