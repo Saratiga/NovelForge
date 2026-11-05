@@ -275,6 +275,43 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Portrait_SetsTheOrientationAndStage()
+        {
+            NewNovelOptions options = Options();
+            options.orientation = NovelOrientation.Portrait;
+
+            NovelSetup setup = NewNovelWizard.CreateAssets(options);
+
+            Assert.That(setup.orientation, Is.EqualTo(NovelOrientation.Portrait));
+            Assert.That(setup.stageHeightUnits, Is.EqualTo(19.2f));
+            Assert.That(setup.backgroundWidthUnits, Is.EqualTo(10.8f));
+        }
+
+        [Test]
+        public void Landscape_KeepsTheStageDefaults()
+        {
+            NovelSetup setup = NewNovelWizard.CreateAssets(Options());
+
+            Assert.That(setup.orientation, Is.EqualTo(NovelOrientation.Landscape));
+            Assert.That(setup.stageHeightUnits, Is.EqualTo(10.8f));
+            Assert.That(setup.backgroundWidthUnits, Is.EqualTo(19.2f));
+        }
+
+        [Test]
+        public void WizardWindow_KeepsOrientationOverARecompile()
+        {
+            var window = ScriptableObject.CreateInstance<NewNovelWizard>();
+            try
+            {
+                Assert.That(new SerializedObject(window).FindProperty("_options.orientation"), Is.Not.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(window);
+            }
+        }
+
+        [Test]
         public void FontAssets_NoSourceFont_NoAsset()
         {
             Assert.That(NovelFontAssets.GetOrCreate(null, Root + "/Fonts/None SDF.asset"), Is.Null);
