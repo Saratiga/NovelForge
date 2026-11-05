@@ -38,6 +38,49 @@ namespace NovelForge.Runtime.Tests
             new HistoryEntry { Kind = HistoryEntryKind.Line, CharacterId = who, Text = text };
 
         [Test]
+        public void History_RoundTrip_KeepsLineId()
+        {
+            var (context, controller) = Session();
+            context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, LineId = "hi", Text = "Hi" });
+
+            controller.SaveTo("slot1");
+
+            Assert.That(_storage.Load("slot1").Data.History[0].LineId, Is.EqualTo("hi"));
+        }
+
+        [Test]
+        public void History_OldSaveWithoutLineId_Loads()
+        {
+            var (context, controller) = Session();
+            context.Reading.AddHistory(Line("alice", "Hi"));
+            controller.SaveTo("slot1");
+            string path = Directory.GetFiles(_directory)[0];
+            string json = File.ReadAllText(path);
+            Assert.That(json, Does.Contain("LineId"));
+            File.WriteAllText(path, json.Replace("\"LineId\":null,", "").Replace("\"LineId\": null,", ""));
+
+            Assert.That(_storage.Load("slot1").Data.History[0].LineId, Is.Null);
+            Assert.That(_storage.Load("slot1").Data.History[0].Text, Is.EqualTo("Hi"));
+        }
+
+        [Test]
+        public void Commands_WriteTheLineIdIntoHistory()
+        {
+            NovelScript script = new ScriptCompiler().Compile("> One @one\nchoice\n\"Yes\" @yes -> a\nlabel a\nend e\n");
+            var context = new StoryContext
+            {
+                Dialogue = new RecordingDialoguePresenter(),
+                Choices = new RecordingChoicePresenter(),
+                Reading = new ReadingState("story", new ReadLog(new MemoryReadLogStorage())),
+            };
+            var pointer = new StoryPointer();
+            CoroutineTestUtil.RunToCompletion(script.Commands[0].Execute(context, pointer));
+            CoroutineTestUtil.RunToCompletion(script.Commands[1].Execute(context, pointer));
+
+            Assert.That(context.Reading.History.Select(e => e.LineId), Is.EqualTo(new[] { "one", "yes" }));
+        }
+
+        [Test]
         public void Save_WritesHistory()
         {
             var (context, controller) = Session();

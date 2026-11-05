@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NovelForge.Runtime;
 using NovelForge.UI;
 using NUnit.Framework;
@@ -52,6 +53,7 @@ namespace NovelForge.PlayMode.Tests
             _library = ScriptableObject.CreateInstance<CharacterLibrary>();
             _library.characters = new[] { _vera };
             game.Runner.dialogue.library = _library;
+            game.History.library = _library;
             _file = new TextAsset(Russian);
             game.Runner.sourceLanguageCode = "en";
             game.Runner.sourceLanguageName = "English";
@@ -60,6 +62,11 @@ namespace NovelForge.PlayMode.Tests
             if (settings != null)
                 game.Runner.SettingsStorage = settings;
             game.Runner.Settings.TextSpeed = 1f;
+            HistoryEntryView row = game.History.entryTemplate;
+            row.nameText = game.Object().AddComponent<TextMeshProUGUI>();
+            row.nameText.transform.SetParent(row.transform);
+            row.bodyText = game.Object().AddComponent<TextMeshProUGUI>();
+            row.bodyText.transform.SetParent(row.transform);
         }
 
         private IEnumerator Started(string system = "en", ISettingsStorage settings = null)
@@ -249,6 +256,91 @@ namespace NovelForge.PlayMode.Tests
 
             Assert.That(_game.Runner.Languages.CurrentCode, Is.EqualTo("en"));
             Assert.That(_game.Runner.Settings.Language, Is.EqualTo("de"));
+        }
+
+        // Opens history, reads its rows and closes it again.
+        private string[] Rows()
+        {
+            _game.History.Open();
+            string[] rows = _game.History.content.GetComponentsInChildren<HistoryEntryView>(false)
+                .Select(row => row.bodyText.text).ToArray();
+            _game.History.Close();
+            return rows;
+        }
+
+        private string FirstRowName()
+        {
+            _game.History.Open();
+            string name = _game.History.content.GetComponentsInChildren<HistoryEntryView>(false)[0].nameText.text;
+            _game.History.Close();
+            return name;
+        }
+
+        private IEnumerator PastTheChoice()
+        {
+            yield return Playing();
+            yield return _game.AdvanceToChoice();
+            _game.Options[0].onClick.Invoke();
+            yield return null;
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator History_ShowsTheCurrentLanguage_AndComesBack()
+        {
+            yield return PastTheChoice();
+            Assert.That(Rows(), Is.EqualTo(new[] { "Hello.", "Two.", "→ Yes" }));
+            Assert.That(FirstRowName(), Is.EqualTo("Vera"));
+
+            Switch("ru");
+            yield return null;
+            yield return null;
+            Assert.That(Rows(), Is.EqualTo(new[] { "Привет.", "Два.", "→ Да" }));
+            Assert.That(FirstRowName(), Is.EqualTo("Вера"));
+
+            Switch("en");
+            yield return null;
+            yield return null;
+            Assert.That(Rows(), Is.EqualTo(new[] { "Hello.", "Two.", "→ Yes" }));
+        }
+
+        [UnityTest]
+        public IEnumerator OldEntryWithoutAnId_KeepsItsText()
+        {
+            yield return Playing();
+            _game.Runner.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, Text = "From an old save" });
+
+            Switch("ru");
+            yield return null;
+            yield return null;
+
+            Assert.That(Rows(), Is.EqualTo(new[] { "From an old save" }));
+        }
+
+        [UnityTest]
+        public IEnumerator LineTheScriptNoLongerHas_KeepsItsText()
+        {
+            yield return Playing();
+            _game.Runner.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, LineId = "gone", Text = "Once shown" });
+
+            Assert.That(Rows(), Is.EqualTo(new[] { "Once shown" }));
+        }
+
+        [UnityTest]
+        public IEnumerator LoadingASaveFromAnotherLanguage_ShowsTheCurrentOne()
+        {
+            yield return Playing();
+            yield return _game.AdvanceToChoice();
+            Assert.That(_game.Flow.Saves.Save("slot-0"), Is.True);
+            _game.Flow.ReturnToTitle();
+            Switch("ru");
+
+            _game.Flow.Continue();
+            yield return null;
+            yield return null;
+
+            Assert.That(OptionText(0), Is.EqualTo("Да"));
+            Assert.That(Rows(), Is.EqualTo(new[] { "Привет.", "Два." }));
         }
 
         [UnityTest]

@@ -17,6 +17,9 @@ namespace NovelForge.Runtime
             _targetIndices = new int[optionCount];
         }
 
+        internal IReadOnlyList<string> OptionIds => _optionIds;
+        internal IReadOnlyList<string> OptionTexts => _optionTexts;
+
         internal void ResolveTarget(int optionIndex, int targetIndex) => _targetIndices[optionIndex] = targetIndex;
 
         public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
@@ -49,7 +52,7 @@ namespace NovelForge.Runtime
 
             if (context.Reading != null)
             {
-                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Choice, Text = texts[selected] });
+                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Choice, Text = texts[selected], LineId = _optionIds[selected] });
                 context.Reading.ReadLog?.Flush();
             }
         }

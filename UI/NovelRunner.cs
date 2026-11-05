@@ -222,7 +222,12 @@ namespace NovelForge.UI
                 dialogue.Reading = reading;
                 dialogue.Languages = Languages;
             }
-            if (history != null) history.Bind(reading);
+            if (history != null)
+            {
+                history.Bind(reading);
+                history.Languages = Languages;
+                history.TextOf = HistoryText;
+            }
             if (readingControls != null) readingControls.Bind(reading);
             if (readingKeyboard != null) readingKeyboard.Bind(reading);
             Playback = new PlaybackController(compiled, Context);
@@ -327,6 +332,17 @@ namespace NovelForge.UI
             if (localizationJson == null)
                 return null;
             return _fixedTable ??= LocalizationTable.FromJson(localizationJson.text);
+        }
+
+        // The entry in the current language; its own text when it has no id, as in a save from before 0.8.0, or when the
+        // script no longer holds the line.
+        private string HistoryText(HistoryEntry entry)
+        {
+            if (entry.LineId == null)
+                return entry.Text;
+            if (Context?.Localization != null && Context.Localization.TryGetText(entry.LineId, out string translated))
+                return translated;
+            return Playback?.Script.SourceTextOf(entry.LineId) ?? entry.Text;
         }
 
         private void SelectStoredLanguage()

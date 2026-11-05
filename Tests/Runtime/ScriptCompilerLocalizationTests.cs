@@ -14,6 +14,32 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void SourceTextOf_FindsLinesAndOptions()
+        {
+            NovelScript script = new ScriptCompiler().Compile("vera: Hello. #sad @hi left\n> Two.\nchoice\n\"Yes\" @yes -> a\n\"No\" -> a\nlabel a\nend e\n");
+
+            Assert.That(script.SourceTextOf("hi"), Is.EqualTo("Hello."));
+            Assert.That(script.SourceTextOf("yes"), Is.EqualTo("Yes"));
+        }
+
+        [Test]
+        public void SourceTextOf_AutomaticId_IsFound()
+        {
+            NovelScript script = new ScriptCompiler().Compile("label a\n> One\n");
+
+            Assert.That(script.SourceTextOf("a_1"), Is.EqualTo("One"));
+        }
+
+        [Test]
+        public void SourceTextOf_Unknown_IsNull()
+        {
+            NovelScript script = new ScriptCompiler().Compile("> One @x\n");
+
+            Assert.That(script.SourceTextOf("nothing"), Is.Null);
+            Assert.That(script.SourceTextOf(null), Is.Null);
+        }
+
+        [Test]
         public void AutoId_SkipsANumberAnExplicitIdTakes()
         {
             Assert.That(Ids("label a\n> one\n> two @a_3\n> three\n"), Is.EqualTo(new[] { "a_1", "a_3", "a_4" }));

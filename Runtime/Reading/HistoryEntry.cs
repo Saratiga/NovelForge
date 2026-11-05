@@ -13,5 +13,7 @@ namespace NovelForge.Runtime
         public HistoryEntryKind Kind;
         public string CharacterId;
         public string Text;
+        // Optional: an entry from a save made before 0.8.0 has none, and keeps the language it was read in.
+        public string LineId;
     }
 }
