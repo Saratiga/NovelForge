@@ -106,8 +106,10 @@ namespace NovelForge.Editor
             bool withLanguages = setup.languages != null && setup.languages.Length > 0;
             int count = withLanguages ? 7 : 6;
             NovelLayoutMetrics metrics = kit.Metrics;
-            float RowsHeight(float button) => count * button + (count - 1) * metrics.SettingsRowGap;
-            float normal = Mathf.Min(RowsHeight(kit.Theme.normal.button), metrics.SettingsMaxHeight);
+            // The two toggles are one button tall; the others are as tall as the stacked row, or a button if rows are not stacked.
+            float RowsHeight(float button) => (metrics.StackedRowHeight > 0f ? (count - 2) * metrics.StackedRowHeight + 2 * button : count * button)
+                + (count - 1) * metrics.SettingsRowGap;
+            float normal = Mathf.Min(RowsHeight(kit.ButtonHeight), metrics.SettingsMaxHeight);
             RectTransform rows = kit.Scroll("SettingsScroll", "SettingsRows", column, metrics.RowWidth, normal, metrics.SettingsMaxHeight);
             var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
             layout.spacing = metrics.SettingsRowGap;
@@ -133,7 +135,7 @@ namespace NovelForge.Editor
             {
                 element = rows.parent.parent.GetComponent<LayoutElement>(),
                 normal = normal,
-                compact = Mathf.Min(RowsHeight(kit.Theme.compact.button), metrics.SettingsMaxHeight),
+                compact = Mathf.Min(RowsHeight(kit.Orientation == NovelOrientation.Portrait ? kit.ButtonHeight : kit.Theme.compact.button), metrics.SettingsMaxHeight),
             };
             return (panel, view, heights);
         }

@@ -137,7 +137,9 @@ namespace NovelForge.Editor.Tests
                 .Concat(root.GetComponentsInChildren<TMP_Text>(false).Select(t => t.rectTransform));
             foreach (RectTransform target in targets)
             {
-                if (target.GetComponent<GalleryViewerControls>() != null || target.GetComponentInParent<ScrollRect>() != null)
+                ScrollRect scroll = target.GetComponentInParent<ScrollRect>();
+                bool inList = scroll != null && scroll.viewport != null && target.IsChildOf(scroll.viewport);
+                if (target.GetComponent<GalleryViewerControls>() != null || inList)
                     continue;
                 Rect rect = WorldRect(target);
                 const float slack = 0.5f;
@@ -145,6 +147,25 @@ namespace NovelForge.Editor.Tests
                     outside.Add($"{target.parent.name}/{target.name} {rect} not in {area}");
             }
             return outside;
+        }
+
+        // Scroll viewports outside the rectangle, and list items wider than their viewport.
+        public static List<string> ListsOutside(BuiltScene built, Rect area)
+        {
+            var problems = new List<string>();
+            foreach (ScrollRect scroll in built.Canvas.GetComponentsInChildren<ScrollRect>(false))
+            {
+                Rect viewport = WorldRect(scroll.viewport);
+                const float slack = 0.5f;
+                if (viewport.xMin < area.xMin - slack || viewport.xMax > area.xMax + slack || viewport.yMin < area.yMin - slack || viewport.yMax > area.yMax + slack)
+                    problems.Add($"{scroll.name} viewport {viewport} not in {area}");
+                foreach (RectTransform item in scroll.content.Cast<Transform>().OfType<RectTransform>().Where(i => i.gameObject.activeSelf))
+                {
+                    if (item.rect.width > viewport.width + slack)
+                        problems.Add($"{item.name} is {item.rect.width} wide in a list {viewport.width} wide");
+                }
+            }
+            return problems;
         }
 
         // Active tap targets smaller than a finger at this phone's size.

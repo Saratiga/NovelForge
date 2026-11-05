@@ -31,6 +31,9 @@ namespace NovelForge.Editor
 
         // Settings
         public float SliderHandleWidth;
+        // Above zero, a settings row holds its caption above its control, at this height.
+        public float StackedRowHeight;
+        public float ButtonWidth;
 
         // Buttons at the top of the screen
         public float TopMargin, TopGap, MenuWidth, HideWidth, TopButtonHeight;
@@ -97,6 +100,8 @@ namespace NovelForge.Editor
                 SavedGap = 8f,
                 SavedBox = new Vector2(480f, 60f),
                 SliderHandleWidth = 84f,
+                StackedRowHeight = 216f,
+                ButtonWidth = 760f,
                 RowAnchorX = 0.5f,
                 RowRight = 0f,
                 // Above the name plate, which stands on the box's top edge.
@@ -199,6 +204,7 @@ namespace NovelForge.Editor
                 SavedGap = 8f,
                 SavedBox = new Vector2(400f, 44f),
                 SliderHandleWidth = 56f,
+                ButtonWidth = 520f,
                 RowAnchorX = 1f,
                 RowRight = 80f,
                 RowBottom = boxBottom + boxHeight - 12f,

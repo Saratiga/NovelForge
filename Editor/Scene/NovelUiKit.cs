@@ -115,7 +115,7 @@ namespace NovelForge.Editor
         public Button IconButton(string name, Transform parent)
         {
             RectTransform rect = Node(name, parent);
-            rect.sizeDelta = new Vector2(520f, ButtonHeight);
+            rect.sizeDelta = new Vector2(Metrics.ButtonWidth, ButtonHeight);
             Image image = Image(rect, Theme.buttonSprite != null ? Color.white : Theme.button, Theme.buttonSprite);
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
@@ -226,13 +226,9 @@ namespace NovelForge.Editor
             sliderObject.name = name + "Slider";
             var sliderRect = (RectTransform)sliderObject.transform;
             sliderRect.SetParent(row, false);
-            sliderRect.anchorMin = new Vector2(0.52f, 0.5f);
-            sliderRect.anchorMax = new Vector2(1f, 0.5f);
-            sliderRect.pivot = new Vector2(0.5f, 0.5f);
-            sliderRect.anchoredPosition = Vector2.zero;
+            PlaceSettingsControl(sliderRect);
             // The slider is as tall as a button and takes touches anywhere over that height (a clear image on its
             // root); the track inside stays thin. A drag anywhere on the row moves the handle.
-            sliderRect.sizeDelta = new Vector2(0f, ButtonHeight);
             Image touchArea = Image(sliderRect, Clear);
             touchArea.raycastTarget = true;
             var slider = sliderObject.GetComponent<Slider>();
@@ -286,27 +282,37 @@ namespace NovelForge.Editor
             RectTransform row = SettingsRow(name + "Row", parent, caption);
             rowObject = row.gameObject;
             Button button = Button(name + "Button", row, string.Empty);
-            var rect = (RectTransform)button.transform;
-            rect.anchorMin = new Vector2(0.52f, 0.5f);
-            rect.anchorMax = new Vector2(1f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = new Vector2(0f, ButtonHeight);
+            PlaceSettingsControl((RectTransform)button.transform);
             value = button.GetComponentInChildren<TMP_Text>();
             return button;
         }
 
+        // A control beside the caption, or under it when rows are stacked, as tall as a button.
+        private void PlaceSettingsControl(RectTransform control)
+        {
+            bool stacked = Metrics.StackedRowHeight > 0f;
+            control.anchorMin = stacked ? Vector2.zero : new Vector2(0.52f, 0.5f);
+            control.anchorMax = stacked ? new Vector2(1f, 0f) : new Vector2(1f, 0.5f);
+            control.pivot = stacked ? new Vector2(0.5f, 0f) : new Vector2(0.5f, 0.5f);
+            control.anchoredPosition = Vector2.zero;
+            control.sizeDelta = new Vector2(0f, ButtonHeight);
+        }
+
         private RectTransform SettingsRow(string name, Transform parent, CaptionText caption)
         {
+            bool stacked = Metrics.StackedRowHeight > 0f;
             RectTransform row = Node(name, parent);
-            row.sizeDelta = new Vector2(Metrics.RowWidth, ButtonHeight);
+            row.sizeDelta = new Vector2(Metrics.RowWidth, stacked ? Metrics.StackedRowHeight : ButtonHeight);
             var rowElement = row.gameObject.AddComponent<LayoutElement>();
-            rowElement.preferredHeight = ButtonHeight;
-            SettingsRows.Add(rowElement);
-            TMP_Text label = Text("Label", row, caption, Metrics.LabelSize, false, Theme.paper, TextAlignmentOptions.Right);
-            label.rectTransform.anchorMin = new Vector2(0f, 0f);
-            label.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            label.rectTransform.offsetMin = Vector2.zero;
+            rowElement.preferredHeight = row.sizeDelta.y;
+            // A stacked row holds its height; the profile sizes only the control in it.
+            if (!stacked)
+                SettingsRows.Add(rowElement);
+            TMP_Text label = Text("Label", row, caption, Metrics.LabelSize, false, Theme.paper,
+                stacked ? TextAlignmentOptions.BottomLeft : TextAlignmentOptions.Right);
+            label.rectTransform.anchorMin = stacked ? new Vector2(0f, 0f) : new Vector2(0f, 0f);
+            label.rectTransform.anchorMax = stacked ? new Vector2(1f, 1f) : new Vector2(0.5f, 1f);
+            label.rectTransform.offsetMin = stacked ? new Vector2(0f, ButtonHeight) : Vector2.zero;
             label.rectTransform.offsetMax = Vector2.zero;
             ReadingCaptions.Add(label);
             return row;

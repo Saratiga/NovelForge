@@ -130,6 +130,111 @@ namespace NovelForge.Editor.Tests
             }
         }
 
+        private void AssertPanelFits(System.Func<BuiltScene, NovelPanel> panel, int width, int height, bool safeArea)
+        {
+            BuiltScene built = OnPhone(width, height, safeArea);
+
+            PhoneLayout.ShowPanel(built, panel(built));
+
+            Rect safe = PhoneLayout.SafeRect(built, width, height, safeArea);
+            Assert.That(PhoneLayout.Outside(built, safe), Is.Empty);
+            Assert.That(PhoneLayout.ListsOutside(built, safe), Is.Empty);
+            Assert.That(PhoneLayout.TooSmall(built, width), Is.Empty);
+            Rect root = PhoneLayout.WorldRect((RectTransform)panel(built).transform);
+            Rect canvas = PhoneLayout.WorldRect((RectTransform)built.Canvas.transform);
+            Assert.That(root.yMax, Is.EqualTo(canvas.yMax).Within(0.5f), "the background reaches the top edge");
+            Assert.That(root.yMin, Is.EqualTo(canvas.yMin).Within(0.5f), "and the bottom one");
+        }
+
+        [TestCaseSource(nameof(Phones))]
+        public void Menu_FitsTheSafeArea(int width, int height, bool safeArea) =>
+            AssertPanelFits(b => b.Flow.menuPanel, width, height, safeArea);
+
+        [TestCaseSource(nameof(Phones))]
+        public void SaveLoad_FitsTheSafeArea(int width, int height, bool safeArea) =>
+            AssertPanelFits(b => b.Flow.saveLoadPanel, width, height, safeArea);
+
+        [TestCaseSource(nameof(Phones))]
+        public void Settings_FitsTheSafeArea(int width, int height, bool safeArea) =>
+            AssertPanelFits(b => b.Flow.settingsPanel, width, height, safeArea);
+
+        [TestCaseSource(nameof(Phones))]
+        public void Settings_WithLanguages_FitsTheSafeArea(int width, int height, bool safeArea)
+        {
+            var file = new TextAsset("{}");
+            _created.Add(file);
+            _setup.sourceLanguageCode = "ru";
+            _setup.sourceLanguageName = "Русский";
+            _setup.languages = new[] { new LanguageEntry { code = "en", name = "English", file = file } };
+
+            AssertPanelFits(b => b.Flow.settingsPanel, width, height, safeArea);
+        }
+
+        [TestCaseSource(nameof(Phones))]
+        public void Endings_FitsTheSafeArea(int width, int height, bool safeArea) =>
+            AssertPanelFits(b => b.Flow.endingsPanel, width, height, safeArea);
+
+        [TestCaseSource(nameof(Phones))]
+        public void Gallery_FitsTheSafeArea(int width, int height, bool safeArea) =>
+            AssertPanelFits(b => b.Flow.galleryPanel, width, height, safeArea);
+
+        [TestCaseSource(nameof(Phones))]
+        public void Viewer_Arrows_AreInsideTheSafeArea(int width, int height, bool safeArea)
+        {
+            BuiltScene built = OnPhone(width, height, safeArea);
+
+            PhoneLayout.ShowPanel(built, built.Flow.galleryView.viewerPanel);
+
+            Rect safe = PhoneLayout.SafeRect(built, width, height, safeArea);
+            Assert.That(PhoneLayout.Outside(built, safe), Is.Empty);
+            Assert.That(PhoneLayout.TooSmall(built, width), Is.Empty);
+        }
+
+        [TestCaseSource(nameof(Phones))]
+        public void History_FitsTheSafeArea(int width, int height, bool safeArea)
+        {
+            BuiltScene built = OnPhone(width, height, safeArea);
+
+            PhoneLayout.ShowHistory(built);
+
+            Rect safe = PhoneLayout.SafeRect(built, width, height, safeArea);
+            Assert.That(PhoneLayout.Outside(built, safe), Is.Empty);
+            Assert.That(PhoneLayout.ListsOutside(built, safe), Is.Empty);
+            Assert.That(PhoneLayout.TooSmall(built, width), Is.Empty);
+        }
+
+        [Test]
+        public void ManySlots_ScrollAndKeepBackOnScreen()
+        {
+            _setup.manualSlots = 30;
+
+            AssertPanelFits(b => b.Flow.saveLoadPanel, 360, 640, true);
+        }
+
+        [Test]
+        public void ManyEndings_ScrollAndKeepBackOnScreen()
+        {
+            _setup.endings = Enumerable.Range(0, 20).Select(i => new EndingsView.Ending { id = "e" + i, title = "Финал " + i }).ToArray();
+            _setup.story.Source = "> One\n";
+
+            AssertPanelFits(b => b.Flow.endingsPanel, 360, 640, true);
+        }
+
+        [Test]
+        public void SettingsRows_HoldCaptionAboveControl()
+        {
+            BuiltScene built = OnPhone(360, 800, false);
+            PhoneLayout.ShowPanel(built, built.Flow.settingsPanel);
+
+            var row = built.Flow.settingsView.textSpeed.transform.parent as RectTransform;
+            Rect caption = PhoneLayout.WorldRect(row.Find("Label") as RectTransform);
+            Rect slider = PhoneLayout.WorldRect((RectTransform)built.Flow.settingsView.textSpeed.transform);
+
+            Assert.That(caption.yMin, Is.GreaterThanOrEqualTo(slider.yMax - 0.5f));
+            Assert.That(slider.width, Is.GreaterThan(900f), "a thumb needs the whole width");
+            Assert.That(row.GetComponent<LayoutElement>().preferredHeight, Is.EqualTo(216f));
+        }
+
         [Test]
         public void DialogueBox_StaysAtTheBottom_OnA21To9Phone()
         {
