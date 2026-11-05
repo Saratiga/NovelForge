@@ -227,7 +227,7 @@ namespace NovelForge.Editor
         // Returns the content; give it a layout group, and contentHeight says how tall that will be.
         public RectTransform Scroll(string name, string contentName, Transform parent, float width, float contentHeight, float maxHeight)
         {
-            float height = Mathf.Min(contentHeight, maxHeight);
+            float height = Mathf.Clamp(contentHeight, 0f, maxHeight);
             RectTransform root = Node(name, parent);
             root.sizeDelta = new Vector2(width, height);
             root.gameObject.AddComponent<LayoutElement>().preferredHeight = height;

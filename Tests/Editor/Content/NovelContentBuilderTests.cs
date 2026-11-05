@@ -115,6 +115,37 @@ namespace NovelForge.Editor.Tests
             Assert.That(vera.TryGetSprite("sad", out _), Is.True);
         }
 
+        // Sorted by character code, Ab and aB have Ac between them. Other emotions, as Windows sees one file otherwise.
+        [Test]
+        public void CharacterIds_DifferingOnlyInCase_AreFoundWithAnotherIdBetween()
+        {
+            Png(Art + "/Characters/Ab_x.png");
+            Png(Art + "/Characters/Ac_x.png");
+            Png(Art + "/Characters/aB_y.png");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("'aB'.*'Ab'.*only in case"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.characters.characters.Select(c => c.Id).Count(id => id.ToLowerInvariant() == "ab"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CharacterId_DifferingFromALibraryDefinitionInCase_IsSkipped()
+        {
+            RebuildExpectingNewCharacter("vera");
+            AssetDatabase.DeleteAsset(Art + "/Characters/vera_neutral.png");
+            AssetDatabase.DeleteAsset(Art + "/Characters/vera_sad.png");
+            Png(Art + "/Characters/Vera_angry.png");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("'Vera'.*'vera'.*only in case"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.characters.characters.Length, Is.EqualTo(1));
+            Assert.That(_setup.characters.characters[0].Id, Is.EqualTo("vera"));
+        }
+
         [Test]
         public void EntryIds_DifferingOnlyInCase_KeepTheLowerCaseOne()
         {

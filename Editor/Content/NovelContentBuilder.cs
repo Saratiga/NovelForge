@@ -101,32 +101,9 @@ namespace NovelForge.Editor
                 list.Add(new CharacterDefinition.Pose { emotion = emotion, sprite = sprite });
             }
 
-            foreach (string id in poses.Keys.ToList())
-            {
-                string lower = id.ToLowerInvariant();
-                if (id != lower && poses.ContainsKey(lower))
-                {
-                    Debug.LogWarning($"NovelForge: '{id}' in '{spriteFolder}' differs from '{lower}' only in case: its sprites are skipped, as on Windows both would be one asset. Rename the files.");
-                    poses.Remove(id);
-                }
-            }
-            string firstOfCase = null;
-            foreach (string id in poses.Keys.ToList())
-            {
-                if (firstOfCase != null && string.Equals(firstOfCase, id, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    Debug.LogWarning($"NovelForge: '{id}' in '{spriteFolder}' differs from '{firstOfCase}' only in case: its sprites are skipped, as on Windows both would be one asset. Rename the files.");
-                    poses.Remove(id);
-                    continue;
-                }
-                firstOfCase = id;
-                string problem = ContentNaming.IdProblem(id) ?? (DslGrammar.IsIdentifier(id) ? null : "is not a name a dialogue line can use: use Latin letters, digits and '_'");
-                if (problem != null)
-                    Debug.LogWarning($"NovelForge: character '{id}' in '{spriteFolder}' {problem}.");
-            }
-
             // Definitions already in the library keep their place and, with no sprites, stay: a speaker may have none.
             var definitions = new List<CharacterDefinition>(library.characters.Where(d => d != null));
+            DropCaseTwins(poses, definitions, spriteFolder);
             foreach (string id in poses.Keys)
             {
                 if (definitions.Any(d => d.Id == id))
@@ -151,6 +128,28 @@ namespace NovelForge.Editor
             }
             library.characters = definitions.ToArray();
             EditorUtility.SetDirty(library);
+        }
+
+        // On Windows ids differing only in case would be one asset. An id in the library wins, then a lower-case one, then
+        // the first by name; the others lose their sprites, with a warning.
+        private static void DropCaseTwins(SortedDictionary<string, List<CharacterDefinition.Pose>> poses, List<CharacterDefinition> definitions, string folder)
+        {
+            var kept = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (CharacterDefinition definition in definitions)
+                kept.Add(definition.Id ?? string.Empty);
+            foreach (string id in poses.Keys.OrderBy(id => id == id.ToLowerInvariant() ? 0 : 1).ThenBy(id => id, System.StringComparer.Ordinal).ToList())
+            {
+                if (kept.TryGetValue(id, out string winner) && winner != id)
+                {
+                    Debug.LogWarning($"NovelForge: '{id}' in '{folder}' differs from '{winner}' only in case: its sprites are skipped, as on Windows both would be one asset. Rename the files.");
+                    poses.Remove(id);
+                    continue;
+                }
+                kept.Add(id);
+                string problem = ContentNaming.IdProblem(id) ?? (DslGrammar.IsIdentifier(id) ? null : "is not a name a dialogue line can use: use Latin letters, digits and '_'");
+                if (problem != null)
+                    Debug.LogWarning($"NovelForge: character '{id}' in '{folder}' {problem}.");
+            }
         }
 
         // A missing folder is almost always a rename or a typo, so the list it fed is kept as it is.
