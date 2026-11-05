@@ -63,7 +63,7 @@ namespace NovelForge.Editor
             if (options == null)
                 return "there are no options.";
             if (string.IsNullOrEmpty(options.name) || !GoodName.IsMatch(options.name))
-                return "the name must start with a Latin letter and hold only Latin letters, digits, '_' and '-'. The title can be anything.";
+                return "the name must start with a Latin letter, end with a letter or digit and hold only Latin letters, digits, '_' and '-'. The title can be anything.";
             if (ReservedNames.Contains(options.name))
                 return $"Unity gives the folder name '{options.name}' a meaning of its own. Choose another.";
             if (string.IsNullOrWhiteSpace(options.title))
@@ -83,7 +83,8 @@ namespace NovelForge.Editor
         }
 
         // Makes everything and opens the scene, after asking about unsaved changes in the open one. Null when the user
-        // cancels. Null, with one error logged and nothing left behind, for bad options or a failure on the way.
+        // cancels. Null, with one error logged and no folder left behind, for bad options or a failure on the way; a failure
+        // while the scene was being built leaves that unsaved scene open.
         public static NovelSetup Create(NewNovelOptions options)
         {
             string problem = Validate(options);
@@ -104,7 +105,7 @@ namespace NovelForge.Editor
             }
             catch (Exception e)
             {
-                Debug.LogError($"NovelForge: the novel was not created — {e.Message}");
+                Debug.LogError($"NovelForge: the novel was not created — {e.Message}\n{e.StackTrace}");
             }
             Remove(root);
             return null;

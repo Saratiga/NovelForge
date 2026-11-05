@@ -587,6 +587,14 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Gallery_FitsAPhoneInTheCompactProfile()
+        {
+            Transform scroll = Find(Build(), "Grid").parent.parent;
+
+            Assert.That(scroll.GetComponent<LayoutElement>().preferredHeight, Is.LessThanOrEqualTo(640f));
+        }
+
+        [Test]
         public void Endings_ManyOfThemScroll()
         {
             _setup.endings = Enumerable.Range(0, 20).Select(i => new EndingsView.Ending { id = "e" + i, title = "E" + i }).ToArray();

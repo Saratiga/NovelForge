@@ -36,6 +36,9 @@ namespace NovelForge.UI
             return at >= 0 && at + 1 < args.Length && !args[at + 1].StartsWith("-", StringComparison.Ordinal) ? args[at + 1] : null;
         }
 
+        // A tour run checks the size on its command line; the player's full-screen setting must not replace it.
+        internal static bool KeepsTheWindow(string[] args) => FolderFromArgs(args) != null;
+
         private void Start()
         {
             string folder = FolderFromArgs(Environment.GetCommandLineArgs());

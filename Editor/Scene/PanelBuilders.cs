@@ -146,12 +146,12 @@ namespace NovelForge.Editor
 
         public static (NovelPanel Grid, NovelPanel Viewer, GalleryView View) BuildGallery(NovelUiKit kit, Transform root, NovelSetup setup)
         {
-            const float CellWidth = 320f, CellHeight = 180f, Gap = 24f, Columns = 4f, GridHeight = 760f;
+            const float CellWidth = 320f, CellHeight = 180f, Gap = 24f, Columns = 4f;
 
             NovelTheme theme = kit.Theme;
             NovelPanel panel = kit.Panel("Gallery", root, theme.captions.galleryHeading, true, out RectTransform column);
 
-            RectTransform content = kit.Scroll("Scroll", "Grid", column, Columns * CellWidth + (Columns - 1f) * Gap + 16f, GridHeight, GridHeight);
+            RectTransform content = kit.Scroll("Scroll", "Grid", column, Columns * CellWidth + (Columns - 1f) * Gap + 16f, ListMaxHeight, ListMaxHeight);
             var grid = content.gameObject.AddComponent<GridLayoutGroup>();
             grid.cellSize = new Vector2(CellWidth, CellHeight);
             grid.spacing = new Vector2(Gap, Gap);
@@ -215,7 +215,8 @@ namespace NovelForge.Editor
             var rect = (RectTransform)arrow.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = side;
             rect.anchoredPosition = new Vector2(offset, 0f);
-            rect.sizeDelta = new Vector2(120f, 160f);
+            // LayoutProfile sets the height, as on every button.
+            rect.sizeDelta = new Vector2(120f, kit.ButtonHeight);
             Color colour = arrow.targetGraphic.color;
             arrow.targetGraphic.color = new Color(colour.r, colour.g, colour.b, colour.a * 0.6f);
             arrow.GetComponentInChildren<TMP_Text>().richText = false;

@@ -170,7 +170,8 @@ namespace NovelForge.UI
         {
             BindSaves();
             settingsView.Bind(runner.Settings);
-            ScreenModeSetting.Apply(runner.Settings.FullScreen);
+            if (!NovelShotTour.KeepsTheWindow(Environment.GetCommandLineArgs()))
+                ScreenModeSetting.Apply(runner.Settings.FullScreen);
             // Read from the library, so adding the first CG needs no scene rebuild.
             if (galleryButton != null)
                 galleryButton.gameObject.SetActive(galleryView != null && galleryView.HasCgs);

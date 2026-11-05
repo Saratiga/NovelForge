@@ -43,7 +43,15 @@ namespace NovelForge.Editor
             }
             report.AppendLine(code == Clean ? CleanLine : StoppedLine);
             Debug.Log(report.ToString());
-            Write(ArgumentAfter(args, ReportFlag), report.ToString());
+            try
+            {
+                Write(ArgumentAfter(args, ReportFlag), report.ToString());
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Debug.LogException(e);
+                return CouldNotCheck;
+            }
             return code;
         }
 

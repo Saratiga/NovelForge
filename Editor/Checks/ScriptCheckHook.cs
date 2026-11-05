@@ -10,7 +10,7 @@ namespace NovelForge.Editor
 {
     // NovelForge → Install Script Check Hook: a local git hook that runs ScriptCheckBatch when a commit has a .nfscript.
     // It reads the report, not the exit code: no report means Unity never reached the checks (the project is open in an
-    // editor, or there is no 'unity' command), and that does not stop a commit.
+    // editor, it has compile errors, or there is no 'unity' command), and that does not stop a commit.
     public static class ScriptCheckHook
     {
         private const string Marker = "# NovelForge script checks";
@@ -62,7 +62,7 @@ namespace NovelForge.Editor
                    "unity run \"$project\" --non-interactive --no-banner --timeout 900 -- " +
                    "-executeMethod NovelForge.Editor.ScriptCheckBatch.Run -nf-report \"$report\" >/dev/null 2>&1\n" +
                    "if [ ! -f \"$report\" ]; then\n" +
-                   "  echo 'NovelForge: the checks did not run (is the project open in Unity?). Committing anyway; use NovelForge > Check Script.'\n" +
+                   "  echo 'NovelForge: the checks did not run (is the project open in Unity, or does it have compile errors?). Committing anyway; use NovelForge > Check Script.'\n" +
                    "  exit 0\n" +
                    "fi\n" +
                    $"if tail -n 1 \"$report\" | grep -q '^{ScriptCheckBatch.CleanLine}'; then\n" +

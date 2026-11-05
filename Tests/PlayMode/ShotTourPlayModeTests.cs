@@ -106,6 +106,14 @@ namespace NovelForge.PlayMode.Tests
             Assert.That(NovelShotTour.FolderFromArgs(new[] { "Game.exe", "-screen-width", "1024", flag, value }), Is.EqualTo(expected));
         }
 
+        // The player's own full-screen setting would override -screen-width and -screen-height.
+        [Test]
+        public void TourRun_KeepsTheWindowItWasGiven()
+        {
+            Assert.That(NovelShotTour.KeepsTheWindow(new[] { "Game.exe", "-nf-shots", "shots" }), Is.True);
+            Assert.That(NovelShotTour.KeepsTheWindow(new[] { "Game.exe" }), Is.False);
+        }
+
         [Test]
         public void NoFolder_MeansNoTour()
         {

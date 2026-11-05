@@ -49,6 +49,13 @@ namespace NovelForge.Editor.Tests
             Assert.That(NewNovelWizard.Validate(new NewNovelOptions { name = name, title = "T" }), Is.Not.Null);
         }
 
+        [TestCase("Novel-")]
+        [TestCase("Novel_")]
+        public void Validate_SaysAboutTheLastCharacter(string name)
+        {
+            Assert.That(NewNovelWizard.Validate(new NewNovelOptions { name = name, title = "T" }), Does.Contain("end"));
+        }
+
         [TestCase(null)]
         [TestCase("")]
         [TestCase("   ")]

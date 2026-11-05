@@ -122,6 +122,25 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void ReportThatCannotBeWritten_IsThree()
+        {
+            string profile = Profile(GoodStory);
+            string file = Path.Combine(Path.GetTempPath(), "nf-report-file-" + System.Guid.NewGuid().ToString("N"));
+            File.WriteAllText(file, "a file where a folder should be");
+            LogAssert.Expect(LogType.Exception, new Regex("IOException|UnauthorizedAccess|DirectoryNotFound"));
+            try
+            {
+                int code = ScriptCheckBatch.Execute(new[] { "Unity.exe", "-nf-report", Path.Combine(file, "report.txt"), "-nf-profile", profile });
+
+                Assert.That(code, Is.EqualTo(ScriptCheckBatch.CouldNotCheck));
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        [Test]
         public void ArgumentAfter_ReadsTheValue()
         {
             var args = new[] { "a", "-x", "1", "-y" };
@@ -170,6 +189,7 @@ namespace NovelForge.Editor.Tests
             Assert.That(hook, Does.Contain("git -c core.quotepath=off diff"), "git quotes a Cyrillic path, and the quote hides the extension");
             Assert.That(hook, Does.Contain("NovelForge.Editor.ScriptCheckBatch.Run"));
             Assert.That(hook, Does.Not.Contain("\r"));
+            Assert.That(hook, Does.Contain("compile errors"), "a broken project also leaves no report");
         }
 
         [Test]
