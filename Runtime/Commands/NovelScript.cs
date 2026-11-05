@@ -30,8 +30,6 @@ namespace NovelForge.Runtime
             _labelsByStart.Sort((a, b) => a.start != b.start ? a.start.CompareTo(b.start) : string.CompareOrdinal(a.name, b.name));
         }
 
-        // The 1-based source line a command was compiled from; 0 when out of range or when the script was built
-        // without line information.
         // The text a line or a choice option has in the script; null for an id it does not hold.
         public string SourceTextOf(string lineId)
         {
@@ -59,6 +57,8 @@ namespace NovelForge.Runtime
             return texts;
         }
 
+        // The 1-based source line a command was compiled from; 0 when out of range or when the script was built
+        // without line information.
         public int LineOf(int commandIndex) =>
             _lines != null && commandIndex >= 0 && commandIndex < _lines.Count ? _lines[commandIndex] : 0;
 

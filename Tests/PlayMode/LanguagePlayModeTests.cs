@@ -90,6 +90,96 @@ namespace NovelForge.PlayMode.Tests
 
         private string OptionText(int i) => _game.Options[i].GetComponentInChildren<TMP_Text>(true).text;
 
+        private IEnumerator UntilBodyIs(string text)
+        {
+            float end = Time.realtimeSinceStartup + 5f;
+            while (Body != text && Time.realtimeSinceStartup < end)
+                yield return null;
+        }
+
+        // Through the panels and the settings button, with the text typing as it does for a player.
+        private IEnumerator ThroughThePausePanels(int presses)
+        {
+            _game = new FlowFixture(Story, game =>
+            {
+                Wire(game);
+                game.Runner.Settings.TextSpeed = 0.5f;
+                SettingsView view = game.Flow.settingsView;
+                view.languageButton = game.Button(game.Settings.transform);
+                view.languageRow = view.languageButton.gameObject;
+                view.languageName = view.languageButton.GetComponentInChildren<TMP_Text>(true);
+            });
+            yield return null;
+            _game.Flow.NewGame();
+            yield return UntilBodyIs("Hello.");
+
+            _game.Flow.OpenMenu();
+            _game.Flow.Open(_game.Settings);
+            Assert.That(Time.timeScale, Is.EqualTo(0f));
+            for (int i = 0; i < presses; i++)
+            {
+                _game.Flow.settingsView.languageButton.onClick.Invoke();
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SettingsButton_OverThePausedStory_ShowsTheLineAfterThePanelsClose_AndOneAdvanceMovesOne()
+        {
+            yield return ThroughThePausePanels(3);
+            Assert.That(_game.Flow.settingsView.languageName.text, Is.EqualTo("Русский"));
+            Assert.That(_game.Runner.Settings.Language, Is.EqualTo("ru"));
+
+            _game.Settings.closeButton.onClick.Invoke();
+            _game.Menu.closeButton.onClick.Invoke();
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+            yield return UntilBodyIs("Привет.");
+            Assert.That(Body, Is.EqualTo("Привет."));
+            Assert.That(Name, Is.EqualTo("Вера"));
+
+            _game.Advance.Pending = true;
+            yield return UntilBodyIs("Два.");
+            Assert.That(Body, Is.EqualTo("Два."));
+            yield return null;
+            yield return null;
+            Assert.That(Body, Is.EqualTo("Два."), "one advance is one line");
+        }
+
+        [UnityTest]
+        public IEnumerator SettingsButton_OverAChoice_OptionsChange_AndTheAutosaveStaysLoadable()
+        {
+            _game = new FlowFixture(Story, game =>
+            {
+                Wire(game);
+                SettingsView view = game.Flow.settingsView;
+                view.languageButton = game.Button(game.Settings.transform);
+                view.languageRow = view.languageButton.gameObject;
+                view.languageName = view.languageButton.GetComponentInChildren<TMP_Text>(true);
+            });
+            yield return null;
+            _game.Flow.NewGame();
+            yield return null;
+            yield return _game.AdvanceToChoice();
+            _game.Flow.OpenMenu();
+            _game.Flow.Open(_game.Settings);
+
+            _game.Flow.settingsView.languageButton.onClick.Invoke();
+            yield return null;
+            _game.Settings.closeButton.onClick.Invoke();
+            _game.Menu.closeButton.onClick.Invoke();
+            yield return null;
+            yield return null;
+
+            Assert.That(OptionText(0), Is.EqualTo("Да"));
+            Assert.That(_game.Flow.IsPlaying, Is.True);
+            Assert.That(_game.Flow.Saves.Peek(NovelFlow.AutoSlotId).Status, Is.EqualTo(SaveLoadStatus.Success));
+            _game.Options[1].onClick.Invoke();
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.That(Body, Is.EqualTo("Выбрано нет."));
+        }
+
         [UnityTest]
         public IEnumerator SwitchOverALine_ShowsItInTheNewLanguage_WithoutAdvancing()
         {

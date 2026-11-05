@@ -14,7 +14,8 @@ namespace NovelForge.Runtime
             _entries = entries;
         }
 
-        public bool TryGetText(string lineId, out string text) => _entries.TryGetValue(lineId, out text);
+        // A key with no text in it ("key": null) counts as missing: nobody translated it.
+        public bool TryGetText(string lineId, out string text) => _entries.TryGetValue(lineId, out text) && text != null;
 
         // Once per key: a missing line would otherwise repeat on every showing.
         public void WarnMissingOnce(string key)

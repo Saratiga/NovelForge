@@ -23,6 +23,14 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void NullValue_CountsAsMissing()
+        {
+            var table = LocalizationTable.FromJson("{\"hello\": null}");
+
+            Assert.IsFalse(table.TryGetText("hello", out _));
+        }
+
+        [Test]
         public void WarnMissingOnce_WarnsOncePerKey()
         {
             var table = LocalizationTable.FromJson("{}");
