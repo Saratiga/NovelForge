@@ -198,9 +198,10 @@ namespace NovelForge.PlayMode.Tests
             Flow.menuLoadButton = Button(Menu.transform);
             Flow.menuTitleButton = Button(Menu.transform);
             Flow.QuitAction = () => QuitCount++;
-            Flow.Storage = Saves;
 
+            // Before the storage: binding the panels reads the runner's settings and languages.
             beforeStart?.Invoke(this);
+            Flow.Storage = Saves;
             root.SetActive(true);
         }
 

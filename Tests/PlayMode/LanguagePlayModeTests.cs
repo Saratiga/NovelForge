@@ -258,6 +258,102 @@ namespace NovelForge.PlayMode.Tests
             Assert.That(_game.Runner.Settings.Language, Is.EqualTo("de"));
         }
 
+        private LocalizedLabel Label(Transform parent, string key, string source, bool active = true)
+        {
+            GameObject go = _game.Object();
+            go.SetActive(false);
+            go.transform.SetParent(parent);
+            var text = go.AddComponent<TextMeshProUGUI>();
+            var label = go.AddComponent<LocalizedLabel>();
+            label.key = key;
+            label.sourceText = source;
+            go.SetActive(active);
+            return label;
+        }
+
+        private Transform Root()
+        {
+            GameObject go = _game.Object();
+            go.AddComponent<LanguageRoot>().runner = _game.Runner;
+            return go.transform;
+        }
+
+        private static string TextOf(LocalizedLabel label) => label.GetComponent<TMP_Text>().text;
+
+        [UnityTest]
+        public IEnumerator Label_ChangesWithTheLanguage()
+        {
+            yield return Started();
+            LocalizedLabel label = Label(Root(), "hello", "Hello.");
+            Assert.That(TextOf(label), Is.EqualTo("Hello."));
+
+            Switch("ru");
+
+            Assert.That(TextOf(label), Is.EqualTo("Привет."));
+        }
+
+        [UnityTest]
+        public IEnumerator Label_InAHiddenPanel_IsRightWhenShown()
+        {
+            yield return Started();
+            LocalizedLabel label = Label(Root(), "hello", "Hello.", active: false);
+
+            Switch("ru");
+            label.gameObject.SetActive(true);
+
+            Assert.That(TextOf(label), Is.EqualTo("Привет."));
+        }
+
+        [UnityTest]
+        public IEnumerator Label_Clone_FollowsTheLanguage()
+        {
+            yield return Started();
+            LocalizedLabel template = Label(Root(), "hello", "Hello.");
+            LocalizedLabel clone = _game.Track(Object.Instantiate(template, template.transform.parent));
+            _game.Track(clone.gameObject);
+
+            Switch("ru");
+
+            Assert.That(TextOf(clone), Is.EqualTo("Привет."));
+        }
+
+        [UnityTest]
+        public IEnumerator Label_WithNoRoot_ShowsItsSource()
+        {
+            yield return Started();
+            LocalizedLabel label = Label(_game.Object().transform, "hello", "Hello.");
+
+            Switch("ru");
+
+            Assert.That(TextOf(label), Is.EqualTo("Hello."));
+        }
+
+        [UnityTest]
+        public IEnumerator Label_Destroyed_StopsListening()
+        {
+            yield return Started();
+            LocalizedLabel label = Label(Root(), "hello", "Hello.");
+
+            Object.DestroyImmediate(label.gameObject);
+
+            Assert.DoesNotThrow(() => Switch("ru"));
+        }
+
+        [UnityTest]
+        public IEnumerator Label_Disabled_ThenShown_TakesTheLanguageAgain()
+        {
+            yield return Started();
+            LocalizedLabel label = Label(Root(), "hello", "Hello.");
+            label.gameObject.SetActive(false);
+            Switch("ru");
+            label.gameObject.SetActive(true);
+            Assert.That(TextOf(label), Is.EqualTo("Привет."));
+
+            Switch("en");
+
+            Assert.That(TextOf(label), Is.EqualTo("Hello."));
+        }
+
         // Opens history, reads its rows and closes it again.
         private string[] Rows()
         {
@@ -341,6 +437,46 @@ namespace NovelForge.PlayMode.Tests
 
             Assert.That(OptionText(0), Is.EqualTo("Да"));
             Assert.That(Rows(), Is.EqualTo(new[] { "Привет.", "Два." }));
+        }
+
+        [UnityTest]
+        public IEnumerator Reload_KeepsTheLanguage()
+        {
+            yield return Playing();
+            Switch("ru");
+            yield return null;
+            yield return null;
+
+            _game.Runner.Reload(Story);
+            yield return null;
+            yield return null;
+
+            Assert.That(Body, Is.EqualTo("Привет."));
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchInAutoMode_KeepsTheModeAndShowsTheLine()
+        {
+            yield return Playing();
+            _game.Runner.Reading.Mode = ReadingMode.Auto;
+
+            Switch("ru");
+            yield return null;
+            yield return null;
+
+            Assert.That(Body, Is.EqualTo("Привет."));
+            Assert.That(_game.Runner.Reading.Mode, Is.EqualTo(ReadingMode.Auto));
+        }
+
+        [UnityTest]
+        public IEnumerator SettingsStorageSwappedLater_SelectsItsLanguage()
+        {
+            yield return Started();
+            Assert.That(_game.Runner.Languages.CurrentCode, Is.EqualTo("en"));
+
+            _game.Runner.SettingsStorage = new PlayModeStorages.MemorySettings { Stored = new SettingsData { Language = "ru" } };
+
+            Assert.That(_game.Runner.Languages.CurrentCode, Is.EqualTo("ru"));
         }
 
         [UnityTest]

@@ -1,10 +1,11 @@
+using System.Collections.Generic;
 using NovelForge.Runtime;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace NovelForge.UI
 {
-    // A settings panel: text and auto speed, music and sound volume, full screen, skip unread. Every control is
+    // A settings panel: text and auto speed, music and sound volume, full screen, skip unread, language. Every control is
     // optional; an unassigned one is simply not there. Changes apply at once (through NovelRunner.Settings) and are
     // written to disk when the panel closes or the application pauses, not on every slider step, and only if something
     // changed. The full screen toggle shows only in desktop builds; it shows the mode the window is in, so a change made
@@ -17,6 +18,9 @@ namespace NovelForge.UI
         [SerializeField] internal Slider sfxVolume;
         [SerializeField] internal Toggle fullScreen;
         [SerializeField] internal Toggle skipUnread;
+        [SerializeField] internal GameObject languageRow;
+        [SerializeField] internal Button languageButton;
+        [SerializeField] internal TMPro.TMP_Text languageName;
 
         // Tests set it; null means "is this a desktop build".
         internal static bool? IsDesktopOverride;
@@ -25,6 +29,7 @@ namespace NovelForge.UI
 
         private NovelSettings _settings;
         private bool _wired;
+        private NovelLanguages _languages;
 
         private static bool IsDesktop
         {
@@ -40,9 +45,10 @@ namespace NovelForge.UI
             }
         }
 
-        public void Bind(NovelSettings settings)
+        public void Bind(NovelSettings settings, NovelLanguages languages = null)
         {
             _settings = settings;
+            BindLanguages(languages);
             if (fullScreen != null)
                 fullScreen.gameObject.SetActive(IsDesktop);
             // Settings are 0..1; a slider left at another range in the scene would write wrong values.
@@ -56,6 +62,55 @@ namespace NovelForge.UI
             }
             Wire();
             ShowValues();
+        }
+
+        private void BindLanguages(NovelLanguages languages)
+        {
+            if (_languages != null)
+                _languages.Changed -= ShowLanguage;
+            _languages = languages;
+            if (_languages != null)
+                _languages.Changed += ShowLanguage;
+            bool several = _languages != null && _languages.Available.Count > 1;
+            if (languageRow != null)
+                languageRow.SetActive(several);
+            else if (languageButton != null)
+                languageButton.gameObject.SetActive(several);
+            ShowLanguage();
+        }
+
+        private void ShowLanguage()
+        {
+            if (languageName == null || _languages == null)
+                return;
+            foreach (LanguageOption option in _languages.Available)
+            {
+                if (option.Code == _languages.CurrentCode)
+                    languageName.text = option.Name;
+            }
+        }
+
+        // To the next language, wrapping. The pick is what stays; the runner selects from it, a panel alone selects itself.
+        private void OnLanguageClicked()
+        {
+            if (_settings == null || _languages == null || _languages.Available.Count < 2)
+                return;
+            IReadOnlyList<LanguageOption> available = _languages.Available;
+            int current = 0;
+            for (int i = 0; i < available.Count; i++)
+            {
+                if (available[i].Code == _languages.CurrentCode)
+                    current = i;
+            }
+            string next = available[(current + 1) % available.Count].Code;
+            _settings.Language = next;
+            _languages.Select(next);
+        }
+
+        private void OnDestroy()
+        {
+            if (_languages != null)
+                _languages.Changed -= ShowLanguage;
         }
 
         // Only on opening: at Bind the game has yet to apply the stored mode, and the mode it started in must not replace it.
@@ -97,6 +152,7 @@ namespace NovelForge.UI
             if (sfxVolume != null) sfxVolume.onValueChanged.AddListener(v => { if (_settings != null) _settings.SfxVolume = v; });
             if (skipUnread != null) skipUnread.onValueChanged.AddListener(v => { if (_settings != null) _settings.SkipUnread = v; });
             if (fullScreen != null) fullScreen.onValueChanged.AddListener(OnFullScreenChanged);
+            if (languageButton != null) languageButton.onClick.AddListener(OnLanguageClicked);
         }
 
         private void OnFullScreenChanged(bool on)

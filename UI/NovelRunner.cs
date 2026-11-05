@@ -25,7 +25,8 @@ namespace NovelForge.UI
         /// <summary>
         /// The novel's languages, set from the player's pick, or from the system's language until there is one. A
         /// change of <see cref="NovelSettings.Language"/> selects at once, and a running story repeats its current
-        /// command in the new language.
+        /// command in the new language. Change the language through the settings: they are what the next change of any
+        /// setting selects from.
         /// </summary>
         public NovelLanguages Languages
         {
@@ -156,6 +157,7 @@ namespace NovelForge.UI
         private ReadLog _readLog;
         private NovelLanguages _languages;
         private LocalizationTable _fixedTable;
+        private TextAsset _fixedTableFile;
         private NovelSettings _settings;
         private ISettingsStorage _settingsStorage;
         private IProgressStorage _progressStorage;
@@ -331,7 +333,12 @@ namespace NovelForge.UI
                 return Languages.CurrentTable;
             if (localizationJson == null)
                 return null;
-            return _fixedTable ??= LocalizationTable.FromJson(localizationJson.text);
+            if (_fixedTableFile != localizationJson)
+            {
+                _fixedTableFile = localizationJson;
+                _fixedTable = LocalizationTable.FromJson(localizationJson.text);
+            }
+            return _fixedTable;
         }
 
         // The entry in the current language; its own text when it has no id, as in a save from before 0.8.0, or when the

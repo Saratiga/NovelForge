@@ -91,7 +91,7 @@ namespace NovelForge.UI
                 _saves = null;
                 BindSaves();
                 // Tests swap the runner's settings storage before this; the panel follows the new settings.
-                settingsView.Bind(runner.Settings);
+                settingsView.Bind(runner.Settings, runner.Languages);
                 if (_onTitle && _stack.Count == 0)
                     RefreshContinue();
             }
@@ -169,7 +169,10 @@ namespace NovelForge.UI
         private void Start()
         {
             BindSaves();
-            settingsView.Bind(runner.Settings);
+            settingsView.Bind(runner.Settings, runner.Languages);
+            saveLoadView.Languages = runner.Languages;
+            if (endingsView != null)
+                endingsView.Languages = runner.Languages;
             if (!NovelShotTour.KeepsTheWindow(Environment.GetCommandLineArgs()))
                 ScreenModeSetting.Apply(runner.Settings.FullScreen);
             // Read from the library, so adding the first CG needs no scene rebuild.

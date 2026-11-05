@@ -41,6 +41,77 @@ namespace NovelForge.UI.Tests
             return go.AddComponent<T>();
         }
 
+        private NovelLanguages ThreeLanguages() => new("en", "English", new[]
+        {
+            new LanguageEntry { code = "ru", name = "Русский" },
+            new LanguageEntry { code = "de", name = "Deutsch" },
+        });
+
+        private SettingsView ViewWithLanguageButton(out GameObject row)
+        {
+            row = new GameObject("LanguageRow");
+            _spawned.Add(row);
+            var go = new GameObject("Settings");
+            _spawned.Add(go);
+            var view = go.AddComponent<SettingsView>();
+            view.languageRow = row;
+            view.languageButton = Control<Button>("LanguageButton");
+            view.languageName = Control<TMPro.TextMeshProUGUI>("LanguageName");
+            return view;
+        }
+
+        [Test]
+        public void LanguageButton_ShowsTheNameAndMovesOn_Wrapping()
+        {
+            SettingsView view = ViewWithLanguageButton(out GameObject row);
+            NovelLanguages languages = ThreeLanguages();
+            view.Bind(_settings, languages);
+            Assert.That(view.languageName.text, Is.EqualTo("English"));
+            Assert.That(row.activeSelf, Is.True);
+
+            view.languageButton.onClick.Invoke();
+            Assert.That(view.languageName.text, Is.EqualTo("Русский"));
+            Assert.That(_settings.Language, Is.EqualTo("ru"));
+            Assert.That(languages.CurrentCode, Is.EqualTo("ru"));
+
+            view.languageButton.onClick.Invoke();
+            view.languageButton.onClick.Invoke();
+            Assert.That(view.languageName.text, Is.EqualTo("English"));
+            Assert.That(_settings.Language, Is.EqualTo("en"));
+        }
+
+        [Test]
+        public void LanguageButton_ShowsAChangeMadeElsewhere()
+        {
+            SettingsView view = ViewWithLanguageButton(out _);
+            NovelLanguages languages = ThreeLanguages();
+            view.Bind(_settings, languages);
+
+            languages.Select("de");
+
+            Assert.That(view.languageName.text, Is.EqualTo("Deutsch"));
+        }
+
+        [Test]
+        public void LanguageRow_OneLanguage_Hides()
+        {
+            SettingsView view = ViewWithLanguageButton(out GameObject row);
+
+            view.Bind(_settings, new NovelLanguages("en", "English", new LanguageEntry[0]));
+
+            Assert.That(row.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void LanguageRow_NoLanguages_Hides()
+        {
+            SettingsView view = ViewWithLanguageButton(out GameObject row);
+
+            view.Bind(_settings);
+
+            Assert.That(row.activeSelf, Is.False);
+        }
+
         private SettingsView FullView()
         {
             var go = new GameObject("Settings");
