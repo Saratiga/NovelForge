@@ -17,6 +17,11 @@ namespace NovelForge.Editor
     // always safe, and a hand edit is lost on the next rebuild. A game's own additions go in an INovelSceneExtension.
     public static class NovelSceneBuilder
     {
+        // A build replaces the open scene. A batch run has nobody to ask.
+        internal static bool AskUser() => Application.isBatchMode || EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
+
+        internal static Func<bool> AskToSaveScenes = AskUser;
+
         [MenuItem("NovelForge/Rebuild Scene")]
         private static void RebuildFromMenu()
         {
@@ -30,25 +35,35 @@ namespace NovelForge.Editor
                 Debug.LogError("NovelForge: " + error);
                 return;
             }
-            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                Build(setup);
+            Build(setup);
         }
 
-        // Builds and saves the scene, and adds it to Build Settings if it is not there. Null, with one error logged,
-        // for a setup that cannot be built.
-        public static BuiltScene Build(NovelSetup setup)
+        // Builds and saves the scene, and adds it to Build Settings if it is not there. Asks about unsaved changes in
+        // the open scene first. Null when the user cancels, or, with one error logged, for a setup that cannot be built.
+        public static BuiltScene Build(NovelSetup setup) =>
+            CanBuild(setup) && AskToSaveScenes() ? Make(setup) : null;
+
+        // For a caller that has already asked.
+        internal static BuiltScene BuildAsked(NovelSetup setup) => CanBuild(setup) ? Make(setup) : null;
+
+        private static bool CanBuild(NovelSetup setup)
         {
             string problem = Validate(setup);
             if (problem != null)
             {
                 Debug.LogError("NovelForge: the scene was not built — " + problem);
-                return null;
+                return false;
             }
             if (setup.ContentRoot == null)
             {
                 Debug.LogError($"NovelForge: the scene was not built — setup '{setup.name}' is not saved as an asset, so its scene has no place.");
-                return null;
+                return false;
             }
+            return true;
+        }
+
+        private static BuiltScene Make(NovelSetup setup)
+        {
             string setupPath = AssetDatabase.GetAssetPath(setup);
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // A new scene unloads assets nothing in it uses, the setup and its story among them: load them again.
@@ -69,6 +84,9 @@ namespace NovelForge.Editor
         // Saves nothing. Tests build on an unsaved scene: a new scene would unload objects that are not assets.
         internal static BuiltScene BuildIntoActiveScene(NovelSetup setup)
         {
+            IReadOnlyList<string> emptyCaptions = setup.theme.captions.EmptyFields();
+            if (emptyCaptions.Count > 0)
+                Debug.LogWarning($"NovelForge: the theme's captions have no {string.Join(", ", emptyCaptions)}: those labels stay empty.");
             foreach (string name in MissingEndings(setup))
                 Debug.LogWarning($"NovelForge: the script ends with 'end {name}', but the setup's endings list has no '{name}': the endings screen will not show it.");
 
@@ -88,6 +106,14 @@ namespace NovelForge.Editor
                 return $"setup '{setup.name}' has no story.";
             if (setup.theme == null)
                 return $"setup '{setup.name}' has no theme.";
+            if (setup.theme.captions == null)
+                return $"theme '{setup.theme.name}' has no captions.";
+            if (string.IsNullOrWhiteSpace(setup.scriptId))
+                return $"setup '{setup.name}' has no scriptId, and a save needs one to tell its story.";
+            if (setup.stageHeightUnits <= 0f)
+                return $"setup '{setup.name}' needs a stageHeightUnits above 0.";
+            if (setup.backgroundWidthUnits <= 0f)
+                return $"setup '{setup.name}' needs a backgroundWidthUnits above 0.";
             if (setup.endings == null)
                 return $"setup '{setup.name}' has no endings list; an empty one means no endings screen.";
             if (setup.manualSlots < 1)

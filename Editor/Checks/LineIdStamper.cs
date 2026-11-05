@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -48,24 +49,34 @@ namespace NovelForge.Editor
         public static int StampAsset(NovelScriptAsset script)
         {
             string path = AssetDatabase.GetAssetPath(script);
-            string source = File.ReadAllText(path);
-            string stamped;
-            int count;
             try
             {
-                stamped = Stamp(source, out count);
+                bool byteOrderMark = StartsWithByteOrderMark(path);
+                string stamped = Stamp(File.ReadAllText(path), out int count);
+                if (count > 0)
+                {
+                    File.WriteAllText(path, stamped, new UTF8Encoding(byteOrderMark));
+                    AssetDatabase.ImportAsset(path);
+                }
+                return count;
             }
-            catch (ParseException e)
+            catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException)
             {
                 Debug.LogError($"NovelForge: line ids were not stamped into '{path}' — {e.Message}");
                 return 0;
             }
-            if (count > 0)
+        }
+
+        private static bool StartsWithByteOrderMark(string path)
+        {
+            byte[] mark = new UTF8Encoding(true).GetPreamble();
+            using FileStream file = File.OpenRead(path);
+            foreach (byte expected in mark)
             {
-                File.WriteAllText(path, stamped, new UTF8Encoding(false));
-                AssetDatabase.ImportAsset(path);
+                if (file.ReadByte() != expected)
+                    return false;
             }
-            return count;
+            return true;
         }
 
         [MenuItem(MenuPath, true)]

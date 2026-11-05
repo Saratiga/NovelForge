@@ -1,10 +1,11 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using NovelForge.Runtime;
 using NovelForge.UI;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace NovelForge.Editor
@@ -12,10 +13,19 @@ namespace NovelForge.Editor
     // A playable novel from nothing: folders, starter story, libraries, theme, setup and scene.
     public class NewNovelWizard : EditorWindow
     {
-        private static readonly Regex GoodName = new("^[A-Za-z][A-Za-z0-9_-]*$", RegexOptions.Compiled);
+        private static readonly Regex GoodName = new("^[A-Za-z]([A-Za-z0-9_-]*[A-Za-z0-9])?$", RegexOptions.Compiled);
         private static readonly Regex WordStart = new("(?<=[a-z0-9])(?=[A-Z])", RegexOptions.Compiled);
 
-        private readonly NewNovelOptions _options = new() { name = "MyNovel", title = "My Novel" };
+        // Names Unity gives a meaning of its own, under Assets or anywhere.
+        private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "StreamingAssets", "Resources", "Editor", "Plugins", "Gizmos",
+        };
+
+        // Serialized, so a recompile keeps what was typed.
+        [SerializeField] private NewNovelOptions _options = new() { name = "MyNovel", title = "My Novel" };
+
+        internal static Func<NewNovelOptions, BuiltScene> Maker = MakeEverything;
 
         [MenuItem("NovelForge/New Novel")]
         private static void Open() => GetWindow<NewNovelWizard>("New Novel");
@@ -39,12 +49,9 @@ namespace NovelForge.Editor
             {
                 if (GUILayout.Button("Create"))
                 {
-                    if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                    {
-                        NovelSetup setup = Create(_options);
-                        if (setup != null)
-                            Selection.activeObject = setup;
-                    }
+                    NovelSetup setup = Create(_options);
+                    if (setup != null)
+                        Selection.activeObject = setup;
                     GUIUtility.ExitGUI();
                 }
             }
@@ -57,6 +64,10 @@ namespace NovelForge.Editor
                 return "there are no options.";
             if (string.IsNullOrEmpty(options.name) || !GoodName.IsMatch(options.name))
                 return "the name must start with a Latin letter and hold only Latin letters, digits, '_' and '-'. The title can be anything.";
+            if (ReservedNames.Contains(options.name))
+                return $"Unity gives the folder name '{options.name}' a meaning of its own. Choose another.";
+            if (string.IsNullOrWhiteSpace(options.title))
+                return "the title cannot be empty.";
             string root = "Assets/" + options.name;
             if (Directory.Exists(root))
                 return $"{root} already exists; nothing there is overwritten.";
@@ -71,7 +82,8 @@ namespace NovelForge.Editor
             return null;
         }
 
-        // Makes everything and opens the scene. Null, with one error logged and nothing made, for bad options.
+        // Makes everything and opens the scene, after asking about unsaved changes in the open one. Null when the user
+        // cancels. Null, with one error logged and nothing left behind, for bad options or a failure on the way.
         public static NovelSetup Create(NewNovelOptions options)
         {
             string problem = Validate(options);
@@ -80,11 +92,42 @@ namespace NovelForge.Editor
                 Debug.LogError("NovelForge: the novel was not created — " + problem);
                 return null;
             }
-            TmpEssentials.EnsureImported();
-            // The setup Build returns: making its scene unloads and reloads assets, so the first object may be gone.
-            BuiltScene built = NovelSceneBuilder.Build(CreateAssets(options));
-            return built != null ? built.Setup : null;
+            if (!NovelSceneBuilder.AskToSaveScenes())
+                return null;
+            string root = "Assets/" + options.name;
+            try
+            {
+                // The setup Build returns: making its scene unloads and reloads assets, so the first object may be gone.
+                BuiltScene built = Maker(options);
+                if (built != null)
+                    return built.Setup;
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"NovelForge: the novel was not created — {e.Message}");
+            }
+            Remove(root);
+            return null;
         }
+
+        internal static BuiltScene MakeEverything(NewNovelOptions options)
+        {
+            TmpEssentials.EnsureImported();
+            return NovelSceneBuilder.BuildAsked(CreateAssets(options));
+        }
+
+        // A half-made folder would make the wizard refuse the same name next time.
+        private static void Remove(string root)
+        {
+            AssetDatabase.DeleteAsset(root);
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+            if (File.Exists(root + ".meta"))
+                File.Delete(root + ".meta");
+            AssetDatabase.Refresh();
+        }
+
+        internal static bool NeedsBoldAsset(Font regular, Font bold) => bold != null && bold != regular;
 
         internal static NovelSetup CreateAssets(NewNovelOptions options)
         {
@@ -100,7 +143,7 @@ namespace NovelForge.Editor
             NovelTheme theme = CreateAsset<NovelTheme>(root + "/Novel Theme.asset");
             theme.captions = options.language == NovelLanguage.Russian ? NovelCaptions.Russian() : NovelCaptions.English();
             theme.bodyFont = NovelFontAssets.GetOrCreate(options.regular, $"{root}/Fonts/{options.name}-Regular SDF.asset");
-            theme.boldFont = options.bold != null
+            theme.boldFont = NeedsBoldAsset(options.regular, options.bold)
                 ? NovelFontAssets.GetOrCreate(options.bold, $"{root}/Fonts/{options.name}-Bold SDF.asset")
                 : theme.bodyFont;
             EditorUtility.SetDirty(theme);

@@ -206,7 +206,7 @@ namespace NovelForge.Editor
         // An eye drawn from two built-in circles, so the icon needs no art file.
         private static Button BuildHideUiButton(NovelUiKit kit, Transform chrome)
         {
-            Button hideUi = kit.Button("HideUiButton", chrome, null);
+            Button hideUi = kit.IconButton("HideUiButton", chrome);
             var rect = (RectTransform)hideUi.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
             rect.anchoredPosition = new Vector2(-32f - 180f - 20f, -32f);

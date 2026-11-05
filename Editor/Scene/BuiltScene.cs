@@ -44,6 +44,9 @@ namespace NovelForge.Editor
             if (openerParent != null)
             {
                 var opener = new NovelFlow.PanelOpener { button = Kit.Button(name + "Button", openerParent, heading), panel = panel };
+                // Exit and Resume stay the last in their columns.
+                Transform last = place == PanelOpenerPlace.Title ? Flow.exitButton.transform : Flow.menuPanel.closeButton.transform;
+                opener.button.transform.SetSiblingIndex(last.GetSiblingIndex());
                 Flow.openers = Append(Flow.openers, opener);
             }
             return panel;

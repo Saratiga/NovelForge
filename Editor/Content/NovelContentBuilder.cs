@@ -101,6 +101,30 @@ namespace NovelForge.Editor
                 list.Add(new CharacterDefinition.Pose { emotion = emotion, sprite = sprite });
             }
 
+            foreach (string id in poses.Keys.ToList())
+            {
+                string lower = id.ToLowerInvariant();
+                if (id != lower && poses.ContainsKey(lower))
+                {
+                    Debug.LogWarning($"NovelForge: '{id}' in '{spriteFolder}' differs from '{lower}' only in case: its sprites are skipped, as on Windows both would be one asset. Rename the files.");
+                    poses.Remove(id);
+                }
+            }
+            string firstOfCase = null;
+            foreach (string id in poses.Keys.ToList())
+            {
+                if (firstOfCase != null && string.Equals(firstOfCase, id, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    Debug.LogWarning($"NovelForge: '{id}' in '{spriteFolder}' differs from '{firstOfCase}' only in case: its sprites are skipped, as on Windows both would be one asset. Rename the files.");
+                    poses.Remove(id);
+                    continue;
+                }
+                firstOfCase = id;
+                string problem = ContentNaming.IdProblem(id) ?? (DslGrammar.IsIdentifier(id) ? null : "is not a name a dialogue line can use: use Latin letters, digits and '_'");
+                if (problem != null)
+                    Debug.LogWarning($"NovelForge: character '{id}' in '{spriteFolder}' {problem}.");
+            }
+
             // Definitions already in the library keep their place and, with no sprites, stay: a speaker may have none.
             var definitions = new List<CharacterDefinition>(library.characters.Where(d => d != null));
             foreach (string id in poses.Keys)
@@ -136,7 +160,33 @@ namespace NovelForge.Editor
             if (!FolderExists(folder))
                 return current;
             List<(string Name, TAsset Asset)> found = Find<TAsset>(folder, extensions);
-            return found == null ? current : found.Select(item => make(item.Name, item.Asset)).ToArray();
+            return found == null ? current : OnePerId(found, folder).Select(item => make(item.Name, item.Asset)).ToArray();
+        }
+
+        // An id once, whatever its case or file format: the lower-case name wins, then the first. Warns about the rest
+        // and about any id a script could not name.
+        private static List<(string Name, T Asset)> OnePerId<T>(List<(string Name, T Asset)> found, string folder)
+        {
+            var kept = new List<(string Name, T Asset)>();
+            foreach (var group in found.GroupBy(item => item.Name.ToLowerInvariant()))
+            {
+                var items = group.ToList();
+                int chosen = System.Math.Max(0, items.FindIndex(item => item.Name == group.Key));
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (i == chosen)
+                        continue;
+                    string name = items[i].Name;
+                    Debug.LogWarning(name == items[chosen].Name
+                        ? $"NovelForge: two files in '{folder}' are named '{name}': one is skipped. Keep one format."
+                        : $"NovelForge: '{name}' in '{folder}' differs from '{items[chosen].Name}' only in case: it is skipped. Rename the file.");
+                }
+                kept.Add(items[chosen]);
+                string problem = ContentNaming.IdProblem(items[chosen].Name);
+                if (problem != null)
+                    Debug.LogWarning($"NovelForge: '{items[chosen].Name}' in '{folder}' {problem}.");
+            }
+            return kept;
         }
 
         // Null, and a warning, when any file did not import as an asset of this type: such a list would lose entries

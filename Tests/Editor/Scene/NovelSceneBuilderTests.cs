@@ -27,12 +27,13 @@ namespace NovelForge.Editor.Tests
         private class ExtraPanelExtension : INovelSceneExtension
         {
             public static bool Enabled;
+            public static PanelOpenerPlace Place = PanelOpenerPlace.Title;
 
             public void Extend(BuiltScene scene)
             {
                 if (!Enabled)
                     return;
-                NovelPanel panel = scene.AddPanel("Extra", "Extra heading", PanelOpenerPlace.Title, out RectTransform column);
+                NovelPanel panel = scene.AddPanel("Extra", "Extra heading", Place, out RectTransform column);
                 scene.Kit.BodyText("ExtraBody", column, "text", 30f);
                 panel.name = "Extra";
             }
@@ -66,6 +67,7 @@ namespace NovelForge.Editor.Tests
         public void TearDown()
         {
             ExtraPanelExtension.Enabled = false;
+            ExtraPanelExtension.Place = PanelOpenerPlace.Title;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             foreach (Object obj in _created)
                 Object.DestroyImmediate(obj);
@@ -508,6 +510,117 @@ namespace NovelForge.Editor.Tests
             Assert.That(column.GetChild(column.childCount - 1), Is.EqualTo(extra.closeButton.transform));
             LayoutProfile layout = built.Canvas.GetComponent<LayoutProfile>();
             Assert.That(layout.buttons, Has.Member(extra.closeButton.GetComponent<LayoutElement>()));
+        }
+
+        [Test]
+        public void ExtensionButton_InTheMenu_StandsAboveResume()
+        {
+            ExtraPanelExtension.Enabled = true;
+            ExtraPanelExtension.Place = PanelOpenerPlace.Menu;
+
+            BuiltScene built = Build();
+
+            Transform opener = built.MenuColumn.Find("ExtraButton");
+            Assert.That(opener.GetSiblingIndex(), Is.LessThan(built.Flow.menuPanel.closeButton.transform.GetSiblingIndex()));
+        }
+
+        [Test]
+        public void ExtensionButton_OnTheTitle_StandsAboveExit()
+        {
+            ExtraPanelExtension.Enabled = true;
+
+            BuiltScene built = Build();
+
+            Transform opener = built.TitleColumn.Find("ExtraButton");
+            Assert.That(opener.GetSiblingIndex(), Is.LessThan(built.Flow.exitButton.transform.GetSiblingIndex()));
+        }
+
+        [Test]
+        public void ExtensionText_InAColumn_IsWideEnoughToRead()
+        {
+            ExtraPanelExtension.Enabled = true;
+
+            var text = (RectTransform)Find(Build(), "ExtraBody");
+
+            Assert.That(text.sizeDelta.x, Is.EqualTo(1000f));
+        }
+
+        [Test]
+        public void EmptyCaptions_BuildWithEmptyLabels_AndWarn()
+        {
+            _theme.captions = new NovelCaptions();
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("captions.*newGame"));
+
+            BuiltScene built = Build();
+
+            Assert.That(TextOf(Find(built, "NewGameButton")), Is.Empty);
+            Assert.That(Find(built, "AutoSlot") != null, Is.True);
+        }
+
+        [Test]
+        public void HideUiButton_HasNoLabel()
+        {
+            Assert.That(Find(Build(), "HideUiButton").GetComponentInChildren<TMP_Text>(true) == null, Is.True);
+        }
+
+        [TestCase(1)]
+        [TestCase(30)]
+        public void Slots_FitOrScroll(int manualSlots)
+        {
+            _setup.manualSlots = manualSlots;
+
+            BuiltScene built = Build();
+
+            Transform scroll = Find(built, "SlotsScroll");
+            Assert.That(scroll.GetComponent<ScrollRect>().content, Is.EqualTo(Find(built, "Slots")));
+            Assert.That(Find(built, "Slots").IsChildOf(scroll), Is.True);
+            float height = scroll.GetComponent<LayoutElement>().preferredHeight;
+            Assert.That(height, Is.LessThanOrEqualTo(640f));
+            if (manualSlots == 1)
+                Assert.That(height, Is.EqualTo(140f), "one row needs no more than one row");
+        }
+
+        [Test]
+        public void Endings_ManyOfThemScroll()
+        {
+            _setup.endings = Enumerable.Range(0, 20).Select(i => new EndingsView.Ending { id = "e" + i, title = "E" + i }).ToArray();
+            _setup.story.Source = "> One\n";
+
+            BuiltScene built = Build();
+
+            Transform scroll = Find(built, "EndingsScroll");
+            Assert.That(built.Flow.endingsView.rowTemplate.transform.IsChildOf(scroll), Is.True);
+            Assert.That(scroll.GetComponent<LayoutElement>().preferredHeight, Is.LessThanOrEqualTo(640f));
+            Assert.That(scroll.GetComponent<ScrollRect>().content, Is.EqualTo(built.Flow.endingsView.rowTemplate.transform.parent));
+        }
+
+        [Test]
+        public void Endings_AFewOfThemTakeTheirOwnHeight()
+        {
+            Transform scroll = Find(Build(), "EndingsScroll");
+
+            Assert.That(scroll.GetComponent<LayoutElement>().preferredHeight, Is.EqualTo(2 * 72f + 18f));
+        }
+
+        [TestCase("")]
+        [TestCase(null)]
+        public void Validate_RefusesNoScriptId(string id)
+        {
+            _setup.scriptId = id;
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("scriptId"));
+        }
+
+        [TestCase(0f)]
+        [TestCase(-1f)]
+        public void Validate_RefusesAStageWithNoSize(float size)
+        {
+            _setup.stageHeightUnits = size;
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("stageHeightUnits"));
+
+            _setup.stageHeightUnits = 10.8f;
+            _setup.backgroundWidthUnits = size;
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("backgroundWidthUnits"));
         }
 
         [Test]

@@ -41,6 +41,14 @@ namespace NovelForge.Editor.Tests
             Assert.That(Folder(path, Marker("Assets/Game")), Is.EqualTo(expected));
         }
 
+        [TestCase("Assets/Game/art/cg/a.jpg", ContentFolder.Cg)]
+        [TestCase("Assets/Game/ART/Characters/a_b.png", ContentFolder.Characters)]
+        [TestCase("Assets/Game/audio/music/a.ogg", ContentFolder.Music)]
+        public void FolderNames_AreReadWhateverTheirCase(string path, ContentFolder expected)
+        {
+            Assert.That(Folder(path, Marker("Assets/Game")), Is.EqualTo(expected));
+        }
+
         [Test]
         public void NoMarker_NoRules()
         {
