@@ -1,0 +1,348 @@
+using System.Collections;
+using NovelForge.Runtime;
+using NovelForge.UI;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace NovelForge.PlayMode.Tests
+{
+    // The story and the panels when a player changes language, on real frames.
+    public class LanguagePlayModeTests
+    {
+        private const string Story =
+            "label start\n" +
+            "vera: Hello. @hello\n" +
+            "> Two. @two\n" +
+            "choice\n" +
+            "\"Yes\" @yes -> a\n" +
+            "\"No\" @no -> b\n" +
+            "label a\n" +
+            "> Took yes. @took_yes\n" +
+            "end first\n" +
+            "label b\n" +
+            "> Took no. @took_no\n" +
+            "end second\n";
+
+        private const string Russian =
+            "{\"hello\": \"Привет.\", \"two\": \"Два.\", \"yes\": \"Да\", \"no\": \"Нет\", \"took_yes\": \"Выбрано да.\", " +
+            "\"took_no\": \"Выбрано нет.\", \"name.vera\": \"Вера\"}";
+
+        private FlowFixture _game;
+        private CharacterLibrary _library;
+        private CharacterDefinition _vera;
+        private TextAsset _file;
+
+        [TearDown]
+        public void TearDown()
+        {
+            _game?.Dispose();
+            _game = null;
+            if (_library != null) Object.Destroy(_library);
+            if (_vera != null) Object.Destroy(_vera);
+            if (_file != null) Object.Destroy(_file);
+        }
+
+        private void Wire(FlowFixture game, string system = "en", ISettingsStorage settings = null)
+        {
+            _vera = ScriptableObject.CreateInstance<CharacterDefinition>();
+            _vera.id = "vera";
+            _vera.displayName = "Vera";
+            _library = ScriptableObject.CreateInstance<CharacterLibrary>();
+            _library.characters = new[] { _vera };
+            game.Runner.dialogue.library = _library;
+            _file = new TextAsset(Russian);
+            game.Runner.sourceLanguageCode = "en";
+            game.Runner.sourceLanguageName = "English";
+            game.Runner.languages = new[] { new LanguageEntry { code = "ru", name = "Русский", file = _file } };
+            game.Runner.SystemLanguageCode = () => system;
+            if (settings != null)
+                game.Runner.SettingsStorage = settings;
+            game.Runner.Settings.TextSpeed = 1f;
+        }
+
+        private IEnumerator Started(string system = "en", ISettingsStorage settings = null)
+        {
+            _game = new FlowFixture(Story, game => Wire(game, system, settings));
+            yield return null;
+        }
+
+        private IEnumerator Playing()
+        {
+            yield return Started();
+            _game.Flow.NewGame();
+            yield return null;
+            yield return null;
+        }
+
+        private string Body => _game.Runner.dialogue.dialogueBox.bodyText.text;
+        private string Name => _game.Runner.dialogue.dialogueBox.nameText.text;
+
+        private void Switch(string code) => _game.Runner.Settings.Language = code;
+
+        private string OptionText(int i) => _game.Options[i].GetComponentInChildren<TMP_Text>(true).text;
+
+        [UnityTest]
+        public IEnumerator SwitchOverALine_ShowsItInTheNewLanguage_WithoutAdvancing()
+        {
+            yield return Playing();
+            Assert.That(Body, Is.EqualTo("Hello."));
+            Assert.That(Name, Is.EqualTo("Vera"));
+            int position = _game.Runner.Playback.CreateSnapshot().PointerIndex;
+
+            Switch("ru");
+            yield return null;
+            yield return null;
+
+            Assert.That(Body, Is.EqualTo("Привет."));
+            Assert.That(Name, Is.EqualTo("Вера"));
+            Assert.That(_game.Runner.Playback.CreateSnapshot().PointerIndex, Is.EqualTo(position));
+            Assert.That(_game.Runner.IsRunning, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchOverAChoice_ChangesTheOptions_AndPickingStillBranches()
+        {
+            yield return Playing();
+            yield return _game.AdvanceToChoice();
+            Assert.That(OptionText(0), Is.EqualTo("Yes"));
+
+            Switch("ru");
+            yield return null;
+            yield return null;
+
+            Assert.That(OptionText(0), Is.EqualTo("Да"));
+            Assert.That(OptionText(1), Is.EqualTo("Нет"));
+            _game.Options[1].onClick.Invoke();
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.That(Body, Is.EqualTo("Выбрано нет."));
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchBack_ShowsTheSource()
+        {
+            yield return Playing();
+            Switch("ru");
+            yield return null;
+            yield return null;
+
+            Switch("en");
+            yield return null;
+            yield return null;
+
+            Assert.That(Body, Is.EqualTo("Hello."));
+            Assert.That(Name, Is.EqualTo("Vera"));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoSwitchesInARow_LeaveOneRun()
+        {
+            yield return Playing();
+
+            Switch("ru");
+            Switch("en");
+            Switch("ru");
+            yield return null;
+            yield return null;
+            Assert.That(Body, Is.EqualTo("Привет."));
+            Assert.That(_game.Runner.IsRunning, Is.True);
+
+            _game.Advance.Pending = true;
+            yield return null;
+            yield return null;
+            yield return null;
+
+            Assert.That(Body, Is.EqualTo("Два."), "one advance is one line: only one run is listening");
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchOnTheTitle_StartsNoStory()
+        {
+            yield return Started();
+
+            Switch("ru");
+            yield return null;
+
+            Assert.That(_game.Flow.IsOnTitle, Is.True);
+            Assert.That(_game.Runner.IsRunning, Is.False);
+            Assert.That(_game.Runner.Languages.CurrentCode, Is.EqualTo("ru"));
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchAfterTheEnd_StartsNoStory()
+        {
+            yield return Playing();
+            yield return _game.AdvanceToChoice();
+            _game.Options[0].onClick.Invoke();
+            yield return _game.AdvanceToEnd();
+            Assert.That(_game.Runner.IsRunning, Is.False);
+
+            Switch("ru");
+            yield return null;
+
+            Assert.That(_game.Runner.IsRunning, Is.False);
+            Assert.That(_game.Flow.IsOnTitle, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchBeforeBegin_OnlyTakesTheTable()
+        {
+            yield return Started();
+            _game.Runner.Prepare(_game.Story);
+
+            Switch("ru");
+            yield return null;
+
+            Assert.That(_game.Runner.IsRunning, Is.False);
+            Assert.That(_game.Runner.Context.Localization, Is.Not.Null);
+            _game.Runner.Begin();
+            yield return null;
+            yield return null;
+            Assert.That(Body, Is.EqualTo("Привет."));
+        }
+
+        [UnityTest]
+        public IEnumerator NewGameAfterASwitch_PlaysInTheNewLanguage()
+        {
+            yield return Started();
+            Switch("ru");
+
+            _game.Flow.NewGame();
+            yield return null;
+            yield return null;
+
+            Assert.That(Body, Is.EqualTo("Привет."));
+        }
+
+        [UnityTest]
+        public IEnumerator FirstLaunch_TakesTheSystemLanguage()
+        {
+            yield return Started("ru");
+
+            Assert.That(_game.Runner.Languages.CurrentCode, Is.EqualTo("ru"));
+            Assert.That(_game.Runner.Settings.Language, Is.Null, "nothing stored until the player picks");
+        }
+
+        [UnityTest]
+        public IEnumerator StoredPick_SurvivesANewRunner()
+        {
+            var storage = new PlayModeStorages.MemorySettings();
+            yield return Started("en", storage);
+            Switch("ru");
+            _game.Runner.Settings.Save();
+            _game.Dispose();
+            yield return null;
+
+            yield return Started("en", storage);
+
+            Assert.That(_game.Runner.Languages.CurrentCode, Is.EqualTo("ru"));
+        }
+
+        [UnityTest]
+        public IEnumerator StoredLanguageRemoved_FallsBack_AndStaysStored()
+        {
+            var storage = new PlayModeStorages.MemorySettings { Stored = new SettingsData { Language = "de" } };
+            yield return Started("en", storage);
+
+            Assert.That(_game.Runner.Languages.CurrentCode, Is.EqualTo("en"));
+            Assert.That(_game.Runner.Settings.Language, Is.EqualTo("de"));
+        }
+
+        [UnityTest]
+        public IEnumerator NoLanguages_FixedTableStillWorks()
+        {
+            _game = new FlowFixture(Story, game =>
+            {
+                Wire(game);
+                game.Runner.languages = new LanguageEntry[0];
+                game.Runner.localizationJson = _file;
+            });
+            yield return null;
+
+            _game.Flow.NewGame();
+            yield return null;
+            yield return null;
+
+            Assert.That(Body, Is.EqualTo("Привет."));
+        }
+
+        [UnityTest]
+        public IEnumerator NoLanguagesAndNoFile_ShowsTheScript()
+        {
+            _game = new FlowFixture(Story, game =>
+            {
+                Wire(game);
+                game.Runner.languages = new LanguageEntry[0];
+            });
+            yield return null;
+
+            _game.Flow.NewGame();
+            yield return null;
+            yield return null;
+
+            Assert.That(Body, Is.EqualTo("Hello."));
+            Assert.That(_game.Runner.Context.Localization, Is.Null);
+        }
+    }
+
+    // Music through a switch: the same track goes on, as in a live reload.
+    public class LanguageMusicPlayModeTests
+    {
+        private GameObject _go;
+        private NovelRunner _runner;
+        private AudioPresenter _audio;
+        private TextAsset _file;
+
+        [TearDown]
+        public void TearDown()
+        {
+            Object.Destroy(_go);
+            Object.Destroy(_file);
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchKeepsMusicPlaying()
+        {
+            _go = new GameObject("Runner");
+            _runner = _go.AddComponent<NovelRunner>();
+            PlayModeStorages.UseMemory(_runner);
+            _audio = _go.AddComponent<AudioPresenter>();
+            _audio.musicSourceA = _go.AddComponent<AudioSource>();
+            _audio.musicSourceB = _go.AddComponent<AudioSource>();
+            _audio.musicCrossfadeSeconds = 0f;
+            var library = ScriptableObject.CreateInstance<AudioLibrary>();
+            library.musicTracks = new[] { new AudioLibrary.Entry { id = "rain", clip = AudioClip.Create("rain", 44100, 1, 44100, false) } };
+            library.sfxClips = new AudioLibrary.Entry[0];
+            _audio.library = library;
+            _runner.audio = _audio;
+            _file = new TextAsset("{\"a\": \"А\"}");
+            _runner.sourceLanguageCode = "en";
+            _runner.sourceLanguageName = "English";
+            _runner.languages = new[] { new LanguageEntry { code = "ru", name = "Русский", file = _file } };
+            _runner.SystemLanguageCode = () => "en";
+
+            var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            asset.name = "story";
+            asset.Source = "music rain\nwait 100\n";
+            _runner.Prepare(asset);
+            _runner.Begin();
+            for (int i = 0; i < 10 && !_audio.IsSteadyOn("rain"); i++)
+                yield return null;
+            Assert.That(_audio.IsSteadyOn("rain"), Is.True);
+            AudioSource playing = _audio.musicSourceA.clip != null ? _audio.musicSourceA : _audio.musicSourceB;
+            int samples = playing.timeSamples;
+
+            yield return null;
+            _runner.Settings.Language = "ru";
+            yield return null;
+            yield return null;
+
+            Assert.That(_audio.IsSteadyOn("rain"), Is.True);
+            Assert.That(playing.isPlaying, Is.True);
+            Assert.That(playing.timeSamples, Is.GreaterThanOrEqualTo(samples), "the track went on and did not start again");
+        }
+    }
+}

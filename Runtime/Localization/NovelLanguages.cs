@@ -57,8 +57,14 @@ namespace NovelForge.Runtime
             return sourceText;
         }
 
+        // The exact code first, so "pt-BR" can be chosen beside "pt"; then the same language in another form.
         private string Find(string code)
         {
+            foreach (LanguageOption option in _available)
+            {
+                if (code != null && string.Equals(option.Code, code, StringComparison.OrdinalIgnoreCase))
+                    return option.Code;
+            }
             foreach (LanguageOption option in _available)
             {
                 if (LanguageCodes.Same(option.Code, code))

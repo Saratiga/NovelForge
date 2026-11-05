@@ -14,6 +14,16 @@ namespace NovelForge.PlayMode.Tests
             runner.ProgressStorage = new NoProgress();
         }
 
+        // Remembers between runners, for a test of what survives a restart.
+        internal class MemorySettings : ISettingsStorage
+        {
+            public SettingsData Stored;
+
+            public SettingsData Load() => Stored;
+
+            public void Save(SettingsData data) => Stored = data;
+        }
+
         private class NoReadLog : IReadLogStorage
         {
             public IEnumerable<string> Load() => new string[0];

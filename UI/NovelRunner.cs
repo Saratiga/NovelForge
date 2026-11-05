@@ -15,9 +15,35 @@ namespace NovelForge.UI
         // Optional: without it 'fade', 'flash' and 'shake' do nothing.
         [SerializeField] internal ScreenEffectsPresenter effects;
         [SerializeField] internal TextAsset localizationJson;
+        [SerializeField] internal string sourceLanguageCode;
+        [SerializeField] internal string sourceLanguageName;
+        [SerializeField] internal LanguageEntry[] languages = new LanguageEntry[0];
         [SerializeField] internal ReadingControlsView readingControls;
         [SerializeField] internal HistoryView history;
         [SerializeField] internal ReadingKeyboardInput readingKeyboard;
+
+        /// <summary>
+        /// The novel's languages, set from the player's pick, or from the system's language until there is one. A
+        /// change of <see cref="NovelSettings.Language"/> selects at once, and a running story repeats its current
+        /// command in the new language.
+        /// </summary>
+        public NovelLanguages Languages
+        {
+            get
+            {
+                if (_languages == null)
+                {
+                    // Assigned first: the settings' first load applies them, which selects through this property.
+                    _languages = new NovelLanguages(sourceLanguageCode, sourceLanguageName, languages);
+                    _languages.Changed += OnLanguageChanged;
+                    SelectStoredLanguage();
+                }
+                return _languages;
+            }
+        }
+
+        // A seam for tests: the language a first launch looks for.
+        internal Func<string> SystemLanguageCode = () => LanguageCodes.FromSystem(Application.systemLanguage);
 
         public StoryContext Context { get; private set; }
         public PlaybackController Playback { get; private set; }
@@ -128,6 +154,8 @@ namespace NovelForge.UI
         // True once this Prepare's run has started; a run that ended or stopped cannot take edited text.
         private bool _begun;
         private ReadLog _readLog;
+        private NovelLanguages _languages;
+        private LocalizationTable _fixedTable;
         private NovelSettings _settings;
         private ISettingsStorage _settingsStorage;
         private IProgressStorage _progressStorage;
@@ -184,13 +212,16 @@ namespace NovelForge.UI
                 // The explicit check: an unassigned field is a fake null, which an interface would read as a presenter.
                 Effects = effects != null ? effects : null,
                 Timing = Timing,
-                Localization = localizationJson != null ? LocalizationTable.FromJson(localizationJson.text) : null,
+                Localization = CurrentLocalization(),
                 Reading = reading,
                 Progress = Progress,
                 OnBeforeChoice = RaiseBeforeChoice,
             };
             if (dialogue != null)
+            {
                 dialogue.Reading = reading;
+                dialogue.Languages = Languages;
+            }
             if (history != null) history.Bind(reading);
             if (readingControls != null) readingControls.Bind(reading);
             if (readingKeyboard != null) readingKeyboard.Bind(reading);
@@ -257,6 +288,18 @@ namespace NovelForge.UI
                 return new StoryReloadResult(StoryReloadStatus.PositionLost, message, 0);
             }
 
+            LoadedSource = source;
+            RestartAt(compiled, index, stack);
+
+            int line = compiled.LineOf(index);
+            string where = position.Label == null ? "before the first label" : $"'{position.Label}'";
+            return new StoryReloadResult(StoryReloadStatus.Reloaded, $"script reloaded, continuing at {where} +{position.Offset} (line {line}).", line);
+        }
+
+        // The run goes on from this command, which runs again. Variables, scene and reading state stay, the scene shows
+        // again at once, and a track already playing goes on. A run not begun takes the place and goes on waiting.
+        private void RestartAt(NovelScript compiled, int index, int[] stack)
+        {
             bool running = IsRunning;
             bool keepMusic = false;
             if (running)
@@ -272,13 +315,36 @@ namespace NovelForge.UI
 
             Playback = new PlaybackController(compiled, Context);
             Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = index, CallStack = stack });
-            LoadedSource = source;
             if (running)
                 StartCoroutine(RunAndNotify(instantReplay: true, includeMusic: !keepMusic));
+        }
 
-            int line = compiled.LineOf(index);
-            string where = position.Label == null ? "before the first label" : $"'{position.Label}'";
-            return new StoryReloadResult(StoryReloadStatus.Reloaded, $"script reloaded, continuing at {where} +{position.Offset} (line {line}).", line);
+        // With translations the current one, null for the source; without any, the one fixed file, if there is one.
+        private LocalizationTable CurrentLocalization()
+        {
+            if (languages != null && languages.Length > 0)
+                return Languages.CurrentTable;
+            if (localizationJson == null)
+                return null;
+            return _fixedTable ??= LocalizationTable.FromJson(localizationJson.text);
+        }
+
+        private void SelectStoredLanguage()
+        {
+            NovelSettings settings = Settings;
+            _languages.Select(_languages.Resolve(settings.Language, SystemLanguageCode()));
+        }
+
+        private void OnLanguageChanged()
+        {
+            if (Context == null)
+                return;
+            Context.Localization = CurrentLocalization();
+            if (IsRunning)
+            {
+                PlaybackSnapshot snapshot = Playback.CreateSnapshot();
+                RestartAt(Playback.Script, snapshot.PointerIndex, snapshot.CallStack);
+            }
         }
 
         // Like a load: nothing is applied until everything resolves, and a request that does not fit starts from the top.
@@ -342,6 +408,8 @@ namespace NovelForge.UI
             }
             if (Context?.Reading != null)
                 Context.Reading.SkipUnread = settings.SkipUnread;
+            if (_languages != null)
+                SelectStoredLanguage();
         }
 
         public void Begin()

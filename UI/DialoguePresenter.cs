@@ -21,6 +21,9 @@ namespace NovelForge.UI
         [SerializeField] internal DialogueBoxView dialogueBox;
         [SerializeField] internal PositionSlot[] positionSlots = Array.Empty<PositionSlot>();
 
+        // Set by the runner in Prepare, like Reading.
+        internal NovelLanguages Languages;
+
         // The run's reading state, handed on to the dialogue box, which decides how each line advances.
         internal ReadingState Reading
         {
@@ -58,7 +61,7 @@ namespace NovelForge.UI
             }
             else
             {
-                displayName = character.DisplayName;
+                displayName = Languages != null ? Languages.Text("name." + characterId, character.DisplayName) : character.DisplayName;
                 nameColor = character.NameColor;
 
                 if (!string.IsNullOrEmpty(emotion))

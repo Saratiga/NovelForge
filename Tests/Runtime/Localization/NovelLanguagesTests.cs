@@ -168,6 +168,17 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void ExactCode_WinsOverTheSameLanguage()
+        {
+            NovelLanguages languages = Languages(Entry("pt", "Português", "{}"), Entry("pt-BR", "Português (Brasil)", "{}"));
+
+            languages.Select("pt-BR");
+
+            Assert.That(languages.CurrentCode, Is.EqualTo("pt-BR"));
+            Assert.That(languages.Resolve("pt", null), Is.EqualTo("pt"));
+        }
+
+        [Test]
         public void Select_TakesARegionalOrOtherCaseCode()
         {
             NovelLanguages languages = WithRussian();
