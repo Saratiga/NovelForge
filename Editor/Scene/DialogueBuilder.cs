@@ -135,6 +135,7 @@ namespace NovelForge.Editor
             RectTransform blocker = kit.Node("ChoiceBlocker", choices);
             NovelUiKit.Stretch(blocker);
             kit.Image(blocker, new Color(0f, 0f, 0f, 0.35f));
+            blocker.gameObject.AddComponent<ScreenFill>();
             RectTransform options = kit.Node("Options", choices);
             options.anchorMin = options.anchorMax = new Vector2(0.5f, 0.55f);
             options.sizeDelta = new Vector2(1100f, 0f);
@@ -243,7 +244,10 @@ namespace NovelForge.Editor
             RectTransform panel = kit.Node("Panel", root);
             NovelUiKit.Stretch(panel);
             // Nearly opaque: the line on screen and the controls under it would show through and mix with the list.
-            kit.Image(panel, new Color(theme.ink.r, theme.ink.g, theme.ink.b, 0.98f));
+            RectTransform backdrop = kit.Node("Backdrop", panel);
+            NovelUiKit.Stretch(backdrop);
+            kit.Image(backdrop, new Color(theme.ink.r, theme.ink.g, theme.ink.b, 0.98f));
+            backdrop.gameObject.AddComponent<ScreenFill>();
             TMP_Text heading = kit.Text("Heading", panel, captions.historyHeading, theme.headingSize, true, theme.paper, TextAlignmentOptions.Center);
             heading.rectTransform.anchorMin = new Vector2(0f, 1f);
             heading.rectTransform.anchorMax = new Vector2(1f, 1f);

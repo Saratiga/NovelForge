@@ -586,6 +586,17 @@ namespace NovelForge.Editor.Tests
                 Assert.That(height, Is.EqualTo(140f), "one row needs no more than one row");
         }
 
+        // Both sit under the safe area, and a notch's strip must not stay undimmed beside them.
+        [TestCase("ChoiceBlocker")]
+        [TestCase("Backdrop")]
+        public void DimLayers_ReachTheScreensEdge(string name)
+        {
+            Transform layer = Find(Build(), name);
+
+            Assert.That(layer.GetComponent<ScreenFill>() != null, Is.True);
+            Assert.That(layer.GetComponent<Image>() != null, Is.True);
+        }
+
         [Test]
         public void Gallery_FitsAPhoneInTheCompactProfile()
         {
