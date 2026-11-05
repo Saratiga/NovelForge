@@ -166,8 +166,8 @@ namespace NovelForge.Editor
         private static ReadingRow BuildReadingRow(NovelUiKit kit, Transform chrome, NovelCaptions captions)
         {
             RectTransform row = kit.Node("ReadingControls", chrome);
-            row.anchorMin = row.anchorMax = new Vector2(1f, 0f);
-            row.pivot = new Vector2(1f, 0f);
+            row.anchorMin = row.anchorMax = new Vector2(kit.Metrics.RowAnchorX, 0f);
+            row.pivot = new Vector2(kit.Metrics.RowAnchorX, 0f);
             row.anchoredPosition = new Vector2(-kit.Metrics.RowRight, kit.Metrics.RowBottom);
             row.sizeDelta = new Vector2(5 * kit.Metrics.RowButtonWidth + 4 * kit.Metrics.RowGap, kit.ButtonHeight);
             row.gameObject.AddComponent<LayoutElement>().preferredHeight = kit.ButtonHeight;
@@ -191,11 +191,11 @@ namespace NovelForge.Editor
         // The quick save note sits just above the row, right-aligned with it; it hides with the interface.
         private static TMP_Text BuildSavedText(NovelUiKit kit, Transform chrome, NovelCaptions captions)
         {
-            TMP_Text saved = kit.Text("SavedText", chrome, kit.Caption(nameof(NovelCaptions.saved)), 28f, false, kit.Theme.paper, TextAlignmentOptions.Right);
+            TMP_Text saved = kit.Text("SavedText", chrome, kit.Caption(nameof(NovelCaptions.saved)), kit.Metrics.SavedSize, false, kit.Theme.paper, TextAlignmentOptions.Right);
             saved.rectTransform.anchorMin = saved.rectTransform.anchorMax = new Vector2(1f, 0f);
             saved.rectTransform.pivot = new Vector2(1f, 0f);
-            saved.rectTransform.anchoredPosition = new Vector2(-kit.Metrics.RowRight, kit.Metrics.RowBottom + kit.ButtonHeight + 8f);
-            saved.rectTransform.sizeDelta = new Vector2(400f, 44f);
+            saved.rectTransform.anchoredPosition = new Vector2(-kit.Metrics.RowRight, kit.Metrics.RowBottom + kit.ButtonHeight + kit.Metrics.SavedGap);
+            saved.rectTransform.sizeDelta = kit.Metrics.SavedBox;
             saved.gameObject.SetActive(false);
             return saved;
         }

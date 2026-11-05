@@ -27,6 +27,7 @@ namespace NovelForge.UI
         [SerializeField] internal NovelScriptAsset story;
         [SerializeField] internal string scriptId;
         [SerializeField] internal string[] slotIds = new string[0];
+        [SerializeField] internal NovelOrientation orientation;
         [SerializeField] internal GameObject titleScreen;
         [SerializeField] internal GameObject gameplayUi;
         [SerializeField] internal CanvasGroup storyLayer;
@@ -157,14 +158,19 @@ namespace NovelForge.UI
 #if UNITY_ANDROID
             exitButton.gameObject.SetActive(false);
             Screen.orientation = ScreenOrientation.AutoRotation;
-            Screen.autorotateToPortrait = false;
-            Screen.autorotateToPortraitUpsideDown = false;
-            Screen.autorotateToLandscapeLeft = true;
-            Screen.autorotateToLandscapeRight = true;
+            var (portrait, portraitDown, left, right) = AllowedRotation(orientation);
+            Screen.autorotateToPortrait = portrait;
+            Screen.autorotateToPortraitUpsideDown = portraitDown;
+            Screen.autorotateToLandscapeLeft = left;
+            Screen.autorotateToLandscapeRight = right;
 #else
             exitButton.onClick.AddListener(() => QuitAction());
 #endif
         }
+
+        // The phone may turn over within the novel's orientation, never out of it.
+        internal static (bool Portrait, bool PortraitDown, bool Left, bool Right) AllowedRotation(NovelOrientation orientation) =>
+            orientation == NovelOrientation.Portrait ? (true, true, false, false) : (false, false, true, true);
 
         private void Start()
         {

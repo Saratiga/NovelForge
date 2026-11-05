@@ -13,15 +13,17 @@ namespace NovelForge.Editor
     {
         private static readonly Color Clear = new(0f, 0f, 0f, 0f);
 
-        public NovelUiKit(NovelTheme theme)
+        public NovelUiKit(NovelTheme theme, NovelOrientation orientation = NovelOrientation.Landscape)
         {
             Theme = theme;
-            Metrics = NovelLayoutMetrics.Landscape();
+            Orientation = orientation;
+            Metrics = NovelLayoutMetrics.For(orientation);
         }
 
         public NovelTheme Theme { get; }
+        public NovelOrientation Orientation { get; }
         public NovelLayoutMetrics Metrics { get; }
-        public float ButtonHeight => Theme.normal.button;
+        public float ButtonHeight => Orientation == NovelOrientation.Portrait ? Theme.portrait.button : Theme.normal.button;
         // The captions of the settings panel, which grow with the dialogue in the compact profile.
         internal List<TMP_Text> ReadingCaptions { get; } = new();
         // Settings rows are tap targets too, and the compact profile makes them taller.
@@ -142,9 +144,19 @@ namespace NovelForge.Editor
         public Button RowButton(string name, Transform parent, CaptionText label)
         {
             Button button = Button(name, parent, label);
-            button.GetComponentInChildren<TMP_Text>().fontSize = Metrics.SmallLabelSize;
+            FitRowLabel(button.GetComponentInChildren<TMP_Text>());
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             return button;
+        }
+
+        private void FitRowLabel(TMP_Text text)
+        {
+            text.fontSize = Metrics.SmallLabelSize;
+            if (Metrics.RowLabelMin <= 0f)
+                return;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Metrics.RowLabelMin;
+            text.fontSizeMax = Metrics.SmallLabelSize;
         }
 
         // A free-standing button in a corner of the parent, sized like the in-game menu button but wider.
@@ -182,6 +194,7 @@ namespace NovelForge.Editor
             toggle.graphic = onBar;
             toggle.isOn = false;
             TMP_Text text = BodyText("Label", rect, label, Metrics.SmallLabelSize);
+            FitRowLabel(text);
             Stretch(text.rectTransform, 8f, 0f, 8f, 0f);
             rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 60f;
             return toggle;
@@ -236,7 +249,7 @@ namespace NovelForge.Editor
             var handleArea = (RectTransform)slider.handleRect.parent;
             handleArea.anchorMin = new Vector2(0f, 0.2f);
             handleArea.anchorMax = new Vector2(1f, 0.8f);
-            slider.handleRect.sizeDelta = new Vector2(56f, 0f);
+            slider.handleRect.sizeDelta = new Vector2(Metrics.SliderHandleWidth, 0f);
             return slider;
         }
 

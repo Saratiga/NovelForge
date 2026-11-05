@@ -27,6 +27,12 @@ namespace NovelForge.Editor
             content.gameObject.AddComponent<NovelForge.UI.SafeAreaFitter>();
             TMP_Text title = kit.Text("TitleText", content, new CaptionText(setup.title, "title"), theme.titleSize, true, theme.paper, TextAlignmentOptions.Center);
             NovelUiKit.Anchor(title.rectTransform, new Vector2(0.5f, metrics.TitleY), new Vector2(metrics.TitleWidth, metrics.TitleHeight));
+            if (metrics.TitleMinSize > 0f)
+            {
+                title.enableAutoSizing = true;
+                title.fontSizeMin = metrics.TitleMinSize;
+                title.fontSizeMax = theme.titleSize;
+            }
             TMP_Text subtitle = kit.Text("Subtitle", content, new CaptionText(setup.subtitle, "subtitle"), theme.subtitleSize, false, theme.accent, TextAlignmentOptions.Center);
             NovelUiKit.Anchor(subtitle.rectTransform, new Vector2(0.5f, metrics.SubtitleY), new Vector2(metrics.SubtitleWidth, metrics.SubtitleHeight));
             RectTransform column = kit.Column("Buttons", content, new Vector2(0.5f, metrics.ColumnY));

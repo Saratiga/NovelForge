@@ -45,10 +45,17 @@ namespace NovelForge.Editor.Tests
                 line.Append("|h=").Append(N(element.preferredHeight));
             var text = node.GetComponent<TMP_Text>();
             if (text != null)
+            {
                 line.Append("|font=").Append(N(text.fontSize));
+                if (text.enableAutoSizing)
+                    line.Append("|auto=").Append(N(text.fontSizeMin)).Append(',').Append(N(text.fontSizeMax));
+            }
+            var linear = node.GetComponent<HorizontalOrVerticalLayoutGroup>();
+            if (linear != null)
+                line.Append("|gap=").Append(N(linear.spacing));
             var group = node.GetComponent<GridLayoutGroup>();
             if (group != null)
-                line.Append("|grid=").Append(V(group.cellSize)).Append('x').Append(group.constraintCount);
+                line.Append("|grid=").Append(V(group.cellSize)).Append('x').Append(group.constraintCount).Append("|gap=").Append(V(group.spacing));
             lines.Add(line.ToString());
             foreach (Transform child in node)
                 Walk(child, path, lines);

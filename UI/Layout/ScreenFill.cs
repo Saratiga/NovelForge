@@ -11,7 +11,9 @@ namespace NovelForge.UI
         private RectTransform _rect;
         private RectTransform _canvas;
 
-        private void OnEnable()
+        private void OnEnable() => FitNow();
+
+        internal void FitNow()
         {
             _rect = (RectTransform)transform;
             Canvas canvas = GetComponentInParent<Canvas>(true);

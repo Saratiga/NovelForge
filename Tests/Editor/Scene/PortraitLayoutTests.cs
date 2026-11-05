@@ -1,0 +1,199 @@
+using System.Collections.Generic;
+using System.Linq;
+using NovelForge.Runtime;
+using NovelForge.UI;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace NovelForge.Editor.Tests
+{
+    // A portrait scene laid out at the sizes of the phones it is for.
+    public class PortraitLayoutTests
+    {
+        private readonly List<Object> _created = new();
+        private NovelSetup _setup;
+
+        private static IEnumerable<object[]> Phones() => PhoneLayout.Cases();
+
+        [SetUp]
+        public void SetUp()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var theme = Make<NovelTheme>();
+            theme.captions = NovelCaptions.Russian();
+            _setup = Make<NovelSetup>();
+            _setup.orientation = NovelOrientation.Portrait;
+            _setup.title = "Название";
+            _setup.subtitle = "Подзаголовок";
+            _setup.scriptId = "story";
+            _setup.story = Make<NovelScriptAsset>();
+            _setup.story.Source = "label start\n> One\nend first\n";
+            _setup.characters = Make<CharacterLibrary>();
+            _setup.backgrounds = Make<BackgroundLibrary>();
+            _setup.audio = Make<AudioLibrary>();
+            _setup.theme = theme;
+            _setup.endings = new[] { new EndingsView.Ending { id = "first", title = "Первый" } };
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            foreach (Object made in _created)
+                Object.DestroyImmediate(made);
+            _created.Clear();
+        }
+
+        private T Make<T>() where T : ScriptableObject
+        {
+            T made = ScriptableObject.CreateInstance<T>();
+            _created.Add(made);
+            return made;
+        }
+
+        private BuiltScene Build() => NovelSceneBuilder.BuildIntoActiveScene(_setup);
+
+        private BuiltScene OnPhone(int width, int height, bool safeArea)
+        {
+            BuiltScene built = Build();
+            PhoneLayout.Show(built, width, height, safeArea);
+            return built;
+        }
+
+        [TestCaseSource(nameof(Phones))]
+        public void Story_FitsTheSafeArea(int width, int height, bool safeArea)
+        {
+            BuiltScene built = OnPhone(width, height, safeArea);
+
+            PhoneLayout.ShowStory(built, true);
+
+            Rect safe = PhoneLayout.SafeRect(built, width, height, safeArea);
+            Assert.That(PhoneLayout.Outside(built, safe), Is.Empty);
+            Assert.That(PhoneLayout.TooSmall(built, width), Is.Empty);
+        }
+
+        [TestCaseSource(nameof(Phones))]
+        public void Title_FitsTheSafeArea(int width, int height, bool safeArea)
+        {
+            BuiltScene built = OnPhone(width, height, safeArea);
+
+            PhoneLayout.ShowTitle(built);
+
+            Rect safe = PhoneLayout.SafeRect(built, width, height, safeArea);
+            Assert.That(PhoneLayout.Outside(built, safe), Is.Empty);
+            Assert.That(PhoneLayout.TooSmall(built, width), Is.Empty);
+            Assert.That(PhoneLayout.Overlaps(built.TitleColumn), Is.Empty);
+            Assert.That(ColumnOverlapsCorners(built), Is.False);
+        }
+
+        private static bool ColumnOverlapsCorners(BuiltScene built)
+        {
+            Rect column = PhoneLayout.WorldRect(built.TitleColumn);
+            return new[] { built.Flow.galleryButton, built.Flow.exitButton }
+                .Where(b => b != built.Flow.exitButton)
+                .Any(b => PhoneLayout.WorldRect((RectTransform)b.transform).Overlaps(column));
+        }
+
+        [TestCaseSource(nameof(Phones))]
+        public void ReadingRow_ButtonsDoNotOverlap_AndOptionsStayClearOfIt(int width, int height, bool safeArea)
+        {
+            BuiltScene built = OnPhone(width, height, safeArea);
+
+            PhoneLayout.ShowStory(built, true);
+
+            RectTransform row = built.Dialogue.ReadingControls.GetComponent<RectTransform>();
+            Assert.That(PhoneLayout.Overlaps(row), Is.Empty);
+            Rect rowRect = PhoneLayout.WorldRect(row);
+            foreach (Button option in built.Dialogue.Choices.optionButtons)
+                Assert.That(PhoneLayout.WorldRect((RectTransform)option.transform).Overlaps(rowRect), Is.False, option.name);
+            RectTransform box = built.Dialogue.Dialogue.dialogueBox.GetComponent<RectTransform>();
+            Assert.That(PhoneLayout.WorldRect(box).Overlaps(rowRect), Is.False, "the row stands above the box");
+        }
+
+        [TestCaseSource(nameof(Phones))]
+        public void TopButtons_StayClearOfTheOptions(int width, int height, bool safeArea)
+        {
+            BuiltScene built = OnPhone(width, height, safeArea);
+
+            PhoneLayout.ShowStory(built, true);
+
+            Rect menu = PhoneLayout.WorldRect((RectTransform)built.Dialogue.MenuButton.transform);
+            Rect hide = PhoneLayout.WorldRect((RectTransform)built.Dialogue.HideUiButton.transform);
+            Assert.That(menu.Overlaps(hide), Is.False);
+            foreach (Button option in built.Dialogue.Choices.optionButtons)
+            {
+                Assert.That(PhoneLayout.WorldRect((RectTransform)option.transform).Overlaps(menu), Is.False, option.name);
+                Assert.That(PhoneLayout.WorldRect((RectTransform)option.transform).Overlaps(hide), Is.False, option.name);
+            }
+        }
+
+        [Test]
+        public void DialogueBox_StaysAtTheBottom_OnA21To9Phone()
+        {
+            BuiltScene built = OnPhone(360, 840, false);
+
+            PhoneLayout.ShowStory(built, false);
+
+            Rect box = PhoneLayout.WorldRect(built.Dialogue.Dialogue.dialogueBox.GetComponent<RectTransform>());
+            Rect canvas = PhoneLayout.WorldRect((RectTransform)built.Canvas.transform);
+            Assert.That(box.yMin - canvas.yMin, Is.LessThan(100f));
+            Assert.That(box.height, Is.LessThan(canvas.height * 0.3f), "spare height goes to the stage");
+            Assert.That(box.width, Is.GreaterThan(1000f));
+        }
+
+        [TestCaseSource(nameof(Phones))]
+        public void DimLayer_ReachesTheScreenEdges(int width, int height, bool safeArea)
+        {
+            BuiltScene built = OnPhone(width, height, safeArea);
+
+            PhoneLayout.ShowStory(built, true);
+
+            Rect dim = PhoneLayout.WorldRect((RectTransform)built.Dialogue.Choices.blocker.transform);
+            Rect canvas = PhoneLayout.WorldRect((RectTransform)built.Canvas.transform);
+            Assert.That(dim.yMax, Is.EqualTo(canvas.yMax).Within(0.5f));
+            Assert.That(dim.yMin, Is.EqualTo(canvas.yMin).Within(0.5f));
+        }
+
+        [Test]
+        public void Canvas_IsWidthMatched_InPortrait()
+        {
+            CanvasScaler scaler = Build().Canvas.GetComponent<CanvasScaler>();
+
+            Assert.That(scaler.referenceResolution, Is.EqualTo(new Vector2(1080f, 2400f)));
+            Assert.That(scaler.matchWidthOrHeight, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Layout_UsesThePortraitSizesInBothProfiles()
+        {
+            LayoutProfile layout = Build().Canvas.GetComponent<LayoutProfile>();
+
+            Assert.That(layout.normal.button, Is.EqualTo(144f));
+            Assert.That(layout.compact.button, Is.EqualTo(144f));
+            Assert.That(layout.normal.body, Is.EqualTo(48f));
+            Assert.That(layout.compact.name, Is.EqualTo(42f));
+        }
+
+        [Test]
+        public void Flow_GetsTheOrientation()
+        {
+            Assert.That(Build().Flow.orientation, Is.EqualTo(NovelOrientation.Portrait));
+        }
+
+        [Test]
+        public void Setup_IsLandscapeByDefault()
+        {
+            Assert.That(Make<NovelSetup>().orientation, Is.EqualTo(NovelOrientation.Landscape));
+        }
+
+        [Test]
+        public void AllowedRotation_FollowsTheOrientation()
+        {
+            Assert.That(NovelFlow.AllowedRotation(NovelOrientation.Portrait), Is.EqualTo((true, true, false, false)));
+            Assert.That(NovelFlow.AllowedRotation(NovelOrientation.Landscape), Is.EqualTo((false, false, true, true)));
+        }
+    }
+}

@@ -185,7 +185,7 @@ namespace NovelForge.Editor
 
         private static BuiltScene Compose(NovelSetup setup, Scene scene)
         {
-            var kit = new NovelUiKit(setup.theme);
+            var kit = new NovelUiKit(setup.theme, setup.orientation);
             NovelCaptions captions = setup.theme.captions;
             StageBuilder.Result stage = StageBuilder.Build(setup);
 
@@ -242,6 +242,7 @@ namespace NovelForge.Editor
             flow.story = setup.story;
             flow.scriptId = setup.scriptId;
             flow.slotIds = manualSlots;
+            flow.orientation = setup.orientation;
             flow.titleScreen = title.Root.gameObject;
             flow.gameplayUi = gameplay.gameObject;
             flow.storyLayer = dialogue.StoryLayer;
@@ -373,8 +374,9 @@ namespace NovelForge.Editor
             layout.nameText = dialogue.NameText;
             layout.buttons = tapTargets.ToArray();
             layout.readingTexts = readingTexts.ToArray();
-            layout.normal = built.Theme.normal;
-            layout.compact = built.Theme.compact;
+            bool portrait = built.Kit.Orientation == NovelOrientation.Portrait;
+            layout.normal = portrait ? built.Theme.portrait : built.Theme.normal;
+            layout.compact = portrait ? built.Theme.portrait : built.Theme.compact;
             layout.heights = built.AreaHeights;
         }
     }
