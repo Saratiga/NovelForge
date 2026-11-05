@@ -245,8 +245,38 @@ namespace NovelForge.Editor.Tests
             var row = built.Flow.settingsView.textSpeed.transform.parent as RectTransform;
             Rect caption = PhoneLayout.WorldRect(row.Find("Label") as RectTransform);
 
-            Assert.That(caption.height, Is.EqualTo(72f).Within(0.5f));
+            Assert.That(caption.height, Is.EqualTo(64f).Within(0.5f));
             Assert.That(row.GetComponent<LayoutElement>().preferredHeight, Is.EqualTo(272f));
+        }
+
+        [Test]
+        public void SettingsRows_LeaveAGapBetweenCaptionAndControl()
+        {
+            BuiltScene built = OnPhone(360, 800, false);
+            PhoneLayout.ShowPanel(built, built.Flow.settingsPanel);
+
+            var row = built.Flow.settingsView.textSpeed.transform.parent as RectTransform;
+            Rect caption = PhoneLayout.WorldRect(row.Find("Label") as RectTransform);
+            Rect slider = PhoneLayout.WorldRect((RectTransform)built.Flow.settingsView.textSpeed.transform);
+
+            Assert.That(caption.yMin - slider.yMax, Is.EqualTo(8f).Within(0.5f));
+        }
+
+        [TestCase(0f)]
+        [TestCase(1f)]
+        public void SliderHandle_StaysInsideItsRow_AtTheEnds(float end)
+        {
+            BuiltScene built = OnPhone(360, 800, false);
+            PhoneLayout.ShowPanel(built, built.Flow.settingsPanel);
+            Slider slider = built.Flow.settingsView.musicVolume;
+
+            slider.normalizedValue = end;
+            Canvas.ForceUpdateCanvases();
+
+            Rect row = PhoneLayout.WorldRect(slider.transform.parent as RectTransform);
+            Rect handle = PhoneLayout.WorldRect(slider.handleRect);
+            Assert.That(handle.xMin, Is.GreaterThanOrEqualTo(row.xMin - 0.5f), "the scroll area clips what leaves the row");
+            Assert.That(handle.xMax, Is.LessThanOrEqualTo(row.xMax + 0.5f), "the scroll area clips what leaves the row");
         }
 
         [Test]

@@ -31,8 +31,11 @@ namespace NovelForge.Editor
 
         // Settings
         public float SliderHandleWidth;
-        // Above zero, a settings row holds its caption above its control, in this much height over the control.
+        // How far the handle's travel stops short of each end of the slider.
+        public float SliderHandleInset;
+        // Above zero, a settings row holds its caption above its control, in this much height over the control, the gap included.
         public float StackedCaptionHeight;
+        public float StackedCaptionGap;
         public float ButtonWidth;
 
         // Buttons at the top of the screen
@@ -100,7 +103,9 @@ namespace NovelForge.Editor
                 SavedGap = 8f,
                 SavedBox = new Vector2(480f, 60f),
                 SliderHandleWidth = 84f,
+                SliderHandleInset = 42f,
                 StackedCaptionHeight = 72f,
+                StackedCaptionGap = 8f,
                 ButtonWidth = 760f,
                 RowAnchorX = 0.5f,
                 RowRight = 0f,
@@ -204,6 +209,7 @@ namespace NovelForge.Editor
                 SavedGap = 8f,
                 SavedBox = new Vector2(400f, 44f),
                 SliderHandleWidth = 56f,
+                SliderHandleInset = 10f,
                 ButtonWidth = 520f,
                 RowAnchorX = 1f,
                 RowRight = 80f,

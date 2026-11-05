@@ -248,6 +248,7 @@ namespace NovelForge.Editor
             var handleArea = (RectTransform)slider.handleRect.parent;
             handleArea.anchorMin = new Vector2(0f, 0.2f);
             handleArea.anchorMax = new Vector2(1f, 0.8f);
+            handleArea.sizeDelta = new Vector2(-2f * Metrics.SliderHandleInset, handleArea.sizeDelta.y);
             slider.handleRect.sizeDelta = new Vector2(Metrics.SliderHandleWidth, 0f);
             return slider;
         }
@@ -315,7 +316,7 @@ namespace NovelForge.Editor
                 stacked ? TextAlignmentOptions.BottomLeft : TextAlignmentOptions.Right);
             label.rectTransform.anchorMin = stacked ? new Vector2(0f, 0f) : new Vector2(0f, 0f);
             label.rectTransform.anchorMax = stacked ? new Vector2(1f, 1f) : new Vector2(0.5f, 1f);
-            label.rectTransform.offsetMin = stacked ? new Vector2(0f, ButtonHeight) : Vector2.zero;
+            label.rectTransform.offsetMin = stacked ? new Vector2(0f, ButtonHeight + Metrics.StackedCaptionGap) : Vector2.zero;
             label.rectTransform.offsetMax = Vector2.zero;
             ReadingCaptions.Add(label);
             return row;
