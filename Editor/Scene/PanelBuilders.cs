@@ -219,6 +219,8 @@ namespace NovelForge.Editor
             Color colour = arrow.targetGraphic.color;
             arrow.targetGraphic.color = new Color(colour.r, colour.g, colour.b, colour.a * 0.6f);
             arrow.GetComponentInChildren<TMP_Text>().richText = false;
+            // Left and Right turn the picture; they must not move the selection too.
+            arrow.navigation = new Navigation { mode = Navigation.Mode.None };
             return arrow;
         }
     }

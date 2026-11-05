@@ -498,6 +498,7 @@ namespace NovelForge.Editor.Tests
             Assert.That(gallery.previousButton.transform.IsChildOf(gallery.viewerPanel.transform), Is.True);
             Assert.That(gallery.nextButton.transform.IsChildOf(gallery.viewerPanel.transform), Is.True);
             Assert.That(gallery.previousButton != gallery.viewerPanel.closeButton, Is.True);
+            Assert.That(gallery.nextButton.navigation.mode, Is.EqualTo(Navigation.Mode.None));
             Assert.That(gallery.nextButton.GetComponentInParent<SafeAreaFitter>(true) != null, Is.True, "a notch must not cover an arrow");
         }
 
