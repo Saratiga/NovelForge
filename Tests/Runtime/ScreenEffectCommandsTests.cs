@@ -62,6 +62,44 @@ namespace NovelForge.Runtime.Tests
             Assert.That(e.Message, Does.Contain("rejected arguments"));
         }
 
+        [TestCase("fade out 1,5")]
+        [TestCase("fade in 1,5")]
+        [TestCase("flash 1,5")]
+        [TestCase("flash white 1,5")]
+        [TestCase("shake 0.05 1,5")]
+        public void SecondsWithAComma_AreCalledNotANumber(string line)
+        {
+            var e = Assert.Throws<ParseException>(() => new ScriptCompiler().Compile(line + "\n"));
+
+            Assert.That(e.Message, Does.Contain("'1,5' is not a number"));
+            Assert.That(e.Message, Does.Not.Contain("colour"));
+        }
+
+        [Test]
+        public void AWordThatIsNoColour_IsStillCalledNotAColour()
+        {
+            var e = Assert.Throws<ParseException>(() => new ScriptCompiler().Compile("fade out red\n"));
+
+            Assert.That(e.Message, Does.Contain("'red' is not a colour"));
+        }
+
+        [TestCase("fade in 1e30")]
+        [TestCase("fade out 601")]
+        [TestCase("flash 1e30")]
+        [TestCase("shake 0.05 1e30")]
+        public void SecondsBeyondTheLimit_AreACompileError(string line)
+        {
+            var e = Assert.Throws<ParseException>(() => new ScriptCompiler().Compile(line + "\n"));
+
+            Assert.That(e.Message, Does.Contain("seconds"));
+        }
+
+        [Test]
+        public void SecondsAtTheLimit_AreAccepted()
+        {
+            Assert.DoesNotThrow(() => new ScriptCompiler().Compile("fade out 600\n"));
+        }
+
         [Test]
         public void StrengthAtTheLimit_IsAccepted()
         {
@@ -212,7 +250,7 @@ namespace NovelForge.Runtime.Tests
         public void CustomCommand_WithAnEffectName_IsRejected(string name)
         {
             var registry = CommandRegistry.CreateDefault();
-            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex($"'{name}'.*already registered"));
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex($"'{name}'.*built-in command"));
 
             CommandRegistry.RegisterTypes(registry, new[] { (name, typeof(TestPingCommand)) });
 

@@ -149,12 +149,24 @@ namespace NovelForge.Runtime.Tests
         public void RegisterTypes_NameAlreadyRegistered_LogsErrorAndKeepsFirst()
         {
             var registry = CommandRegistry.CreateDefault();
-            LogAssert.Expect(LogType.Error, new Regex("'bg'.*already registered"));
+            LogAssert.Expect(LogType.Error, new Regex("'bg' on '.*EchoCommand' is a built-in command"));
 
             CommandRegistry.RegisterTypes(registry, new[] { ("bg", typeof(EchoCommand)) });
 
             registry.TryCreate("bg", "room", out var command);
             Assert.IsInstanceOf<ShowBackgroundCommand>(command);
+        }
+
+        [Test]
+        public void RegisterTypes_NamedLikeAnEffect_IsCalledBuiltIn()
+        {
+            var registry = CommandRegistry.CreateDefault();
+            LogAssert.Expect(LogType.Error, new Regex("'fade' on '.*EchoCommand' is a built-in command"));
+
+            CommandRegistry.RegisterTypes(registry, new[] { ("fade", typeof(EchoCommand)) });
+
+            registry.TryCreate("fade", "in", out var command);
+            Assert.IsInstanceOf<FadeCommand>(command);
         }
 
         [Test]

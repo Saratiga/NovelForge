@@ -9,6 +9,8 @@ namespace NovelForge.Runtime
     internal static class ScreenEffectArgs
     {
         public const float DefaultSeconds = 0.5f;
+        // Ten minutes is already a mistake; a typo like 1e30 would hold the story for good.
+        public const float MaxSeconds = 600f;
         public const float DefaultStrength = 0.02f;
         public const float MaxStrength = 0.2f;
 
@@ -37,6 +39,8 @@ namespace NovelForge.Runtime
             float seconds = ParseNumber(tokens[start]);
             if (seconds < 0f)
                 throw new ArgumentException("seconds cannot be negative.");
+            if (seconds > MaxSeconds)
+                throw new ArgumentException($"seconds must be at most {MaxSeconds}.");
             return seconds;
         }
 
@@ -51,6 +55,9 @@ namespace NovelForge.Runtime
             float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
             && !float.IsNaN(value) && !float.IsInfinity(value);
 
+        private static bool StartsLikeANumber(string token) =>
+            char.IsDigit(token[0]) || token[0] == '-' || token[0] == '+' || token[0] == '.';
+
         private static Color ParseColor(string token)
         {
             if (token == "black")
@@ -59,6 +66,8 @@ namespace NovelForge.Runtime
                 return Color.white;
             if (HexColor.IsMatch(token) && ColorUtility.TryParseHtmlString(token, out Color color))
                 return color;
+            if (StartsLikeANumber(token))
+                throw new ArgumentException($"'{token}' is not a number: write seconds with a dot, like 1.5.");
             throw new ArgumentException($"'{token}' is not a colour: use black, white or #RRGGBB.");
         }
     }

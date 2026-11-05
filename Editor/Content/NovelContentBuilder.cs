@@ -103,6 +103,7 @@ namespace NovelForge.Editor
 
             // Definitions already in the library keep their place and, with no sprites, stay: a speaker may have none.
             var definitions = new List<CharacterDefinition>(library.characters.Where(d => d != null));
+            DropCaseTwins(poses, definitions, spriteFolder);
             foreach (string id in poses.Keys)
             {
                 if (definitions.Any(d => d.Id == id))
@@ -129,6 +130,28 @@ namespace NovelForge.Editor
             EditorUtility.SetDirty(library);
         }
 
+        // On Windows ids differing only in case would be one asset. An id in the library wins, then a lower-case one, then
+        // the first by name; the others lose their sprites, with a warning.
+        private static void DropCaseTwins(SortedDictionary<string, List<CharacterDefinition.Pose>> poses, List<CharacterDefinition> definitions, string folder)
+        {
+            var kept = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (CharacterDefinition definition in definitions)
+                kept.Add(definition.Id ?? string.Empty);
+            foreach (string id in poses.Keys.OrderBy(id => id == id.ToLowerInvariant() ? 0 : 1).ThenBy(id => id, System.StringComparer.Ordinal).ToList())
+            {
+                if (kept.TryGetValue(id, out string winner) && winner != id)
+                {
+                    Debug.LogWarning($"NovelForge: '{id}' in '{folder}' differs from '{winner}' only in case: its sprites are skipped, as on Windows both would be one asset. Rename the files.");
+                    poses.Remove(id);
+                    continue;
+                }
+                kept.Add(id);
+                string problem = ContentNaming.IdProblem(id) ?? (DslGrammar.IsIdentifier(id) ? null : "is not a name a dialogue line can use: use Latin letters, digits and '_'");
+                if (problem != null)
+                    Debug.LogWarning($"NovelForge: character '{id}' in '{folder}' {problem}.");
+            }
+        }
+
         // A missing folder is almost always a rename or a typo, so the list it fed is kept as it is.
         private static TEntry[] Entries<TAsset, TEntry>(string folder, string[] extensions, TEntry[] current, System.Func<string, TAsset, TEntry> make)
             where TAsset : Object
@@ -136,7 +159,33 @@ namespace NovelForge.Editor
             if (!FolderExists(folder))
                 return current;
             List<(string Name, TAsset Asset)> found = Find<TAsset>(folder, extensions);
-            return found == null ? current : found.Select(item => make(item.Name, item.Asset)).ToArray();
+            return found == null ? current : OnePerId(found, folder).Select(item => make(item.Name, item.Asset)).ToArray();
+        }
+
+        // An id once, whatever its case or file format: the lower-case name wins, then the first. Warns about the rest
+        // and about any id a script could not name.
+        private static List<(string Name, T Asset)> OnePerId<T>(List<(string Name, T Asset)> found, string folder)
+        {
+            var kept = new List<(string Name, T Asset)>();
+            foreach (var group in found.GroupBy(item => item.Name.ToLowerInvariant()))
+            {
+                var items = group.ToList();
+                int chosen = System.Math.Max(0, items.FindIndex(item => item.Name == group.Key));
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (i == chosen)
+                        continue;
+                    string name = items[i].Name;
+                    Debug.LogWarning(name == items[chosen].Name
+                        ? $"NovelForge: two files in '{folder}' are named '{name}': one is skipped. Keep one format."
+                        : $"NovelForge: '{name}' in '{folder}' differs from '{items[chosen].Name}' only in case: it is skipped. Rename the file.");
+                }
+                kept.Add(items[chosen]);
+                string problem = ContentNaming.IdProblem(items[chosen].Name);
+                if (problem != null)
+                    Debug.LogWarning($"NovelForge: '{items[chosen].Name}' in '{folder}' {problem}.");
+            }
+            return kept;
         }
 
         // Null, and a warning, when any file did not import as an asset of this type: such a list would lose entries

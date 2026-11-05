@@ -23,7 +23,8 @@ namespace NovelForge.UI
             return (min, max);
         }
 
-        private void Start() => Apply();
+        // Not Start: a panel opened in the middle of a frame draws in that frame, and Start would come a frame later.
+        private void OnEnable() => Apply();
 
         private void Update()
         {

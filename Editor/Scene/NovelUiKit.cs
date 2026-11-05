@@ -12,6 +12,7 @@ namespace NovelForge.Editor
     {
         private const float LabelSize = 32f;
         private const float SmallLabelSize = 26f;
+        private const float TextWidth = 1000f;
         private static readonly Color Clear = new(0f, 0f, 0f, 0f);
 
         public NovelUiKit(NovelTheme theme) => Theme = theme;
@@ -59,7 +60,9 @@ namespace NovelForge.Editor
         public TMP_Text Text(string name, Transform parent, string text, float size, bool bold, Color color, TextAlignmentOptions alignment)
         {
             var tmp = Node(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
-            tmp.text = text;
+            tmp.text = text ?? string.Empty;
+            // Wide enough to read in a panel's column, which does not control widths; callers set their own size.
+            tmp.rectTransform.sizeDelta = new Vector2(TextWidth, size * 1.5f);
             TMP_FontAsset font = bold ? Theme.boldFont : Theme.bodyFont;
             if (font != null)
                 tmp.font = font;
@@ -76,6 +79,15 @@ namespace NovelForge.Editor
 
         public Button Button(string name, Transform parent, string label)
         {
+            Button button = IconButton(name, parent);
+            TMP_Text text = BodyText("Label", button.transform, label, LabelSize);
+            Stretch(text.rectTransform, 16f, 0f, 16f, 0f);
+            return button;
+        }
+
+        // A button in the theme's look with nothing on it.
+        public Button IconButton(string name, Transform parent)
+        {
             RectTransform rect = Node(name, parent);
             rect.sizeDelta = new Vector2(520f, ButtonHeight);
             Image image = Image(rect, Theme.buttonSprite != null ? Color.white : Theme.button, Theme.buttonSprite);
@@ -87,11 +99,6 @@ namespace NovelForge.Editor
             colors.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.5f);
             button.colors = colors;
             rect.gameObject.AddComponent<LayoutElement>().preferredHeight = ButtonHeight;
-            if (label != null)
-            {
-                TMP_Text text = BodyText("Label", rect, label, LabelSize);
-                Stretch(text.rectTransform, 16f, 0f, 16f, 0f);
-            }
             return button;
         }
 
@@ -214,6 +221,33 @@ namespace NovelForge.Editor
             handleArea.anchorMax = new Vector2(1f, 0.8f);
             slider.handleRect.sizeDelta = new Vector2(56f, 0f);
             return slider;
+        }
+
+        // A vertical scroll area for a panel's column: as tall as its content up to maxHeight, and it scrolls after that.
+        // Returns the content; give it a layout group, and contentHeight says how tall that will be.
+        public RectTransform Scroll(string name, string contentName, Transform parent, float width, float contentHeight, float maxHeight)
+        {
+            float height = Mathf.Clamp(contentHeight, 0f, maxHeight);
+            RectTransform root = Node(name, parent);
+            root.sizeDelta = new Vector2(width, height);
+            root.gameObject.AddComponent<LayoutElement>().preferredHeight = height;
+            var scroll = root.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 40f;
+            RectTransform viewport = Node("Viewport", root);
+            Stretch(viewport);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            Image(viewport, Clear);
+            scroll.viewport = viewport;
+            RectTransform content = Node(contentName, viewport);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.sizeDelta = Vector2.zero;
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content = content;
+            return content;
         }
 
         public RectTransform Column(string name, Transform parent, Vector2 anchor)

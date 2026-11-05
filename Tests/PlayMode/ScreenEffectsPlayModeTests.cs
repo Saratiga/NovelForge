@@ -207,6 +207,28 @@ namespace NovelForge.PlayMode.Tests
         }
 
         [UnityTest]
+        public IEnumerator Save_DuringAFlash_ThePictureHasNoFlash()
+        {
+            yield return Playing("flash white 100\n> Line\n");
+            _camera.clearFlags = CameraClearFlags.SolidColor;
+            _camera.backgroundColor = Color.black;
+            yield return null;
+            _fitter.Refit();
+            Assert.That(_effects.flashRenderer.color.a, Is.GreaterThan(0.5f));
+
+            _game.Flow.OpenMenu();
+            _game.Flow.Saves.Save("slot-0");
+
+            byte[] picture = _game.Saves.Load("slot-0").Data.Thumbnail;
+            var texture = new Texture2D(2, 2);
+            Assert.That(texture.LoadImage(picture), Is.True);
+            Color middle = texture.GetPixel(texture.width / 2, texture.height / 2);
+            Object.Destroy(texture);
+            Assert.That(middle.r, Is.LessThan(0.1f), "the white flash is not in the picture");
+            Assert.That(_effects.flashRenderer.color.a, Is.GreaterThan(0.5f), "the flash goes on behind the panel");
+        }
+
+        [UnityTest]
         public IEnumerator RunnerWithoutEffects_PlaysOn()
         {
             _game = new FlowFixture("fade out\nflash\nshake\n> Line\n");

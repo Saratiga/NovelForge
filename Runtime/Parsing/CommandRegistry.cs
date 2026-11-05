@@ -104,6 +104,11 @@ namespace NovelForge.Runtime
                     Debug.LogError($"NovelForge: [NovelCommand] type '{type.FullName}' needs a public constructor (string rawArgs) — skipped.");
                     continue;
                 }
+                if (taken.Contains(name) && Array.IndexOf(BuiltinNames, name) >= 0)
+                {
+                    Debug.LogError($"NovelForge: [NovelCommand] '{name}' on '{type.FullName}' is a built-in command — skipped. Choose another name.");
+                    continue;
+                }
                 if (!taken.Add(name))
                 {
                     Debug.LogError($"NovelForge: [NovelCommand] '{name}' on '{type.FullName}' is already registered — skipped.");

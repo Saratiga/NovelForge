@@ -23,11 +23,15 @@ namespace NovelForge.Editor
             NovelUiKit.Stretch(root);
             Image background = kit.Image(root, theme.titleBackground != null ? Color.white : theme.ink);
             background.sprite = theme.titleBackground;
-            TMP_Text title = kit.Text("TitleText", root, setup.title, theme.titleSize, true, theme.paper, TextAlignmentOptions.Center);
+            // The background fills the screen; what the player reads and taps stays clear of a notch.
+            RectTransform content = kit.Node("Content", root);
+            NovelUiKit.Stretch(content);
+            content.gameObject.AddComponent<NovelForge.UI.SafeAreaFitter>();
+            TMP_Text title = kit.Text("TitleText", content, setup.title, theme.titleSize, true, theme.paper, TextAlignmentOptions.Center);
             NovelUiKit.Anchor(title.rectTransform, new Vector2(0.5f, 0.72f), new Vector2(1400f, 180f));
-            TMP_Text subtitle = kit.Text("Subtitle", root, setup.subtitle, theme.subtitleSize, false, theme.accent, TextAlignmentOptions.Center);
+            TMP_Text subtitle = kit.Text("Subtitle", content, setup.subtitle, theme.subtitleSize, false, theme.accent, TextAlignmentOptions.Center);
             NovelUiKit.Anchor(subtitle.rectTransform, new Vector2(0.5f, 0.6f), new Vector2(1000f, 60f));
-            RectTransform column = kit.Column("Buttons", root, new Vector2(0.5f, 0.32f));
+            RectTransform column = kit.Column("Buttons", content, new Vector2(0.5f, 0.32f));
 
             var result = new Result
             {
@@ -43,11 +47,11 @@ namespace NovelForge.Editor
             float left = CornerMargin;
             if (withEndings)
             {
-                result.Endings = kit.CornerButton("EndingsButton", root, captions.endings, Vector2.zero, new Vector2(left, CornerMargin));
+                result.Endings = kit.CornerButton("EndingsButton", content, captions.endings, Vector2.zero, new Vector2(left, CornerMargin));
                 left += CornerWidth + CornerGap;
             }
-            result.Gallery = kit.CornerButton("GalleryButton", root, captions.gallery, Vector2.zero, new Vector2(left, CornerMargin));
-            result.Settings = kit.CornerButton("SettingsButton", root, captions.settings, new Vector2(1f, 0f), new Vector2(-CornerMargin, CornerMargin));
+            result.Gallery = kit.CornerButton("GalleryButton", content, captions.gallery, Vector2.zero, new Vector2(left, CornerMargin));
+            result.Settings = kit.CornerButton("SettingsButton", content, captions.settings, new Vector2(1f, 0f), new Vector2(-CornerMargin, CornerMargin));
             return result;
         }
     }

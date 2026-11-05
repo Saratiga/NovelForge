@@ -205,6 +205,49 @@ namespace NovelForge.Editor.Tests
             Assert.That(AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(TempAsset).Source, Does.Contain("@a_1"));
         }
 
+        [Test]
+        public void StampAsset_KeepsAByteOrderMark()
+        {
+            File.WriteAllText(TempAsset, "label a\n> One\n", new System.Text.UTF8Encoding(true));
+            AssetDatabase.ImportAsset(TempAsset);
+
+            LineIdStamper.StampAsset(AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(TempAsset));
+
+            byte[] bytes = File.ReadAllBytes(TempAsset);
+            Assert.That(bytes.Take(3), Is.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }));
+            Assert.That(File.ReadAllText(TempAsset), Does.Contain("@a_1"));
+        }
+
+        [Test]
+        public void StampAsset_WithoutAByteOrderMark_AddsNone()
+        {
+            File.WriteAllText(TempAsset, "label a\n> One\n", new System.Text.UTF8Encoding(false));
+            AssetDatabase.ImportAsset(TempAsset);
+
+            LineIdStamper.StampAsset(AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(TempAsset));
+
+            Assert.That(File.ReadAllBytes(TempAsset)[0], Is.EqualTo((byte)'l'));
+        }
+
+        [Test]
+        public void StampAsset_ReadOnlyFile_LogsOneErrorAndStampsNothing()
+        {
+            File.WriteAllText(TempAsset, "label a\n> One\n");
+            AssetDatabase.ImportAsset(TempAsset);
+            File.SetAttributes(TempAsset, FileAttributes.ReadOnly);
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, new System.Text.RegularExpressions.Regex("NovelForge: line ids were not stamped"));
+            try
+            {
+                Assert.That(LineIdStamper.StampAsset(AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(TempAsset)), Is.EqualTo(0));
+            }
+            finally
+            {
+                File.SetAttributes(TempAsset, FileAttributes.Normal);
+            }
+
+            Assert.That(File.ReadAllText(TempAsset), Is.EqualTo("label a\n> One\n"));
+        }
+
         // Runs every dialogue and narration line with no presenters, to read what the game would show.
         private class RecordingLines
         {

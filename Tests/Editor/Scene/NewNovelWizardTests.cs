@@ -36,9 +36,120 @@ namespace NovelForge.Editor.Tests
         [TestCase("Новелла")]
         [TestCase("1st")]
         [TestCase("a/b")]
+        [TestCase("StreamingAssets")]
+        [TestCase("streamingassets")]
+        [TestCase("Resources")]
+        [TestCase("Editor")]
+        [TestCase("Plugins")]
+        [TestCase("Gizmos")]
+        [TestCase("Novel-")]
+        [TestCase("Novel_")]
         public void Validate_RefusesABadName(string name)
         {
             Assert.That(NewNovelWizard.Validate(new NewNovelOptions { name = name, title = "T" }), Is.Not.Null);
+        }
+
+        [TestCase("Novel-")]
+        [TestCase("Novel_")]
+        public void Validate_SaysAboutTheLastCharacter(string name)
+        {
+            Assert.That(NewNovelWizard.Validate(new NewNovelOptions { name = name, title = "T" }), Does.Contain("end"));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void Validate_RefusesAnEmptyTitle(string title)
+        {
+            Assert.That(NewNovelWizard.Validate(new NewNovelOptions { name = _name, title = title }), Does.Contain("title"));
+        }
+
+        [Test]
+        public void Create_FailingMidWay_LeavesNothingAndCanBeRepeated()
+        {
+            NewNovelWizard.Maker = options =>
+            {
+                NewNovelWizard.CreateAssets(options);
+                Assert.That(Directory.Exists(Root), Is.True);
+                throw new IOException("disk full");
+            };
+            LogAssert.Expect(LogType.Error, new Regex("NovelForge: the novel was not created.*disk full"));
+            try
+            {
+                Assert.That(NewNovelWizard.Create(Options()), Is.Null);
+            }
+            finally
+            {
+                NewNovelWizard.Maker = NewNovelWizard.MakeEverything;
+            }
+
+            Assert.That(Directory.Exists(Root), Is.False);
+            Assert.That(File.Exists(Root + ".meta"), Is.False);
+            Assert.That(NewNovelWizard.Validate(Options()), Is.Null);
+        }
+
+        [Test]
+        public void Create_RefusedToLeaveTheOpenScene_MakesNothing()
+        {
+            NovelSceneBuilder.AskToSaveScenes = () => false;
+            try
+            {
+                Assert.That(NewNovelWizard.Create(Options()), Is.Null);
+            }
+            finally
+            {
+                NovelSceneBuilder.AskToSaveScenes = NovelSceneBuilder.AskUser;
+            }
+
+            Assert.That(Directory.Exists(Root), Is.False);
+        }
+
+        [Test]
+        public void Build_RefusedToLeaveTheOpenScene_LeavesItOpen()
+        {
+            NovelSetup setup = NewNovelWizard.CreateAssets(Options());
+            Scene before = SceneManager.GetActiveScene();
+            NovelSceneBuilder.AskToSaveScenes = () => false;
+            try
+            {
+                Assert.That(NovelSceneBuilder.Build(setup), Is.Null);
+            }
+            finally
+            {
+                NovelSceneBuilder.AskToSaveScenes = NovelSceneBuilder.AskUser;
+            }
+
+            Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(before));
+            Assert.That(File.Exists(Root + "/Scenes/Main.unity"), Is.False);
+        }
+
+        [Test]
+        public void BoldFont_EqualToTheRegular_NeedsNoAssetOfItsOwn()
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            Assert.That(NewNovelWizard.NeedsBoldAsset(font, font), Is.False);
+            Assert.That(NewNovelWizard.NeedsBoldAsset(font, null), Is.False);
+        }
+
+        [Test]
+        public void WindowFields_SurviveARecompile()
+        {
+            var window = ScriptableObject.CreateInstance<NewNovelWizard>();
+            try
+            {
+                var serialized = new SerializedObject(window);
+
+                Assert.That(serialized.FindProperty("_options.name").stringValue, Is.EqualTo("MyNovel"));
+                Assert.That(serialized.FindProperty("_options.title"), Is.Not.Null);
+                Assert.That(serialized.FindProperty("_options.language"), Is.Not.Null);
+                Assert.That(serialized.FindProperty("_options.regular"), Is.Not.Null);
+                Assert.That(serialized.FindProperty("_options.bold"), Is.Not.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(window);
+            }
         }
 
         [Test]

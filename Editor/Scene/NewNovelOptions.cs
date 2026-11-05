@@ -4,6 +4,7 @@ namespace NovelForge.Editor
 {
     public enum NovelLanguage { Russian, English }
 
+    [System.Serializable]
     public class NewNovelOptions
     {
         // The folder under Assets and the source of the script id: Latin letters, digits, '_' and '-'.

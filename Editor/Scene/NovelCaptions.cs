@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using NovelForge.UI;
 
 namespace NovelForge.Editor
@@ -14,6 +17,13 @@ namespace NovelForge.Editor
         public string endingHidden, galleryLocked;
         public string auto, skip, history, quickSave, quickLoad, saved, option;
         public SaveLoadView.Texts saveLoad = SaveLoadView.Texts.English;
+
+        // The names of the captions nobody filled in.
+        internal IReadOnlyList<string> EmptyFields() => typeof(NovelCaptions)
+            .GetFields(BindingFlags.Public | BindingFlags.Instance)
+            .Where(field => field.FieldType == typeof(string) && string.IsNullOrEmpty((string)field.GetValue(this)))
+            .Select(field => field.Name)
+            .ToList();
 
         public static NovelCaptions Russian() => new()
         {

@@ -17,7 +17,7 @@ namespace NovelForge.Editor
         private const float PixelsPerUnit = 100f;
 
         // Bump when the rules change, so Unity reimports the assets they cover.
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         internal static ContentFolder TryGetFolder(string assetPath, Func<string, bool> fileExists)
         {
@@ -32,7 +32,8 @@ namespace NovelForge.Editor
                 ("/Audio/Sfx/", ContentFolder.Sfx),
             })
             {
-                int at = assetPath.IndexOf(folder, StringComparison.Ordinal);
+                // Whatever the case: Windows does not tell Art from art, so neither do the rules.
+                int at = assetPath.IndexOf(folder, StringComparison.OrdinalIgnoreCase);
                 if (at > 0)
                     return fileExists(assetPath.Substring(0, at) + "/" + MarkerFileName) ? kind : ContentFolder.None;
             }

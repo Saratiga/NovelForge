@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using NovelForge.Runtime;
@@ -96,6 +97,120 @@ namespace NovelForge.Editor.Tests
             Assert.That(vera.TryGetSprite("neutral", out _), Is.True);
             Assert.That(AssetDatabase.GetAssetPath(vera), Is.EqualTo(Output + "/Characters/vera.asset"));
             Assert.That(AssetDatabase.GetAssetPath(_setup.characters), Is.EqualTo(Output + "/CharacterLibrary.asset"));
+        }
+
+        [Test]
+        public void CharacterIds_DifferingOnlyInCase_KeepTheLowerCaseOne()
+        {
+            Png(Art + "/Characters/Vera_angry.png");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("'Vera'.*'vera'.*only in case"));
+            LogAssert.Expect(LogType.Warning, new Regex("new character 'vera'"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.characters.characters.Length, Is.EqualTo(1));
+            Assert.That(_setup.characters.TryGetCharacter("vera", out CharacterDefinition vera), Is.True);
+            Assert.That(vera.TryGetSprite("angry", out _), Is.False);
+            Assert.That(vera.TryGetSprite("sad", out _), Is.True);
+        }
+
+        // Sorted by character code, Ab and aB have Ac between them. Other emotions, as Windows sees one file otherwise.
+        [Test]
+        public void CharacterIds_DifferingOnlyInCase_AreFoundWithAnotherIdBetween()
+        {
+            Png(Art + "/Characters/Ab_x.png");
+            Png(Art + "/Characters/Ac_x.png");
+            Png(Art + "/Characters/aB_y.png");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("'aB'.*'Ab'.*only in case"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.characters.characters.Select(c => c.Id).Count(id => id.ToLowerInvariant() == "ab"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CharacterId_DifferingFromALibraryDefinitionInCase_IsSkipped()
+        {
+            RebuildExpectingNewCharacter("vera");
+            AssetDatabase.DeleteAsset(Art + "/Characters/vera_neutral.png");
+            AssetDatabase.DeleteAsset(Art + "/Characters/vera_sad.png");
+            Png(Art + "/Characters/Vera_angry.png");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("'Vera'.*'vera'.*only in case"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.characters.characters.Length, Is.EqualTo(1));
+            Assert.That(_setup.characters.characters[0].Id, Is.EqualTo("vera"));
+        }
+
+        [Test]
+        public void EntryIds_DifferingOnlyInCase_KeepTheLowerCaseOne()
+        {
+            // Another extension: on Windows one folder cannot hold ROOM.png next to room.png.
+            Jpg(Art + "/Backgrounds/ROOM.jpg");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("new character 'vera'"));
+            LogAssert.Expect(LogType.Warning, new Regex("'ROOM'.*'room'.*only in case"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.backgrounds.backgrounds.Where(e => e.id.ToLowerInvariant() == "room").Select(e => e.id), Is.EqualTo(new[] { "room" }));
+        }
+
+        [Test]
+        public void SameNameInTwoFormats_GivesOneEntryAndAWarning()
+        {
+            Png(Art + "/Backgrounds/street.png");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("new character 'vera'"));
+            LogAssert.Expect(LogType.Warning, new Regex("two files.*'street'"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.backgrounds.backgrounds.Count(e => e.id == "street"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void IdWithACapital_StaysAndWarns()
+        {
+            Png(Art + "/Backgrounds/OldHouse.png");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("new character 'vera'"));
+            LogAssert.Expect(LogType.Warning, new Regex("'OldHouse'.*capital"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.backgrounds.backgrounds.Any(e => e.id == "OldHouse"), Is.True);
+        }
+
+        [Test]
+        public void IdWithASpace_StaysAndWarns()
+        {
+            Png(Art + "/CG/the end.png");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("new character 'vera'"));
+            LogAssert.Expect(LogType.Warning, new Regex("'the end'.*space"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            Assert.That(_setup.backgrounds.cgs.Any(e => e.id == "the end"), Is.True);
+        }
+
+        [TestCase("room", null)]
+        [TestCase("room_2", null)]
+        [TestCase("Room", "capital")]
+        [TestCase("my room", "space")]
+        public void ContentNaming_FindsTheProblem(string id, string expected)
+        {
+            string problem = ContentNaming.IdProblem(id);
+
+            if (expected == null)
+                Assert.That(problem, Is.Null);
+            else
+                Assert.That(problem, Does.Contain(expected));
         }
 
         [Test]
