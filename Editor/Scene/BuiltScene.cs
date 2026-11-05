@@ -33,13 +33,14 @@ namespace NovelForge.Editor
         // Set its speaker to choose the line the scene picture is taken at.
         public NovelShotTour ShotTour { get; internal set; }
         internal DialogueBuilder.Result Dialogue { get; set; }
+        internal LayoutProfile.AreaHeight[] AreaHeights { get; set; }
 
         // A panel like the built-in ones, in the flow, with a close button that ends up last in its column. Put
         // what it shows in `column`. A Title or Menu place adds a button there that opens it.
         public NovelPanel AddPanel(string name, string heading, PanelOpenerPlace place, out RectTransform column)
         {
             NovelPanel panel = Kit.Panel(name, PanelsRoot, heading, true, out column);
-            Kit.CloseButton(panel, column, Theme.captions.back);
+            Kit.CloseButton(panel, column, Kit.Caption(nameof(NovelCaptions.back)));
             Flow.panels = Append(Flow.panels, panel);
             _addedPanels.Add(panel);
             RectTransform openerParent = place == PanelOpenerPlace.Title ? TitleColumn : place == PanelOpenerPlace.Menu ? MenuColumn : null;

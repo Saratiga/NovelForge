@@ -19,6 +19,16 @@ namespace NovelForge.UI
             public float button;
         }
 
+        // A scroll area's height in each profile: as tall as its rows, up to what the screen leaves.
+        [Serializable]
+        public struct AreaHeight
+        {
+            public LayoutElement element;
+            public float normal;
+            public float compact;
+        }
+
+        [SerializeField] internal AreaHeight[] heights = new AreaHeight[0];
         [SerializeField] internal TMP_Text bodyText;
         [SerializeField] internal TMP_Text nameText;
         // Every tap target. Buttons in a layout group get a preferred height; free-standing ones are resized.
@@ -88,6 +98,11 @@ namespace NovelForge.UI
                     var rect = (RectTransform)button.transform;
                     rect.sizeDelta = new Vector2(rect.sizeDelta.x, sizes.button);
                 }
+            }
+            foreach (AreaHeight area in heights)
+            {
+                if (area.element != null)
+                    area.element.preferredHeight = Compact ? area.compact : area.normal;
             }
             _appliedScreen = new Vector2Int(Screen.width, Screen.height);
         }

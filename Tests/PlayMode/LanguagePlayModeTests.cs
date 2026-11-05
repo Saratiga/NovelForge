@@ -340,6 +340,25 @@ namespace NovelForge.PlayMode.Tests
         }
 
         [UnityTest]
+        public IEnumerator Label_DestroyedByAnEarlierHandler_LeavesTheOthersWorking()
+        {
+            yield return Started();
+            Transform root = Root();
+            LocalizedLabel doomed = null;
+            _game.Runner.Languages.Changed += () =>
+            {
+                if (doomed != null)
+                    Object.DestroyImmediate(doomed.gameObject);
+            };
+            doomed = Label(root, "hello", "Hello.");
+            LocalizedLabel other = Label(root, "hello", "Hello.");
+
+            Switch("ru");
+
+            Assert.That(TextOf(other), Is.EqualTo("Привет."));
+        }
+
+        [UnityTest]
         public IEnumerator Label_Disabled_ThenShown_TakesTheLanguageAgain()
         {
             yield return Started();

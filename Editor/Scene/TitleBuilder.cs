@@ -27,9 +27,9 @@ namespace NovelForge.Editor
             RectTransform content = kit.Node("Content", root);
             NovelUiKit.Stretch(content);
             content.gameObject.AddComponent<NovelForge.UI.SafeAreaFitter>();
-            TMP_Text title = kit.Text("TitleText", content, setup.title, theme.titleSize, true, theme.paper, TextAlignmentOptions.Center);
+            TMP_Text title = kit.Text("TitleText", content, new CaptionText(setup.title, "title"), theme.titleSize, true, theme.paper, TextAlignmentOptions.Center);
             NovelUiKit.Anchor(title.rectTransform, new Vector2(0.5f, 0.72f), new Vector2(1400f, 180f));
-            TMP_Text subtitle = kit.Text("Subtitle", content, setup.subtitle, theme.subtitleSize, false, theme.accent, TextAlignmentOptions.Center);
+            TMP_Text subtitle = kit.Text("Subtitle", content, new CaptionText(setup.subtitle, "subtitle"), theme.subtitleSize, false, theme.accent, TextAlignmentOptions.Center);
             NovelUiKit.Anchor(subtitle.rectTransform, new Vector2(0.5f, 0.6f), new Vector2(1000f, 60f));
             RectTransform column = kit.Column("Buttons", content, new Vector2(0.5f, 0.32f));
 
@@ -37,21 +37,21 @@ namespace NovelForge.Editor
             {
                 Root = root,
                 Column = column,
-                NewGame = kit.Button("NewGameButton", column, captions.newGame),
-                Continue = kit.Button("ContinueButton", column, captions.continueGame),
-                Load = kit.Button("LoadGameButton", column, captions.loadGame),
-                Exit = kit.Button("ExitButton", column, captions.exit),
+                NewGame = kit.Button("NewGameButton", column, kit.Caption(nameof(NovelCaptions.newGame))),
+                Continue = kit.Button("ContinueButton", column, kit.Caption(nameof(NovelCaptions.continueGame))),
+                Load = kit.Button("LoadGameButton", column, kit.Caption(nameof(NovelCaptions.loadGame))),
+                Exit = kit.Button("ExitButton", column, kit.Caption(nameof(NovelCaptions.exit))),
             };
 
             // Endings, gallery and settings sit in the bottom corners, so the column stays short enough for a phone.
             float left = CornerMargin;
             if (withEndings)
             {
-                result.Endings = kit.CornerButton("EndingsButton", content, captions.endings, Vector2.zero, new Vector2(left, CornerMargin));
+                result.Endings = kit.CornerButton("EndingsButton", content, kit.Caption(nameof(NovelCaptions.endings)), Vector2.zero, new Vector2(left, CornerMargin));
                 left += CornerWidth + CornerGap;
             }
-            result.Gallery = kit.CornerButton("GalleryButton", content, captions.gallery, Vector2.zero, new Vector2(left, CornerMargin));
-            result.Settings = kit.CornerButton("SettingsButton", content, captions.settings, new Vector2(1f, 0f), new Vector2(-CornerMargin, CornerMargin));
+            result.Gallery = kit.CornerButton("GalleryButton", content, kit.Caption(nameof(NovelCaptions.gallery)), Vector2.zero, new Vector2(left, CornerMargin));
+            result.Settings = kit.CornerButton("SettingsButton", content, kit.Caption(nameof(NovelCaptions.settings)), new Vector2(1f, 0f), new Vector2(-CornerMargin, CornerMargin));
             return result;
         }
     }

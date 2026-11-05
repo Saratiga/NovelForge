@@ -13,6 +13,9 @@ namespace NovelForge.Editor
         private const float SlotWidth = 440f, SlotHeight = 140f, SlotGap = 24f;
         private const float EndingRowHeight = 72f, EndingRowGap = 18f;
         private const float ViewerArrowMargin = 24f;
+        private const float SettingsRowGap = 18f;
+        // Heading, back button and gaps leave this on a 20:9 phone in the compact profile.
+        private const float SettingsMaxHeight = 720f;
         // What is left of a 20:9 phone's height under the heading and over the back button, in the compact profile.
         private const float ListMaxHeight = 640f;
 
@@ -27,24 +30,24 @@ namespace NovelForge.Editor
         public static Menu BuildMenu(NovelUiKit kit, Transform root)
         {
             NovelCaptions captions = kit.Theme.captions;
-            NovelPanel panel = kit.Panel("Menu", root, captions.pauseHeading, false, out RectTransform column);
+            NovelPanel panel = kit.Panel("Menu", root, kit.Caption(nameof(NovelCaptions.pauseHeading)), false, out RectTransform column);
             var menu = new Menu
             {
                 Panel = panel,
                 Column = column,
-                Save = kit.Button("SaveButton", column, captions.save),
-                Load = kit.Button("LoadButton", column, captions.load),
-                Settings = kit.Button("SettingsButton", column, captions.settings),
-                Title = kit.Button("TitleButton", column, captions.toTitle),
+                Save = kit.Button("SaveButton", column, kit.Caption(nameof(NovelCaptions.save))),
+                Load = kit.Button("LoadButton", column, kit.Caption(nameof(NovelCaptions.load))),
+                Settings = kit.Button("SettingsButton", column, kit.Caption(nameof(NovelCaptions.settings))),
+                Title = kit.Button("TitleButton", column, kit.Caption(nameof(NovelCaptions.toTitle))),
             };
-            kit.CloseButton(panel, column, captions.resume);
+            kit.CloseButton(panel, column, kit.Caption(nameof(NovelCaptions.resume)));
             return menu;
         }
 
         public static (NovelPanel Panel, SaveLoadView View, string[] ManualSlots) BuildSaveLoad(NovelUiKit kit, Transform root, NovelSetup setup)
         {
             NovelCaptions captions = kit.Theme.captions;
-            NovelPanel panel = kit.Panel("SaveLoad", root, captions.saveLoadHeading, false, out RectTransform column);
+            NovelPanel panel = kit.Panel("SaveLoad", root, kit.Caption(nameof(NovelCaptions.saveLoadHeading)), false, out RectTransform column);
 
             // Autosave and quicksave first (load only), then the manual slots.
             var cells = new List<(string Id, string Name, bool LoadOnly)>
@@ -79,7 +82,7 @@ namespace NovelForge.Editor
             status.gameObject.AddComponent<LayoutElement>().preferredHeight = 48f;
             view.statusText = status;
             view.texts = captions.saveLoad;
-            kit.CloseButton(panel, column, captions.back);
+            kit.CloseButton(panel, column, kit.Caption(nameof(NovelCaptions.back)));
             return (panel, view, manual);
         }
 
@@ -105,25 +108,47 @@ namespace NovelForge.Editor
             return new SaveLoadView.SlotUI { slotId = id, button = button, label = label, date = date, thumbnail = thumbnail, loadOnly = loadOnly };
         }
 
-        public static (NovelPanel Panel, SettingsView View) BuildSettings(NovelUiKit kit, Transform root)
+        public static (NovelPanel Panel, SettingsView View, LayoutProfile.AreaHeight Rows) BuildSettings(NovelUiKit kit, Transform root, NovelSetup setup)
         {
-            NovelCaptions captions = kit.Theme.captions;
-            NovelPanel panel = kit.Panel("Settings", root, captions.settingsHeading, true, out RectTransform column);
+            NovelPanel panel = kit.Panel("Settings", root, kit.Caption(nameof(NovelCaptions.settingsHeading)), true, out RectTransform column);
+            bool withLanguages = setup.languages != null && setup.languages.Length > 0;
+            int count = withLanguages ? 7 : 6;
+            float RowsHeight(float button) => count * button + (count - 1) * SettingsRowGap;
+            float normal = Mathf.Min(RowsHeight(kit.Theme.normal.button), SettingsMaxHeight);
+            RectTransform rows = kit.Scroll("SettingsScroll", "SettingsRows", column, 1000f, normal, SettingsMaxHeight);
+            var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = SettingsRowGap;
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.childControlHeight = true;
+            layout.childControlWidth = false;
+            layout.childForceExpandHeight = false;
             var view = panel.gameObject.AddComponent<SettingsView>();
-            view.textSpeed = kit.SettingsSlider("TextSpeed", column, captions.textSpeed);
-            view.autoSpeed = kit.SettingsSlider("AutoSpeed", column, captions.autoSpeed);
-            view.musicVolume = kit.SettingsSlider("Music", column, captions.music);
-            view.sfxVolume = kit.SettingsSlider("Sfx", column, captions.sfx);
-            view.fullScreen = kit.SettingsToggle("FullScreenToggle", column, captions.fullScreen);
-            view.skipUnread = kit.SettingsToggle("SkipUnreadToggle", column, captions.skipUnread);
-            kit.CloseButton(panel, column, captions.back);
-            return (panel, view);
+            view.textSpeed = kit.SettingsSlider("TextSpeed", rows, kit.Caption(nameof(NovelCaptions.textSpeed)));
+            view.autoSpeed = kit.SettingsSlider("AutoSpeed", rows, kit.Caption(nameof(NovelCaptions.autoSpeed)));
+            view.musicVolume = kit.SettingsSlider("Music", rows, kit.Caption(nameof(NovelCaptions.music)));
+            view.sfxVolume = kit.SettingsSlider("Sfx", rows, kit.Caption(nameof(NovelCaptions.sfx)));
+            view.fullScreen = kit.SettingsToggle("FullScreenToggle", rows, kit.Caption(nameof(NovelCaptions.fullScreen)));
+            view.skipUnread = kit.SettingsToggle("SkipUnreadToggle", rows, kit.Caption(nameof(NovelCaptions.skipUnread)));
+            if (withLanguages)
+            {
+                view.languageButton = kit.SettingsValueButton("Language", rows, kit.Caption(nameof(NovelCaptions.language)), out GameObject row, out TMP_Text name);
+                view.languageRow = row;
+                view.languageName = name;
+            }
+            kit.CloseButton(panel, column, kit.Caption(nameof(NovelCaptions.back)));
+            var heights = new LayoutProfile.AreaHeight
+            {
+                element = rows.parent.parent.GetComponent<LayoutElement>(),
+                normal = normal,
+                compact = Mathf.Min(RowsHeight(kit.Theme.compact.button), SettingsMaxHeight),
+            };
+            return (panel, view, heights);
         }
 
         public static (NovelPanel Panel, EndingsView View) BuildEndings(NovelUiKit kit, Transform root, NovelSetup setup)
         {
             NovelCaptions captions = kit.Theme.captions;
-            NovelPanel panel = kit.Panel("Endings", root, captions.endingsHeading, true, out RectTransform column);
+            NovelPanel panel = kit.Panel("Endings", root, kit.Caption(nameof(NovelCaptions.endingsHeading)), true, out RectTransform column);
             int count = setup.endings.Length;
             RectTransform rows = kit.Scroll("EndingsScroll", "EndingRows", column, 1000f, count * EndingRowHeight + (count - 1) * EndingRowGap, ListMaxHeight);
             var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -140,7 +165,7 @@ namespace NovelForge.Editor
             view.endings = setup.endings;
             view.rowTemplate = template;
             view.hiddenText = captions.endingHidden;
-            kit.CloseButton(panel, column, captions.back);
+            kit.CloseButton(panel, column, kit.Caption(nameof(NovelCaptions.back)));
             return (panel, view);
         }
 
@@ -149,7 +174,7 @@ namespace NovelForge.Editor
             const float CellWidth = 320f, CellHeight = 180f, Gap = 24f, Columns = 4f;
 
             NovelTheme theme = kit.Theme;
-            NovelPanel panel = kit.Panel("Gallery", root, theme.captions.galleryHeading, true, out RectTransform column);
+            NovelPanel panel = kit.Panel("Gallery", root, kit.Caption(nameof(NovelCaptions.galleryHeading)), true, out RectTransform column);
 
             RectTransform content = kit.Scroll("Scroll", "Grid", column, Columns * CellWidth + (Columns - 1f) * Gap + 16f, ListMaxHeight, ListMaxHeight);
             var grid = content.gameObject.AddComponent<GridLayoutGroup>();
@@ -166,7 +191,7 @@ namespace NovelForge.Editor
             RectTransform placeholder = kit.Node("Placeholder", cellRect);
             NovelUiKit.Stretch(placeholder);
             kit.Image(placeholder, theme.button).raycastTarget = false;
-            TMP_Text locked = kit.BodyText("Label", placeholder, theme.captions.galleryLocked, 40f);
+            TMP_Text locked = kit.BodyText("Label", placeholder, kit.Caption(nameof(NovelCaptions.galleryLocked)), 40f);
             NovelUiKit.Stretch(locked.rectTransform);
             var cell = cellRect.gameObject.AddComponent<GalleryCellView>();
             cell.button = cellButton;
@@ -204,7 +229,7 @@ namespace NovelForge.Editor
             view.previousButton = previous;
             view.nextButton = next;
             viewerRoot.gameObject.AddComponent<GalleryViewerControls>().gallery = view;
-            kit.CloseButton(panel, column, theme.captions.back);
+            kit.CloseButton(panel, column, kit.Caption(nameof(NovelCaptions.back)));
             return (panel, viewer, view);
         }
 

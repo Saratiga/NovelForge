@@ -90,7 +90,7 @@ namespace NovelForge.Editor
             quickSave.quickLoadButton = row.QuickLoad;
             quickSave.savedText = BuildSavedText(kit, chrome, captions);
 
-            Button menuButton = kit.Button("MenuButton", chrome, captions.menu);
+            Button menuButton = kit.Button("MenuButton", chrome, kit.Caption(nameof(NovelCaptions.menu)));
             var menuRect = (RectTransform)menuButton.transform;
             menuRect.anchorMin = menuRect.anchorMax = menuRect.pivot = new Vector2(1f, 1f);
             menuRect.anchoredPosition = new Vector2(-32f, -32f);
@@ -184,18 +184,18 @@ namespace NovelForge.Editor
             return new ReadingRow
             {
                 Rect = row,
-                Auto = kit.Toggle("AutoToggle", row, captions.auto),
-                Skip = kit.Toggle("SkipToggle", row, captions.skip),
-                History = kit.RowButton("HistoryButton", row, captions.history),
-                QuickSave = kit.RowButton("QuickSaveButton", row, captions.quickSave),
-                QuickLoad = kit.RowButton("QuickLoadButton", row, captions.quickLoad),
+                Auto = kit.Toggle("AutoToggle", row, kit.Caption(nameof(NovelCaptions.auto))),
+                Skip = kit.Toggle("SkipToggle", row, kit.Caption(nameof(NovelCaptions.skip))),
+                History = kit.RowButton("HistoryButton", row, kit.Caption(nameof(NovelCaptions.history))),
+                QuickSave = kit.RowButton("QuickSaveButton", row, kit.Caption(nameof(NovelCaptions.quickSave))),
+                QuickLoad = kit.RowButton("QuickLoadButton", row, kit.Caption(nameof(NovelCaptions.quickLoad))),
             };
         }
 
         // The quick save note sits just above the row, right-aligned with it; it hides with the interface.
         private static TMP_Text BuildSavedText(NovelUiKit kit, Transform chrome, NovelCaptions captions)
         {
-            TMP_Text saved = kit.Text("SavedText", chrome, captions.saved, 28f, false, kit.Theme.paper, TextAlignmentOptions.Right);
+            TMP_Text saved = kit.Text("SavedText", chrome, kit.Caption(nameof(NovelCaptions.saved)), 28f, false, kit.Theme.paper, TextAlignmentOptions.Right);
             saved.rectTransform.anchorMin = saved.rectTransform.anchorMax = new Vector2(1f, 0f);
             saved.rectTransform.pivot = new Vector2(1f, 0f);
             saved.rectTransform.anchoredPosition = new Vector2(-RowRight, RowBottom + kit.ButtonHeight + 8f);
@@ -248,7 +248,7 @@ namespace NovelForge.Editor
             NovelUiKit.Stretch(backdrop);
             kit.Image(backdrop, new Color(theme.ink.r, theme.ink.g, theme.ink.b, 0.98f));
             backdrop.gameObject.AddComponent<ScreenFill>();
-            TMP_Text heading = kit.Text("Heading", panel, captions.historyHeading, theme.headingSize, true, theme.paper, TextAlignmentOptions.Center);
+            TMP_Text heading = kit.Text("Heading", panel, kit.Caption(nameof(NovelCaptions.historyHeading)), theme.headingSize, true, theme.paper, TextAlignmentOptions.Center);
             heading.rectTransform.anchorMin = new Vector2(0f, 1f);
             heading.rectTransform.anchorMax = new Vector2(1f, 1f);
             heading.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -288,7 +288,7 @@ namespace NovelForge.Editor
             entry.bodyText = entryBody;
             entry.choiceColor = theme.accent;
             entryRow.gameObject.SetActive(false);
-            Button close = kit.Button("CloseButton", panel, captions.back);
+            Button close = kit.Button("CloseButton", panel, kit.Caption(nameof(NovelCaptions.back)));
             var closeRect = (RectTransform)close.transform;
             closeRect.anchorMin = closeRect.anchorMax = closeRect.pivot = new Vector2(1f, 1f);
             closeRect.anchoredPosition = new Vector2(-32f, -32f);

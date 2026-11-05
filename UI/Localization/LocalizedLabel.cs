@@ -30,6 +30,11 @@ namespace NovelForge.UI
             _languages = null;
         }
 
-        private void Show() => GetComponent<TMP_Text>().text = _languages != null ? _languages.Text(key, sourceText) : sourceText;
+        // A handler earlier in the same change may have destroyed this object; the event still calls it.
+        private void Show()
+        {
+            if (this != null)
+                GetComponent<TMP_Text>().text = _languages != null ? _languages.Text(key, sourceText) : sourceText;
+        }
     }
 }

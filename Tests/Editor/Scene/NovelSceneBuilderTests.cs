@@ -276,14 +276,6 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
-        public void Localization_ReachesTheRunnerWhenSet()
-        {
-            _setup.localization = Keep(new TextAsset("{}"));
-
-            Assert.That(Build().Runner.localizationJson, Is.EqualTo(_setup.localization));
-        }
-
-        [Test]
         public void StageFitter_ListsFadeAndFlashAsCovers()
         {
             _setup.backgroundWidthUnits = 25.6f;
@@ -584,6 +576,207 @@ namespace NovelForge.Editor.Tests
             Assert.That(height, Is.LessThanOrEqualTo(640f));
             if (manualSlots == 1)
                 Assert.That(height, Is.EqualTo(140f), "one row needs no more than one row");
+        }
+
+        private LanguageEntry Russian() => new() { code = "ru", name = "Русский", file = Keep(new TextAsset("{}")) };
+
+        private void WithRussian()
+        {
+            _setup.sourceLanguageCode = "en";
+            _setup.sourceLanguageName = "English";
+            _setup.languages = new[] { Russian() };
+        }
+
+        private static LocalizedLabel[] Labels(BuiltScene built) => built.Canvas.GetComponentsInChildren<LocalizedLabel>(true);
+
+        [Test]
+        public void EveryCaption_HasALabelWithItsKey()
+        {
+            WithRussian();
+            BuiltScene built = Build();
+            var missing = new List<string>();
+            foreach (var field in typeof(NovelCaptions).GetFields(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (field.FieldType != typeof(string) || field.Name == nameof(NovelCaptions.option) || field.Name == nameof(NovelCaptions.endingHidden))
+                    continue;
+                string source = (string)field.GetValue(_theme.captions);
+                if (!Labels(built).Any(l => l.key == "ui." + field.Name && l.sourceText == source))
+                    missing.Add(field.Name);
+            }
+            Assert.That(missing, Is.Empty);
+        }
+
+        [Test]
+        public void Title_AndSubtitle_HaveLabels()
+        {
+            BuiltScene built = Build();
+
+            Assert.That(Find(built, "TitleText").GetComponent<LocalizedLabel>().key, Is.EqualTo("title"));
+            Assert.That(Find(built, "TitleText").GetComponent<LocalizedLabel>().sourceText, Is.EqualTo("My Title"));
+            Assert.That(Find(built, "Subtitle").GetComponent<LocalizedLabel>().key, Is.EqualTo("subtitle"));
+        }
+
+        [Test]
+        public void TextsWrittenAtRunTime_HaveNoLabels()
+        {
+            BuiltScene built = Build();
+
+            Assert.That(Find(built, "Option0").GetComponentInChildren<LocalizedLabel>(true) == null, Is.True);
+            Assert.That(Find(built, "Slot0").GetComponentInChildren<LocalizedLabel>(true) == null, Is.True);
+            Assert.That(Find(built, "EndingRow").GetComponent<LocalizedLabel>() == null, Is.True);
+        }
+
+        [Test]
+        public void Canvas_HasALanguageRoot_OnTheRunner()
+        {
+            BuiltScene built = Build();
+
+            Assert.That(built.Canvas.GetComponent<LanguageRoot>().runner, Is.EqualTo(built.Runner));
+        }
+
+        [Test]
+        public void Runner_GetsTheSetupsLanguages()
+        {
+            WithRussian();
+
+            NovelRunner runner = Build().Runner;
+
+            Assert.That(runner.sourceLanguageCode, Is.EqualTo("en"));
+            Assert.That(runner.sourceLanguageName, Is.EqualTo("English"));
+            Assert.That(runner.languages.Select(e => e.code), Is.EqualTo(new[] { "ru" }));
+        }
+
+        [Test]
+        public void LanguageRow_AbsentWithNoEntries()
+        {
+            BuiltScene built = Build();
+
+            Assert.That(Find(built, "LanguageRow") == null, Is.True);
+            Assert.That(built.Flow.settingsView.languageButton == null, Is.True);
+        }
+
+        [Test]
+        public void LanguageRow_PresentWithEntries()
+        {
+            WithRussian();
+
+            BuiltScene built = Build();
+
+            SettingsView view = built.Flow.settingsView;
+            Assert.That(view.languageRow, Is.EqualTo(Find(built, "LanguageRow").gameObject));
+            Assert.That(view.languageButton != null && view.languageName != null, Is.True);
+            Assert.That(view.languageButton.transform.IsChildOf(view.languageRow.transform), Is.True);
+            Assert.That(view.languageName.GetComponent<LocalizedLabel>() == null, Is.True, "the view writes the name");
+        }
+
+        private class LocalizingExtension : INovelSceneExtension
+        {
+            public static bool Enabled;
+
+            public void Extend(BuiltScene scene)
+            {
+                if (!Enabled)
+                    return;
+                scene.AddPanel("Credits", "Credits", PanelOpenerPlace.None, out RectTransform column);
+                scene.Kit.Localize(scene.Kit.BodyText("Tagged", column, "Text", 30f), "ui.tagged");
+                scene.Kit.BodyText("Plain", column, "Text", 30f);
+            }
+        }
+
+        [Test]
+        public void ExtensionText_ThroughLocalize_HasALabel_AndAPlainStringNone()
+        {
+            LocalizingExtension.Enabled = true;
+            try
+            {
+                BuiltScene built = Build();
+
+                LocalizedLabel label = Find(built, "Tagged").GetComponent<LocalizedLabel>();
+                Assert.That(label.key, Is.EqualTo("ui.tagged"));
+                Assert.That(label.sourceText, Is.EqualTo("Text"));
+                Assert.That(Find(built, "Plain").GetComponent<LocalizedLabel>() == null, Is.True);
+            }
+            finally
+            {
+                LocalizingExtension.Enabled = false;
+            }
+        }
+
+        [Test]
+        public void SettingsRows_AreInAScroll_WithHeightsForBothProfiles()
+        {
+            WithRussian();
+
+            BuiltScene built = Build();
+
+            Transform scroll = Find(built, "SettingsScroll");
+            Assert.That(Find(built, "TextSpeedRow").IsChildOf(scroll), Is.True);
+            Assert.That(Find(built, "LanguageRow").IsChildOf(scroll), Is.True);
+            LayoutProfile.AreaHeight area = built.Canvas.GetComponent<LayoutProfile>().heights.Single(h => h.element.transform == scroll);
+            Assert.That(area.normal, Is.EqualTo(7 * 84f + 6 * 18f));
+            Assert.That(area.compact, Is.EqualTo(720f));
+        }
+
+        [Test]
+        public void Validate_RefusesARepeatedCode()
+        {
+            WithRussian();
+            _setup.languages = new[] { Russian(), new LanguageEntry { code = "RU", name = "Ещё", file = Keep(new TextAsset("{}")) } };
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("RU"));
+        }
+
+        [Test]
+        public void Validate_RefusesACodeEqualToTheSource()
+        {
+            WithRussian();
+            _setup.sourceLanguageCode = "RU";
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("ru"));
+        }
+
+        [TestCase("", "Русский", true)]
+        [TestCase(" ", "Русский", true)]
+        [TestCase("ru", "", true)]
+        [TestCase("ru", "Русский", false)]
+        public void Validate_RefusesAnIncompleteEntry(string code, string name, bool withFile)
+        {
+            WithRussian();
+            _setup.languages = new[] { new LanguageEntry { code = code, name = name, file = withFile ? Keep(new TextAsset("{}")) : null } };
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("language"));
+        }
+
+        [TestCase("", "English")]
+        [TestCase("en", "")]
+        public void Validate_RefusesEntriesWithoutASource(string code, string name)
+        {
+            WithRussian();
+            _setup.sourceLanguageCode = code;
+            _setup.sourceLanguageName = name;
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Does.Contain("sourceLanguage"));
+        }
+
+        [Test]
+        public void Validate_PassesWithNoEntriesAndNoSource()
+        {
+            _setup.sourceLanguageCode = "";
+            _setup.sourceLanguageName = "";
+            _setup.languages = new LanguageEntry[0];
+
+            Assert.That(NovelSceneBuilder.Validate(_setup), Is.Null);
+        }
+
+        [Test]
+        public void EmptyLanguageCaption_MattersOnlyWithLanguages()
+        {
+            _theme.captions.language = "";
+            using var log = new NovelForge.Runtime.Tests.LogCounter("language");
+
+            Build();
+
+            Assert.That(log.Warnings, Is.EqualTo(0));
         }
 
         // The emulator's notch stood over the corner buttons of the title.

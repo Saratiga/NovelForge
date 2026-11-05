@@ -84,7 +84,7 @@ namespace NovelForge.Editor
         // Saves nothing. Tests build on an unsaved scene: a new scene would unload objects that are not assets.
         internal static BuiltScene BuildIntoActiveScene(NovelSetup setup)
         {
-            IReadOnlyList<string> emptyCaptions = setup.theme.captions.EmptyFields();
+            IReadOnlyList<string> emptyCaptions = setup.theme.captions.EmptyFields(setup.languages != null && setup.languages.Length > 0);
             if (emptyCaptions.Count > 0)
                 Debug.LogWarning($"NovelForge: the theme's captions have no {string.Join(", ", emptyCaptions)}: those labels stay empty.");
             foreach (string name in MissingEndings(setup))
@@ -110,6 +110,9 @@ namespace NovelForge.Editor
                 return $"theme '{setup.theme.name}' has no captions.";
             if (string.IsNullOrWhiteSpace(setup.scriptId))
                 return $"setup '{setup.name}' has no scriptId, and a save needs one to tell its story.";
+            string language = LanguageProblem(setup);
+            if (language != null)
+                return language;
             if (setup.stageHeightUnits <= 0f)
                 return $"setup '{setup.name}' needs a stageHeightUnits above 0.";
             if (setup.backgroundWidthUnits <= 0f)
@@ -121,6 +124,25 @@ namespace NovelForge.Editor
             string path = setup.scenePath ?? string.Empty;
             if (!path.EndsWith(".unity", StringComparison.Ordinal) || Path.IsPathRooted(path) || path.Contains(".."))
                 return $"setup '{setup.name}' needs a scenePath ending in .unity inside its folder, not '{path}'.";
+            return null;
+        }
+
+        private static string LanguageProblem(NovelSetup setup)
+        {
+            if (setup.languages == null || setup.languages.Length == 0)
+                return null;
+            if (string.IsNullOrWhiteSpace(setup.sourceLanguageCode) || string.IsNullOrWhiteSpace(setup.sourceLanguageName))
+                return $"setup '{setup.name}' has translations, so it needs sourceLanguageCode and sourceLanguageName.";
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { setup.sourceLanguageCode };
+            foreach (LanguageEntry entry in setup.languages)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.code) || string.IsNullOrWhiteSpace(entry.name))
+                    return $"setup '{setup.name}' has a language with no code or no name.";
+                if (entry.file == null)
+                    return $"setup '{setup.name}' has the language '{entry.code}' with no file.";
+                if (!seen.Add(entry.code))
+                    return $"setup '{setup.name}' lists the language code '{entry.code}' twice, or as its source language.";
+            }
             return null;
         }
 
@@ -184,7 +206,7 @@ namespace NovelForge.Editor
             NovelUiKit.Stretch(panelsRoot);
             PanelBuilders.Menu menu = PanelBuilders.BuildMenu(kit, panelsRoot);
             var (saveLoad, saveLoadView, manualSlots) = PanelBuilders.BuildSaveLoad(kit, panelsRoot, setup);
-            var (settings, settingsView) = PanelBuilders.BuildSettings(kit, panelsRoot);
+            var (settings, settingsView, settingsRows) = PanelBuilders.BuildSettings(kit, panelsRoot, setup);
             var (galleryPanel, viewer, galleryView) = PanelBuilders.BuildGallery(kit, panelsRoot, setup);
             var panels = new List<NovelPanel> { menu.Panel, saveLoad, settings, galleryPanel, viewer };
             var openers = new List<NovelFlow.PanelOpener>
@@ -202,7 +224,10 @@ namespace NovelForge.Editor
             runner.audio = stage.Audio;
             runner.backgrounds = stage.Backgrounds;
             runner.effects = stage.Effects;
-            runner.localizationJson = setup.localization;
+            runner.sourceLanguageCode = setup.sourceLanguageCode;
+            runner.sourceLanguageName = setup.sourceLanguageName;
+            runner.languages = setup.languages ?? new LanguageEntry[0];
+            canvas.gameObject.AddComponent<LanguageRoot>().runner = runner;
             runner.readingControls = dialogue.ReadingControls;
             runner.history = dialogue.History;
             var keyboard = game.AddComponent<ReadingKeyboardInput>();
@@ -275,6 +300,7 @@ namespace NovelForge.Editor
                 Game = game,
                 ShotTour = shotTour,
                 Dialogue = dialogue,
+                AreaHeights = new[] { settingsRows },
             };
         }
 
@@ -348,6 +374,7 @@ namespace NovelForge.Editor
             layout.readingTexts = readingTexts.ToArray();
             layout.normal = built.Theme.normal;
             layout.compact = built.Theme.compact;
+            layout.heights = built.AreaHeights;
         }
     }
 }

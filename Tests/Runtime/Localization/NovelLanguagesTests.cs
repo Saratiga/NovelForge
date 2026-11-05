@@ -1,9 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace NovelForge.Runtime.Tests
 {
@@ -107,35 +105,36 @@ namespace NovelForge.Runtime.Tests
         {
             NovelLanguages languages = WithRussian();
             languages.Select("ru");
-            LogAssert.Expect(LogType.Warning, new Regex("NovelForge: .*'missing'"));
+            using var log = new LogCounter("'missing'");
 
             Assert.That(languages.Text("missing", "Source"), Is.EqualTo("Source"));
             Assert.That(languages.Text("missing", "Source"), Is.EqualTo("Source"));
 
-            LogAssert.NoUnexpectedReceived();
+            Assert.That(log.Warnings, Is.EqualTo(1));
         }
 
         [Test]
         public void BrokenJson_WarnsOnceAndShowsSource()
         {
             NovelLanguages languages = Languages(Entry("ru", "Русский", "{not json"));
-            LogAssert.Expect(LogType.Warning, new Regex("NovelForge: .*'ru'"));
+            using var log = new LogCounter("'ru'");
 
             languages.Select("ru");
             languages.Select("en");
             languages.Select("ru");
 
             Assert.That(languages.Text("greet", "Hello"), Is.EqualTo("Hello"));
-            LogAssert.NoUnexpectedReceived();
+            Assert.That(log.Warnings, Is.EqualTo(1));
         }
 
         [Test]
         public void EntryWithNoFile_ShowsSource()
         {
             NovelLanguages languages = Languages(new LanguageEntry { code = "ru", name = "Русский" });
-            LogAssert.Expect(LogType.Warning, new Regex("NovelForge: .*'ru' has no file"));
+            using var log = new LogCounter("'ru' has no file");
 
             languages.Select("ru");
+            Assert.That(log.Warnings, Is.EqualTo(1));
 
             Assert.That(languages.Text("greet", "Hello"), Is.EqualTo("Hello"));
         }
