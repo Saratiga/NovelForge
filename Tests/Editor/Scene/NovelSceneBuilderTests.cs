@@ -717,6 +717,21 @@ namespace NovelForge.Editor.Tests
             Assert.That(area.compact, Is.EqualTo(720f));
         }
 
+        [TestCase("TextSpeedRow")]
+        [TestCase("MusicRow")]
+        [TestCase("FullScreenToggle")]
+        [TestCase("SkipUnreadToggle")]
+        [TestCase("LanguageRow")]
+        public void SettingsRows_GrowWithTheProfile(string name)
+        {
+            WithRussian();
+
+            BuiltScene built = Build();
+
+            LayoutProfile layout = built.Canvas.GetComponent<LayoutProfile>();
+            Assert.That(layout.buttons, Has.Member(Find(built, name).GetComponent<LayoutElement>()));
+        }
+
         [Test]
         public void Validate_RefusesARepeatedCode()
         {

@@ -22,6 +22,8 @@ namespace NovelForge.Editor
         public float ButtonHeight => Theme.normal.button;
         // The captions of the settings panel, which grow with the dialogue in the compact profile.
         internal List<TMP_Text> ReadingCaptions { get; } = new();
+        // Settings rows are tap targets too, and the compact profile makes them taller.
+        internal List<LayoutElement> SettingsRows { get; } = new();
 
         // A caption of the theme by its field name, tagged with the key it translates by.
         public CaptionText Caption(string field)
@@ -188,6 +190,7 @@ namespace NovelForge.Editor
             Toggle toggle = Toggle(name, parent, caption);
             ((RectTransform)toggle.transform).sizeDelta = new Vector2(640f, ButtonHeight);
             toggle.GetComponent<LayoutElement>().preferredHeight = ButtonHeight;
+            SettingsRows.Add(toggle.GetComponent<LayoutElement>());
             TMP_Text label = toggle.GetComponentInChildren<TMP_Text>();
             label.fontSize = LabelSize;
             ReadingCaptions.Add(label);
@@ -282,7 +285,9 @@ namespace NovelForge.Editor
         {
             RectTransform row = Node(name, parent);
             row.sizeDelta = new Vector2(1000f, ButtonHeight);
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = ButtonHeight;
+            var rowElement = row.gameObject.AddComponent<LayoutElement>();
+            rowElement.preferredHeight = ButtonHeight;
+            SettingsRows.Add(rowElement);
             TMP_Text label = Text("Label", row, caption, LabelSize, false, Theme.paper, TextAlignmentOptions.Right);
             label.rectTransform.anchorMin = new Vector2(0f, 0f);
             label.rectTransform.anchorMax = new Vector2(0.5f, 1f);

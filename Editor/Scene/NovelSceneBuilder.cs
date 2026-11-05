@@ -365,6 +365,7 @@ namespace NovelForge.Editor
                     tapTargets.Add(element);
             }
             tapTargets.Add(dialogue.ReadingRow);
+            tapTargets.AddRange(built.Kit.SettingsRows);
             var readingTexts = new List<TMPro.TMP_Text>(dialogue.HistoryTexts);
             readingTexts.AddRange(built.Kit.ReadingCaptions);
             var layout = built.Canvas.gameObject.AddComponent<LayoutProfile>();

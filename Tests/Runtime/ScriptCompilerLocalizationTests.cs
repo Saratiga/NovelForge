@@ -80,10 +80,10 @@ namespace NovelForge.Runtime.Tests
 
             Assert.That(ids, Is.EqualTo(new[]
             {
-                new LineIdEntry(2, "a_1", false),
-                new LineIdEntry(3, "named", true),
-                new LineIdEntry(5, "a_3", false),
-                new LineIdEntry(7, "nope", true),
+                new LineIdEntry(2, "a_1", false, "one"),
+                new LineIdEntry(3, "named", true, "Hi"),
+                new LineIdEntry(5, "a_3", false, "Yes"),
+                new LineIdEntry(7, "nope", true, "No"),
             }));
         }
 
