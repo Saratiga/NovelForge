@@ -494,6 +494,11 @@ namespace NovelForge.Editor.Tests
             Assert.That(gallery.viewerImage != null, Is.True);
             Assert.That(built.Flow.panels, Has.Member(gallery.viewerPanel));
             Assert.That(built.Flow.openers.Any(o => o.panel == built.Flow.galleryPanel && o.button == built.Flow.galleryButton), Is.True);
+            Assert.That(gallery.viewerPanel.GetComponent<GalleryViewerControls>().gallery, Is.EqualTo(gallery));
+            Assert.That(gallery.previousButton.transform.IsChildOf(gallery.viewerPanel.transform), Is.True);
+            Assert.That(gallery.nextButton.transform.IsChildOf(gallery.viewerPanel.transform), Is.True);
+            Assert.That(gallery.previousButton != gallery.viewerPanel.closeButton, Is.True);
+            Assert.That(gallery.nextButton.GetComponentInParent<SafeAreaFitter>(true) != null, Is.True, "a notch must not cover an arrow");
         }
 
         [Test]

@@ -5,6 +5,7 @@ using NovelForge.UI;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -22,6 +23,7 @@ namespace NovelForge.PlayMode.Tests
         private NovelPanel _galleryPanel;
         private NovelPanel _viewer;
         private Button _galleryButton;
+        private GalleryViewerControls _controls;
         private EndingsView _endings;
         private NovelPanel _endingsPanel;
 
@@ -80,6 +82,10 @@ namespace NovelForge.PlayMode.Tests
             _gallery.cellTemplate = cell;
             _gallery.viewerPanel = _viewer;
             _gallery.viewerImage = _viewer.gameObject.AddComponent<Image>();
+            _gallery.previousButton = game.Button(_viewer.transform);
+            _gallery.nextButton = game.Button(_viewer.transform);
+            _controls = _viewer.gameObject.AddComponent<GalleryViewerControls>();
+            _controls.gallery = _gallery;
 
             _endingsPanel = game.Panel();
             _endings = _endingsPanel.gameObject.AddComponent<EndingsView>();
@@ -108,6 +114,129 @@ namespace NovelForge.PlayMode.Tests
 
         private GalleryCellView[] Cells() =>
             _gallery.content.GetComponentsInChildren<GalleryCellView>(false);
+
+        private IEnumerator ViewingTheFirstOfTwo()
+        {
+            yield return Started();
+            _game.Runner.Progress.MarkCg("first");
+            _game.Runner.Progress.MarkCg("second");
+            _game.Flow.Open(_galleryPanel);
+            Cells()[0].button.onClick.Invoke();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Viewer_NextAndPrevious_GoRoundTheSeenCgs()
+        {
+            yield return ViewingTheFirstOfTwo();
+
+            _gallery.ViewNext();
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_second));
+            _gallery.ViewNext();
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_first));
+            _gallery.ViewPrevious();
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_second));
+            Assert.That(_game.Flow.TopPanel, Is.EqualTo(_viewer), "still the same panel");
+        }
+
+        [UnityTest]
+        public IEnumerator Viewer_SkipsWhatWasNotSeen()
+        {
+            yield return Started();
+            Sprite hidden = NewSprite();
+            _library.cgs = new[]
+            {
+                new BackgroundLibrary.Entry { id = "first", sprite = _first },
+                new BackgroundLibrary.Entry { id = "hidden", sprite = hidden },
+                new BackgroundLibrary.Entry { id = "second", sprite = _second },
+            };
+            _game.Runner.Progress.MarkCg("first");
+            _game.Runner.Progress.MarkCg("second");
+            _game.Flow.Open(_galleryPanel);
+            Cells()[0].button.onClick.Invoke();
+
+            _gallery.ViewNext();
+
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_second));
+        }
+
+        [UnityTest]
+        public IEnumerator Viewer_StartsAtTheCellClicked()
+        {
+            yield return Started();
+            _game.Runner.Progress.MarkCg("first");
+            _game.Runner.Progress.MarkCg("second");
+            _game.Flow.Open(_galleryPanel);
+
+            Cells()[1].button.onClick.Invoke();
+            _gallery.ViewNext();
+
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_first));
+        }
+
+        [UnityTest]
+        public IEnumerator Viewer_OneSeenCg_HasNoArrows()
+        {
+            yield return Started();
+            _game.Runner.Progress.MarkCg("first");
+            _game.Flow.Open(_galleryPanel);
+            Cells()[0].button.onClick.Invoke();
+            yield return null;
+
+            Assert.That(_gallery.previousButton.gameObject.activeSelf, Is.False);
+            Assert.That(_gallery.nextButton.gameObject.activeSelf, Is.False);
+            _gallery.ViewNext();
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_first));
+        }
+
+        [UnityTest]
+        public IEnumerator Viewer_Arrows_ChangeThePicture()
+        {
+            yield return ViewingTheFirstOfTwo();
+
+            Assert.That(_gallery.nextButton.gameObject.activeSelf, Is.True);
+            _gallery.nextButton.onClick.Invoke();
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_second));
+            _gallery.previousButton.onClick.Invoke();
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_first));
+        }
+
+        [UnityTest]
+        public IEnumerator Viewer_ArrowsAddOneListenerEach()
+        {
+            yield return ViewingTheFirstOfTwo();
+            _game.Flow.Close();
+            yield return null;
+            Cells()[0].button.onClick.Invoke();
+            yield return null;
+
+            _gallery.nextButton.onClick.Invoke();
+
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_second), "one press is one picture");
+        }
+
+        [UnityTest]
+        public IEnumerator Viewer_Swipe_TurnsThePictureAndDoesNotClose()
+        {
+            yield return ViewingTheFirstOfTwo();
+            var drag = new PointerEventData(null) { eligibleForClick = true, pressPosition = new Vector2(800f, 300f), position = new Vector2(200f, 300f) };
+
+            _controls.OnBeginDrag(drag);
+            _controls.OnEndDrag(drag);
+
+            Assert.That(drag.eligibleForClick, Is.False, "the viewer's close button must not take this as a click");
+            Assert.That(_gallery.viewerImage.sprite, Is.EqualTo(_second));
+            Assert.That(_game.Flow.TopPanel, Is.EqualTo(_viewer));
+        }
+
+        [TestCase(-300f, 0f, 1)]
+        [TestCase(300f, 0f, -1)]
+        [TestCase(-30f, 0f, 0)]
+        [TestCase(-300f, -500f, 0)]
+        public void SwipeStep_ReadsADragAcrossTheScreen(float x, float y, int expected)
+        {
+            Assert.That(GalleryViewerControls.SwipeStep(new Vector2(x, y), 1000f), Is.EqualTo(expected));
+        }
 
         [UnityTest]
         public IEnumerator SeenCell_ShowsItsSpriteAndOpens()

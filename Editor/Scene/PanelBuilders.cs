@@ -12,6 +12,7 @@ namespace NovelForge.Editor
         private const int SlotColumns = 3;
         private const float SlotWidth = 440f, SlotHeight = 140f, SlotGap = 24f;
         private const float EndingRowHeight = 72f, EndingRowGap = 18f;
+        private const float ViewerArrowMargin = 24f;
         // What is left of a 20:9 phone's height under the heading and over the back button, in the compact profile.
         private const float ListMaxHeight = 640f;
 
@@ -187,6 +188,11 @@ namespace NovelForge.Editor
             viewerImage.raycastTarget = false;
             var viewer = viewerRoot.gameObject.AddComponent<NovelPanel>();
             viewer.closeButton = viewerButton;
+            RectTransform arrows = kit.Node("Arrows", viewerRoot);
+            NovelUiKit.Stretch(arrows);
+            arrows.gameObject.AddComponent<SafeAreaFitter>();
+            Button previous = ViewerArrow(kit, arrows, "PreviousButton", "<", new Vector2(0f, 0.5f), ViewerArrowMargin);
+            Button next = ViewerArrow(kit, arrows, "NextButton", ">", new Vector2(1f, 0.5f), -ViewerArrowMargin);
             viewerRoot.gameObject.SetActive(false);
 
             var view = panel.gameObject.AddComponent<GalleryView>();
@@ -195,8 +201,25 @@ namespace NovelForge.Editor
             view.cellTemplate = cell;
             view.viewerPanel = viewer;
             view.viewerImage = viewerImage;
+            view.previousButton = previous;
+            view.nextButton = next;
+            viewerRoot.gameObject.AddComponent<GalleryViewerControls>().gallery = view;
             kit.CloseButton(panel, column, theme.captions.back);
             return (panel, viewer, view);
+        }
+
+        // See-through, as it lies over the picture.
+        private static Button ViewerArrow(NovelUiKit kit, Transform parent, string name, string label, Vector2 side, float offset)
+        {
+            Button arrow = kit.Button(name, parent, label);
+            var rect = (RectTransform)arrow.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = side;
+            rect.anchoredPosition = new Vector2(offset, 0f);
+            rect.sizeDelta = new Vector2(120f, 160f);
+            Color colour = arrow.targetGraphic.color;
+            arrow.targetGraphic.color = new Color(colour.r, colour.g, colour.b, colour.a * 0.6f);
+            arrow.GetComponentInChildren<TMP_Text>().richText = false;
+            return arrow;
         }
     }
 }
