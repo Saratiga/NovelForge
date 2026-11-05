@@ -74,6 +74,100 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void FadeOut_OverAnotherColour_ChangesItGradually()
+        {
+            _effects.SetFade(Color.white);
+            _time.DeltaTime = 0.5f;
+
+            IEnumerator routine = _effects.FadeOut(Color.black, 1f);
+            routine.MoveNext();
+
+            Assert.That(_effects.fadeRenderer.color.r, Is.EqualTo(0.5f).Within(1e-3f));
+            Finish(routine);
+            Assert.That(_effects.fadeRenderer.color, Is.EqualTo(Color.black));
+        }
+
+        [Test]
+        public void FadeOut_FromClear_IsInTheNewColourFromTheStart()
+        {
+            _time.DeltaTime = 0.5f;
+
+            _effects.FadeOut(Color.red, 1f).MoveNext();
+
+            Assert.That(_effects.fadeRenderer.color.r, Is.EqualTo(1f));
+            Assert.That(_effects.fadeRenderer.color.g, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Shake_SkippedInOneStep_NeverZooms()
+        {
+            _time.DeltaTime = 100f;
+
+            bool waited = _effects.Shake(0.1f, 1f).MoveNext();
+
+            Assert.That(waited, Is.False, "nothing to show for a frame");
+            Assert.That(_camera.orthographicSize, Is.EqualTo(5f));
+            Assert.That(_camera.transform.position, Is.EqualTo(Vector3.zero));
+        }
+
+        [Test]
+        public void Shake_WindowResized_ZoomsFromTheNewSize()
+        {
+            var fitter = _root.AddComponent<StageFitter>();
+            fitter.Configure(_camera, null, null, null);
+            _effects.fitter = fitter;
+            _camera.aspect = 21f / 9;
+            fitter.Refit();
+            IEnumerator routine = _effects.Shake(0.02f, 10f);
+            routine.MoveNext();
+
+            _camera.aspect = 4f / 3;
+            routine.MoveNext();
+
+            float amplitude = 0.02f * 2f * 5.4f;
+            Assert.That(_camera.orthographicSize, Is.EqualTo(StageLayout.ShakeOrthoSize(5.4f, amplitude, 4f / 3)).Within(1e-3f));
+        }
+
+        [Test]
+        public void HoldCleanStage_TakesAwayFlashAndShake_ThenPutsThemBack()
+        {
+            IEnumerator flash = _effects.Flash(Color.white, 10f);
+            flash.MoveNext();
+            IEnumerator shake = _effects.Shake(0.1f, 10f);
+            shake.MoveNext();
+            float flashAlpha = _effects.flashRenderer.color.a;
+            Vector3 shaken = _camera.transform.position;
+            float zoomed = _camera.orthographicSize;
+            Assert.That(flashAlpha, Is.GreaterThan(0.5f));
+            Assert.That(zoomed, Is.LessThan(5f));
+
+            using (_effects.HoldCleanStage())
+            {
+                Assert.That(_effects.flashRenderer.color.a, Is.EqualTo(0f));
+                Assert.That(_camera.transform.position, Is.EqualTo(Vector3.zero));
+                Assert.That(_camera.orthographicSize, Is.EqualTo(5f));
+            }
+
+            Assert.That(_effects.flashRenderer.color.a, Is.EqualTo(flashAlpha));
+            Assert.That(_camera.transform.position, Is.EqualTo(shaken));
+            Assert.That(_camera.orthographicSize, Is.EqualTo(zoomed));
+        }
+
+        [Test]
+        public void HoldCleanStage_WithNoEffect_ChangesNothing()
+        {
+            _camera.transform.position = new Vector3(1f, 2f, -10f);
+
+            using (_effects.HoldCleanStage())
+            {
+                Assert.That(_camera.transform.position, Is.EqualTo(new Vector3(1f, 2f, -10f)));
+                Assert.That(_camera.orthographicSize, Is.EqualTo(5f));
+            }
+
+            Assert.That(_camera.transform.position, Is.EqualTo(new Vector3(1f, 2f, -10f)));
+        }
+
+        [Test]
         public void FadeOut_ZeroSeconds_IsOpaqueAtOnce()
         {
             Assert.That(_effects.FadeOut(Color.black, 0f).MoveNext(), Is.False);

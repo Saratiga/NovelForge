@@ -63,6 +63,7 @@ namespace NovelForge.UI
         internal Action QuitAction = Application.Quit;
 
         private readonly List<NovelPanel> _stack = new();
+        private readonly HashSet<NovelPanel> _wiredPanels = new();
         private bool _onTitle = true;
         private ISaveStorage _storage;
         private NovelSaves _saves;
@@ -97,8 +98,7 @@ namespace NovelForge.UI
         }
 
         // Thumbnails come from the stage camera, so the interface is never in the picture.
-        public NovelSaves Saves =>
-            _saves ??= new NovelSaves(runner, story, Storage, scriptId, new CameraThumbnailSource(Camera.main));
+        public NovelSaves Saves => _saves ??= new NovelSaves(runner, story, Storage, scriptId, Thumbnails());
 
         private void Awake()
         {
@@ -128,8 +128,7 @@ namespace NovelForge.UI
                 if (panel == null)
                     continue;
                 panel.gameObject.SetActive(false);
-                if (panel.closeButton != null)
-                    panel.closeButton.onClick.AddListener(Close);
+                WireCloseButton(panel);
             }
             foreach (PanelOpener opener in openers)
             {
@@ -189,6 +188,7 @@ namespace NovelForge.UI
 
         private void Update()
         {
+            ForgetDestroyedPanels();
             if (DesktopKeys.EscapeDown())
                 Back();
             else if (DesktopKeys.HDown())
@@ -228,6 +228,7 @@ namespace NovelForge.UI
         // running story from the menu autosaves first, so "Continue" brings the player back to this very line.
         public void ReturnToTitle()
         {
+            ForgetDestroyedPanels();
             if (TopPanel == menuPanel && runner.IsRunning)
                 Saves.Save(AutoSlotId);
             runner.Prepare(story);
@@ -236,8 +237,10 @@ namespace NovelForge.UI
 
         public void Open(NovelPanel panel)
         {
+            ForgetDestroyedPanels();
             if (panel == null || _stack.Contains(panel))
                 return;
+            WireCloseButton(panel);
             if (TopPanel != null)
                 TopPanel.gameObject.SetActive(false);
             _stack.Add(panel);
@@ -249,6 +252,7 @@ namespace NovelForge.UI
         // Closes the top panel; the one under it shows again.
         public void Close()
         {
+            ForgetDestroyedPanels();
             NovelPanel top = TopPanel;
             if (top == null)
                 return;
@@ -263,6 +267,7 @@ namespace NovelForge.UI
         // The Android back button and Esc: one step back from whatever is on top.
         public void Back()
         {
+            ForgetDestroyedPanels();
             if (history.IsOpen)
                 history.Close();
             else if (UiHidden)
@@ -277,18 +282,24 @@ namespace NovelForge.UI
 
         public void ToggleUi()
         {
+            ForgetDestroyedPanels();
             if (IsPlaying)
                 SetUiHidden(!UiHidden);
         }
 
         public void OpenMenu()
         {
+            ForgetDestroyedPanels();
             if (IsPlaying)
                 Open(menuPanel);
         }
 
+        // Already on the stack, the panel stays in the mode the player opened it for.
         public void OpenSave()
         {
+            ForgetDestroyedPanels();
+            if (_stack.Contains(saveLoadPanel))
+                return;
             Open(saveLoadPanel);
             saveLoadView.ShowSaveMode();
         }
@@ -296,6 +307,9 @@ namespace NovelForge.UI
         // Over the title or over the paused game; the running story stays as it is until a load succeeds.
         public void OpenLoad()
         {
+            ForgetDestroyedPanels();
+            if (_stack.Contains(saveLoadPanel))
+                return;
             Open(saveLoadPanel);
             saveLoadView.ShowLoadMode();
         }
@@ -309,27 +323,50 @@ namespace NovelForge.UI
         private void ShowTitle()
         {
             _onTitle = true;
-            ClearStack();
-            Apply();
+            ShowOnlyTheScreen();
         }
 
         private void ShowStory()
         {
             _onTitle = false;
-            ClearStack();
+            if (UiHidden)
+                SetUiHidden(false);
+            ShowOnlyTheScreen();
+        }
+
+        // A panel hears it closed once the screen under it is in place, like after Close.
+        private void ShowOnlyTheScreen()
+        {
+            _stack.RemoveAll(panel => panel == null);
+            var closed = new List<NovelPanel>(_stack);
+            closed.Reverse();
+            _stack.Clear();
+            foreach (NovelPanel panel in closed)
+                panel.gameObject.SetActive(false);
+            Apply();
+            foreach (NovelPanel panel in closed)
+                panel.NotifyClosed();
+        }
+
+        // A panel destroyed while on the stack is forgotten, and the one under it shows again.
+        private void ForgetDestroyedPanels()
+        {
+            if (_stack.RemoveAll(panel => panel == null) == 0)
+                return;
+            if (TopPanel != null)
+                TopPanel.gameObject.SetActive(true);
             Apply();
         }
 
-        private void ClearStack()
+        private void WireCloseButton(NovelPanel panel)
         {
-            while (_stack.Count > 0)
-            {
-                NovelPanel top = TopPanel;
-                _stack.RemoveAt(_stack.Count - 1);
-                top.gameObject.SetActive(false);
-                top.NotifyClosed();
-            }
+            if (panel.closeButton != null && _wiredPanels.Add(panel))
+                panel.closeButton.onClick.AddListener(Close);
         }
+
+        // The picture of a save has no passing flash or shake in it.
+        private CameraThumbnailSource Thumbnails() =>
+            new(Camera.main, holdStage: () => runner.effects != null ? runner.effects.HoldCleanStage() : null);
 
         // Everything that follows from (title or story, stack, hidden interface) is set here and nowhere else.
         private void Apply()

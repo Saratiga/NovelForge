@@ -12,11 +12,14 @@ namespace NovelForge.Runtime
 
         private readonly Camera _camera;
         private readonly int _width;
+        private readonly Func<IDisposable> _holdStage;
 
-        public CameraThumbnailSource(Camera camera, int width = 320)
+        // holdStage, when given, runs around the render: what it returns is disposed right after the picture is taken.
+        public CameraThumbnailSource(Camera camera, int width = 320, Func<IDisposable> holdStage = null)
         {
             _camera = camera;
             _width = width;
+            _holdStage = holdStage;
         }
 
         // The screen's aspect ratio, so a 20:9 phone is not cropped; 16:9 when the screen size is unknown.
@@ -41,7 +44,8 @@ namespace NovelForge.Runtime
             try
             {
                 _camera.targetTexture = target;
-                _camera.Render();
+                using (_holdStage?.Invoke())
+                    _camera.Render();
                 RenderTexture.active = target;
                 picture = new Texture2D(_width, height, TextureFormat.RGB24, false);
                 picture.ReadPixels(new Rect(0, 0, _width, height), 0, 0);
