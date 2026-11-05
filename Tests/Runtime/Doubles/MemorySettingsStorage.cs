@@ -17,6 +17,7 @@ namespace NovelForge.Runtime.Tests
             SfxVolume = data.SfxVolume,
             FullScreen = data.FullScreen,
             SkipUnread = data.SkipUnread,
+            Language = data.Language,
         });
     }
 }

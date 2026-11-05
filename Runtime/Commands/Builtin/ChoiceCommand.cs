@@ -68,7 +68,7 @@ namespace NovelForge.Runtime
                 }
                 else
                 {
-                    Debug.LogWarning($"NovelForge: no translation for line id '{_optionIds[i]}' — falling back to source text.");
+                    context.Localization.WarnMissingOnce(_optionIds[i]);
                     resolved[i] = _optionTexts[i];
                 }
             }

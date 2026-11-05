@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using UnityEngine;
 
 namespace NovelForge.Runtime
 {
     public class LocalizationTable
     {
         private readonly Dictionary<string, string> _entries;
+        private readonly HashSet<string> _warned = new();
 
         private LocalizationTable(Dictionary<string, string> entries)
         {
@@ -13,6 +15,13 @@ namespace NovelForge.Runtime
         }
 
         public bool TryGetText(string lineId, out string text) => _entries.TryGetValue(lineId, out text);
+
+        // Once per key: a missing line would otherwise repeat on every showing.
+        public void WarnMissingOnce(string key)
+        {
+            if (_warned.Add(key))
+                Debug.LogWarning($"NovelForge: no translation for '{key}' — falling back to source text.");
+        }
 
         public static LocalizationTable FromJson(string json)
         {

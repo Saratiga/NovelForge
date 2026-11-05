@@ -19,6 +19,59 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Language_IsNullWithNoStoredValue()
+        {
+            Assert.That(NovelSettings.Load(new MemorySettingsStorage()).Language, Is.Null);
+        }
+
+        [Test]
+        public void Language_OldFileWithoutIt_IsNull()
+        {
+            var storage = new MemorySettingsStorage { Initial = new SettingsData() };
+
+            Assert.That(NovelSettings.Load(storage).Language, Is.Null);
+        }
+
+        [Test]
+        public void Language_SavesAndLoads()
+        {
+            var storage = new MemorySettingsStorage();
+            NovelSettings settings = NovelSettings.Load(storage);
+
+            settings.Language = "ru";
+            settings.Save();
+
+            Assert.That(storage.Saves[0].Language, Is.EqualTo("ru"));
+            storage.Initial = storage.Saves[0];
+            Assert.That(NovelSettings.Load(storage).Language, Is.EqualTo("ru"));
+        }
+
+        [Test]
+        public void Language_Set_RaisesChanged()
+        {
+            NovelSettings settings = NovelSettings.Load(new MemorySettingsStorage());
+            int raised = 0;
+            settings.Changed += () => raised++;
+
+            settings.Language = "ru";
+
+            Assert.That(raised, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Language_SameValue_RaisesNothing()
+        {
+            NovelSettings settings = NovelSettings.Load(new MemorySettingsStorage());
+            settings.Language = "ru";
+            int raised = 0;
+            settings.Changed += () => raised++;
+
+            settings.Language = "ru";
+
+            Assert.That(raised, Is.EqualTo(0));
+        }
+
+        [Test]
         public void TextSpeedOne_ShowsWholeLine()
         {
             var settings = NovelSettings.Load(new MemorySettingsStorage());

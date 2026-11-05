@@ -50,7 +50,7 @@ namespace NovelForge.Runtime
                 return _text;
             if (context.Localization.TryGetText(_lineId, out string translated))
                 return translated;
-            Debug.LogWarning($"NovelForge: no translation for line id '{_lineId}' — falling back to source text.");
+            context.Localization.WarnMissingOnce(_lineId);
             return _text;
         }
     }

@@ -31,6 +31,7 @@ namespace NovelForge.Runtime
                 SfxVolume = Clamp(stored?.SfxVolume ?? defaults.SfxVolume, defaults.SfxVolume),
                 FullScreen = stored?.FullScreen ?? currentFullScreen,
                 SkipUnread = stored?.SkipUnread ?? defaults.SkipUnread,
+                Language = stored?.Language,
             };
             return new NovelSettings(storage, data);
         }
@@ -69,6 +70,20 @@ namespace NovelForge.Runtime
         {
             get => _data.SkipUnread;
             set => SetBool(ref _data.SkipUnread, value);
+        }
+
+        // The code of the language the player picked; null until they pick one.
+        public string Language
+        {
+            get => _data.Language;
+            set
+            {
+                if (_data.Language == value)
+                    return;
+                _data.Language = value;
+                _changed = true;
+                Changed?.Invoke();
+            }
         }
 
         // At text speed 1 the line shows whole at once.

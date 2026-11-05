@@ -227,7 +227,7 @@ namespace NovelForge.Runtime.Tests
             var context = new StoryContext { Dialogue = dialogue, Localization = localization };
             var command = new SayLineCommand("Alice", "Hello!", "happy", "left", "greet_1");
 
-            LogAssert.Expect(LogType.Warning, "NovelForge: no translation for line id 'greet_1' — falling back to source text.");
+            LogAssert.Expect(LogType.Warning, "NovelForge: no translation for 'greet_1' — falling back to source text.");
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));
 
             Assert.AreEqual("Hello!", dialogue.Calls[0].text);

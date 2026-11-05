@@ -204,7 +204,7 @@ label the_end
             var context = new StoryContext { Dialogue = dialogue, Choices = choices, Localization = localization };
             var controller = new PlaybackController(script, context);
 
-            LogAssert.Expect(LogType.Warning, "NovelForge: no translation for line id 'bad_path_1' — falling back to source text.");
+            LogAssert.Expect(LogType.Warning, "NovelForge: no translation for 'bad_path_1' — falling back to source text.");
             CoroutineTestUtil.RunToCompletion(controller.RunAll());
 
             CollectionAssert.AreEqual(new[] { "Хорошо, спасибо!", "Не очень..." }, choices.Calls[0]);
