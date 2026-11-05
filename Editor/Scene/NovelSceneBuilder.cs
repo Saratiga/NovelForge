@@ -255,6 +255,11 @@ namespace NovelForge.Editor
             flow.panels = panels.ToArray();
             flow.openers = openers.ToArray();
 
+            var shotTour = game.AddComponent<NovelShotTour>();
+            shotTour.flow = flow;
+            shotTour.advance = dialogue.Advance;
+            shotTour.nameText = dialogue.NameText;
+
             return new BuiltScene
             {
                 Setup = setup,
@@ -268,6 +273,7 @@ namespace NovelForge.Editor
                 Flow = flow,
                 Runner = runner,
                 Game = game,
+                ShotTour = shotTour,
                 Dialogue = dialogue,
             };
         }

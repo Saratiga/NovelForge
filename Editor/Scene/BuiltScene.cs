@@ -30,6 +30,8 @@ namespace NovelForge.Editor
         public NovelFlow Flow { get; internal set; }
         public NovelRunner Runner { get; internal set; }
         public GameObject Game { get; internal set; }
+        // Set its speaker to choose the line the scene picture is taken at.
+        public NovelShotTour ShotTour { get; internal set; }
         internal DialogueBuilder.Result Dialogue { get; set; }
 
         // A panel like the built-in ones, in the flow, with a close button that ends up last in its column. Put

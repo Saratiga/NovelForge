@@ -630,6 +630,18 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void ShotTour_IsInEveryScene_AndReadyToRun()
+        {
+            BuiltScene built = Build();
+
+            NovelShotTour tour = built.ShotTour;
+            Assert.That(tour.gameObject, Is.EqualTo(built.Game));
+            Assert.That(tour.flow, Is.EqualTo(built.Flow));
+            Assert.That(tour.advance, Is.EqualTo(built.Dialogue.Advance));
+            Assert.That(tour.nameText, Is.EqualTo(built.Dialogue.NameText));
+        }
+
+        [Test]
         public void Validate_NamesWhatIsMissing()
         {
             Assert.That(NovelSceneBuilder.Validate(_setup), Is.Null);
