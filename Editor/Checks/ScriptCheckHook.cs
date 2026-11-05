@@ -53,7 +53,7 @@ namespace NovelForge.Editor
                 : $"project=\"$root\"/{Quoted(projectInRepository)}\n";
             return "#!/bin/sh\n" +
                    Marker + ", made by NovelForge > Install Script Check Hook. Delete this file to turn them off.\n" +
-                   "git diff --cached --name-only --diff-filter=ACMR | grep -q '\\.nfscript$' || exit 0\n" +
+                   "git -c core.quotepath=off diff --cached --name-only --diff-filter=ACMR | grep -q '\\.nfscript$' || exit 0\n" +
                    "root=\"$(git rev-parse --show-toplevel)\"\n" +
                    project +
                    $"report=\"$project/{ReportPath}\"\n" +

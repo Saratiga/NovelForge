@@ -137,6 +137,8 @@ namespace NovelForge.UI
             // Caught here: an exception in a nested coroutine would leave the one that waits on it hanging, with no quit.
             try
             {
+                // A picture from an earlier run must not pass for this one.
+                File.Delete(path);
                 Capturer(path);
             }
             catch (Exception e)

@@ -214,6 +214,21 @@ namespace NovelForge.PlayMode.Tests
         }
 
         [UnityTest]
+        public IEnumerator Tour_PictureFromAnEarlierRun_DoesNotCount()
+        {
+            yield return Started();
+            Directory.CreateDirectory(_folder);
+            File.WriteAllText(Path.Combine(_folder, $"title-{Screen.width}x{Screen.height}.png"), "old");
+            _tour.Capturer = path => { };
+            LogAssert.Expect(LogType.Error, new Regex("NovelForge: the screenshot tour.*title"));
+
+            _tour.Begin(_folder);
+            yield return UntilQuit();
+
+            Assert.That(_exitCode, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator Tour_CapturerThrows_StillQuitsWithOne()
         {
             yield return Started();

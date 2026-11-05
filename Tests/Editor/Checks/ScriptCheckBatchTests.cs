@@ -167,6 +167,7 @@ namespace NovelForge.Editor.Tests
             Assert.That(hook, Does.StartWith("#!/bin/sh\n"));
             Assert.That(hook, Does.Contain("'Game/Unity'"));
             Assert.That(hook, Does.Contain(".nfscript"));
+            Assert.That(hook, Does.Contain("git -c core.quotepath=off diff"), "git quotes a Cyrillic path, and the quote hides the extension");
             Assert.That(hook, Does.Contain("NovelForge.Editor.ScriptCheckBatch.Run"));
             Assert.That(hook, Does.Not.Contain("\r"));
         }
