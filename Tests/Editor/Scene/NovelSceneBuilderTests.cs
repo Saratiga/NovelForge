@@ -586,6 +586,26 @@ namespace NovelForge.Editor.Tests
                 Assert.That(height, Is.EqualTo(140f), "one row needs no more than one row");
         }
 
+        // The emulator's notch stood over the corner buttons of the title.
+        [TestCase("EndingsButton")]
+        [TestCase("GalleryButton")]
+        [TestCase("SettingsButton")]
+        [TestCase("NewGameButton")]
+        [TestCase("TitleText")]
+        public void Title_KeepsItsContentInsideTheSafeArea(string name)
+        {
+            Assert.That(Find(Build(), name).GetComponentInParent<SafeAreaFitter>(true) != null, Is.True);
+        }
+
+        [Test]
+        public void Title_BackgroundFillsTheScreen()
+        {
+            BuiltScene built = Build();
+
+            Assert.That(built.TitleRoot.GetComponentInParent<SafeAreaFitter>(true) == null, Is.True);
+            Assert.That(built.TitleRoot.GetComponent<Image>() != null, Is.True);
+        }
+
         // Both sit under the safe area, and a notch's strip must not stay undimmed beside them.
         [TestCase("ChoiceBlocker")]
         [TestCase("Backdrop")]
