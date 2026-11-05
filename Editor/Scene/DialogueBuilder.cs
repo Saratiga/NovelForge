@@ -10,11 +10,6 @@ namespace NovelForge.Editor
     internal static class DialogueBuilder
     {
         private const int OptionCount = 4;
-        private const float BoxHeight = 300f;
-        private const float BoxBottom = 24f;
-        // The row of reading controls sits on the box's top edge at the right, mirroring the name plate on the left.
-        private const float RowRight = 80f;
-        private const float RowBottom = BoxBottom + BoxHeight - 12f;
 
         public class Result
         {
@@ -39,6 +34,7 @@ namespace NovelForge.Editor
         {
             NovelTheme theme = kit.Theme;
             NovelCaptions captions = theme.captions;
+            NovelLayoutMetrics metrics = kit.Metrics;
 
             // The flow disables this layer under a panel, so keyboard submit on a selected button cannot advance or choose behind it.
             RectTransform storyLayer = kit.Node("Story", gameplay);
@@ -56,19 +52,19 @@ namespace NovelForge.Editor
             box.anchorMin = new Vector2(0f, 0f);
             box.anchorMax = new Vector2(1f, 0f);
             box.pivot = new Vector2(0.5f, 0f);
-            box.sizeDelta = new Vector2(-80f, BoxHeight);
-            box.anchoredPosition = new Vector2(0f, BoxBottom);
+            box.sizeDelta = new Vector2(-2f * metrics.BoxSideMargin, metrics.BoxHeight);
+            box.anchoredPosition = new Vector2(0f, metrics.BoxBottom);
             kit.Image(box, theme.panelSprite != null ? Color.white : theme.panel, theme.panelSprite).raycastTarget = false;
             RectTransform namePlate = kit.Node("NamePlate", box);
             namePlate.anchorMin = namePlate.anchorMax = new Vector2(0f, 1f);
             namePlate.pivot = new Vector2(0f, 0f);
-            namePlate.anchoredPosition = new Vector2(40f, -12f);
-            namePlate.sizeDelta = new Vector2(360f, 60f);
+            namePlate.anchoredPosition = new Vector2(metrics.NamePlateLeft, -metrics.NamePlateOverlap);
+            namePlate.sizeDelta = metrics.NamePlateSize;
             kit.Image(namePlate, theme.button).raycastTarget = false;
             TMP_Text nameText = kit.Text("NameText", namePlate, "", theme.normal.name, true, theme.paper, TextAlignmentOptions.Left);
-            NovelUiKit.Stretch(nameText.rectTransform, 24f, 0f, 24f, 0f);
+            NovelUiKit.Stretch(nameText.rectTransform, metrics.NameInset, 0f, metrics.NameInset, 0f);
             TMP_Text bodyText = kit.Text("BodyText", box, "", theme.normal.body, false, theme.paper, TextAlignmentOptions.TopLeft);
-            NovelUiKit.Stretch(bodyText.rectTransform, 60f, 64f, 60f, 28f);
+            NovelUiKit.Stretch(bodyText.rectTransform, metrics.BodyInsetSide, metrics.BodyInsetTop, metrics.BodyInsetSide, metrics.BodyInsetBottom);
             var dialogueBox = box.gameObject.AddComponent<DialogueBoxView>();
             dialogueBox.nameText = nameText;
             dialogueBox.namePlate = namePlate.gameObject;
@@ -93,8 +89,8 @@ namespace NovelForge.Editor
             Button menuButton = kit.Button("MenuButton", chrome, kit.Caption(nameof(NovelCaptions.menu)));
             var menuRect = (RectTransform)menuButton.transform;
             menuRect.anchorMin = menuRect.anchorMax = menuRect.pivot = new Vector2(1f, 1f);
-            menuRect.anchoredPosition = new Vector2(-32f, -32f);
-            menuRect.sizeDelta = new Vector2(180f, 72f);
+            menuRect.anchoredPosition = new Vector2(-metrics.TopMargin, -metrics.TopMargin);
+            menuRect.sizeDelta = new Vector2(metrics.MenuWidth, metrics.TopButtonHeight);
 
             Button hideUi = BuildHideUiButton(kit, chrome);
             HistoryBuild history = BuildHistory(kit, chrome, setup, captions);
@@ -137,10 +133,10 @@ namespace NovelForge.Editor
             kit.Image(blocker, new Color(0f, 0f, 0f, 0.35f));
             blocker.gameObject.AddComponent<ScreenFill>();
             RectTransform options = kit.Node("Options", choices);
-            options.anchorMin = options.anchorMax = new Vector2(0.5f, 0.55f);
-            options.sizeDelta = new Vector2(1100f, 0f);
+            options.anchorMin = options.anchorMax = new Vector2(0.5f, kit.Metrics.OptionsAnchorY);
+            options.sizeDelta = new Vector2(kit.Metrics.OptionsWidth, 0f);
             var layout = options.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 20f;
+            layout.spacing = kit.Metrics.OptionsGap;
             layout.childControlHeight = true;
             layout.childControlWidth = true;
             layout.childForceExpandHeight = false;
@@ -172,11 +168,11 @@ namespace NovelForge.Editor
             RectTransform row = kit.Node("ReadingControls", chrome);
             row.anchorMin = row.anchorMax = new Vector2(1f, 0f);
             row.pivot = new Vector2(1f, 0f);
-            row.anchoredPosition = new Vector2(-RowRight, RowBottom);
-            row.sizeDelta = new Vector2(5 * 200f + 4 * 12f, kit.ButtonHeight);
+            row.anchoredPosition = new Vector2(-kit.Metrics.RowRight, kit.Metrics.RowBottom);
+            row.sizeDelta = new Vector2(5 * kit.Metrics.RowButtonWidth + 4 * kit.Metrics.RowGap, kit.ButtonHeight);
             row.gameObject.AddComponent<LayoutElement>().preferredHeight = kit.ButtonHeight;
             var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 12f;
+            layout.spacing = kit.Metrics.RowGap;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
@@ -198,7 +194,7 @@ namespace NovelForge.Editor
             TMP_Text saved = kit.Text("SavedText", chrome, kit.Caption(nameof(NovelCaptions.saved)), 28f, false, kit.Theme.paper, TextAlignmentOptions.Right);
             saved.rectTransform.anchorMin = saved.rectTransform.anchorMax = new Vector2(1f, 0f);
             saved.rectTransform.pivot = new Vector2(1f, 0f);
-            saved.rectTransform.anchoredPosition = new Vector2(-RowRight, RowBottom + kit.ButtonHeight + 8f);
+            saved.rectTransform.anchoredPosition = new Vector2(-kit.Metrics.RowRight, kit.Metrics.RowBottom + kit.ButtonHeight + 8f);
             saved.rectTransform.sizeDelta = new Vector2(400f, 44f);
             saved.gameObject.SetActive(false);
             return saved;
@@ -210,14 +206,15 @@ namespace NovelForge.Editor
             Button hideUi = kit.IconButton("HideUiButton", chrome);
             var rect = (RectTransform)hideUi.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
-            rect.anchoredPosition = new Vector2(-32f - 180f - 20f, -32f);
-            rect.sizeDelta = new Vector2(120f, 72f);  // about 48 dp wide on a 400 dpi phone
+            NovelLayoutMetrics metrics = kit.Metrics;
+            rect.anchoredPosition = new Vector2(-metrics.TopMargin - metrics.MenuWidth - metrics.TopGap, -metrics.TopMargin);
+            rect.sizeDelta = new Vector2(metrics.HideWidth, metrics.TopButtonHeight);  // about 48 dp wide on a 400 dpi phone
             Sprite circle = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
             RectTransform eyeWhite = kit.Node("EyeWhite", rect);
-            NovelUiKit.Anchor(eyeWhite, new Vector2(0.5f, 0.5f), new Vector2(56f, 30f));
+            NovelUiKit.Anchor(eyeWhite, new Vector2(0.5f, 0.5f), metrics.EyeSize);
             kit.Image(eyeWhite, kit.Theme.paper).sprite = circle;
             RectTransform pupil = kit.Node("Pupil", eyeWhite);
-            NovelUiKit.Anchor(pupil, new Vector2(0.5f, 0.5f), new Vector2(22f, 22f));
+            NovelUiKit.Anchor(pupil, new Vector2(0.5f, 0.5f), metrics.PupilSize);
             kit.Image(pupil, kit.Theme.ink).sprite = circle;
             foreach (Image part in rect.GetComponentsInChildren<Image>())
             {
@@ -238,6 +235,7 @@ namespace NovelForge.Editor
         private static HistoryBuild BuildHistory(NovelUiKit kit, Transform chrome, NovelSetup setup, NovelCaptions captions)
         {
             NovelTheme theme = kit.Theme;
+            NovelLayoutMetrics metrics = kit.Metrics;
             RectTransform root = kit.Node("History", chrome);
             NovelUiKit.Stretch(root);
             var view = root.gameObject.AddComponent<HistoryView>();
@@ -252,14 +250,14 @@ namespace NovelForge.Editor
             heading.rectTransform.anchorMin = new Vector2(0f, 1f);
             heading.rectTransform.anchorMax = new Vector2(1f, 1f);
             heading.rectTransform.pivot = new Vector2(0.5f, 1f);
-            heading.rectTransform.sizeDelta = new Vector2(0f, 80f);
-            heading.rectTransform.anchoredPosition = new Vector2(0f, -32f);
+            heading.rectTransform.sizeDelta = new Vector2(0f, metrics.HistoryHeadingHeight);
+            heading.rectTransform.anchoredPosition = new Vector2(0f, -metrics.HistoryHeadingTop);
             var scroll = panel.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 40f;
             RectTransform viewport = kit.Node("Viewport", panel);
-            NovelUiKit.Stretch(viewport, 160f, 140f, 160f, 140f);
+            NovelUiKit.Stretch(viewport, metrics.HistorySide, metrics.HistoryTop, metrics.HistorySide, metrics.HistoryBottom);
             viewport.gameObject.AddComponent<RectMask2D>();
             kit.Image(viewport, new Color(0f, 0f, 0f, 0f));
             scroll.viewport = viewport;
@@ -269,7 +267,7 @@ namespace NovelForge.Editor
             content.pivot = new Vector2(0.5f, 1f);
             content.sizeDelta = Vector2.zero;
             var contentLayout = content.gameObject.AddComponent<VerticalLayoutGroup>();
-            contentLayout.spacing = 24f;
+            contentLayout.spacing = metrics.HistoryGap;
             contentLayout.childControlHeight = true;
             contentLayout.childControlWidth = true;
             contentLayout.childForceExpandHeight = false;
@@ -277,12 +275,12 @@ namespace NovelForge.Editor
             scroll.content = content;
             RectTransform entryRow = kit.Node("Entry", content);
             var entryLayout = entryRow.gameObject.AddComponent<VerticalLayoutGroup>();
-            entryLayout.spacing = 4f;
+            entryLayout.spacing = metrics.HistoryEntryGap;
             entryLayout.childControlHeight = true;
             entryLayout.childControlWidth = true;
             entryLayout.childForceExpandHeight = false;
-            TMP_Text entryName = kit.Text("Name", entryRow, "", 30f, true, theme.paper, TextAlignmentOptions.Left);
-            TMP_Text entryBody = kit.Text("Body", entryRow, "", 30f, false, theme.paper, TextAlignmentOptions.TopLeft);
+            TMP_Text entryName = kit.Text("Name", entryRow, "", metrics.HistoryNameSize, true, theme.paper, TextAlignmentOptions.Left);
+            TMP_Text entryBody = kit.Text("Body", entryRow, "", metrics.HistoryBodySize, false, theme.paper, TextAlignmentOptions.TopLeft);
             var entry = entryRow.gameObject.AddComponent<HistoryEntryView>();
             entry.nameText = entryName;
             entry.bodyText = entryBody;
@@ -291,8 +289,8 @@ namespace NovelForge.Editor
             Button close = kit.Button("CloseButton", panel, kit.Caption(nameof(NovelCaptions.back)));
             var closeRect = (RectTransform)close.transform;
             closeRect.anchorMin = closeRect.anchorMax = closeRect.pivot = new Vector2(1f, 1f);
-            closeRect.anchoredPosition = new Vector2(-32f, -32f);
-            closeRect.sizeDelta = new Vector2(180f, 72f);
+            closeRect.anchoredPosition = new Vector2(-metrics.TopMargin, -metrics.TopMargin);
+            closeRect.sizeDelta = new Vector2(metrics.MenuWidth, metrics.TopButtonHeight);
             close.navigation = new Navigation { mode = Navigation.Mode.None };
             view.panel = panel.gameObject;
             view.scroll = scroll;

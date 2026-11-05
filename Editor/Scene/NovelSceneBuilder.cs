@@ -190,7 +190,7 @@ namespace NovelForge.Editor
             StageBuilder.Result stage = StageBuilder.Build(setup);
 
             BuildEventSystem();
-            Canvas canvas = BuildCanvas();
+            Canvas canvas = BuildCanvas(kit.Metrics);
 
             RectTransform safeArea = kit.Node("SafeArea", canvas.transform);
             NovelUiKit.Stretch(safeArea);
@@ -315,16 +315,16 @@ namespace NovelForge.Editor
 #endif
         }
 
-        private static Canvas BuildCanvas()
+        private static Canvas BuildCanvas(NovelLayoutMetrics metrics)
         {
             var canvasObject = new GameObject("UI", typeof(RectTransform));
             var canvas = canvasObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvasObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.referenceResolution = metrics.CanvasReference;
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = metrics.CanvasMatch;
             canvasObject.AddComponent<GraphicRaycaster>();
             return canvas;
         }

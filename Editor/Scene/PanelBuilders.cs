@@ -9,16 +9,6 @@ namespace NovelForge.Editor
     // The screens over the title and the story: pause menu, save/load, settings, endings, gallery.
     internal static class PanelBuilders
     {
-        private const int SlotColumns = 3;
-        private const float SlotWidth = 440f, SlotHeight = 140f, SlotGap = 24f;
-        private const float EndingRowHeight = 72f, EndingRowGap = 18f;
-        private const float ViewerArrowMargin = 24f;
-        private const float SettingsRowGap = 18f;
-        // Heading, back button and gaps leave this on a 20:9 phone in the compact profile.
-        private const float SettingsMaxHeight = 720f;
-        // What is left of a 20:9 phone's height under the heading and over the back button, in the compact profile.
-        private const float ListMaxHeight = 640f;
-
         public class Menu
         {
             public NovelPanel Panel;
@@ -29,7 +19,6 @@ namespace NovelForge.Editor
         // The buttons wait for the panels an opener needs; the caller wires them.
         public static Menu BuildMenu(NovelUiKit kit, Transform root)
         {
-            NovelCaptions captions = kit.Theme.captions;
             NovelPanel panel = kit.Panel("Menu", root, kit.Caption(nameof(NovelCaptions.pauseHeading)), false, out RectTransform column);
             var menu = new Menu
             {
@@ -62,14 +51,15 @@ namespace NovelForge.Editor
                 cells.Add((manual[i], "Slot" + i, false));
             }
 
-            int rows = (cells.Count + SlotColumns - 1) / SlotColumns;
-            float rowsHeight = rows * SlotHeight + (rows - 1) * SlotGap;
-            RectTransform grid = kit.Scroll("SlotsScroll", "Slots", column, SlotColumns * SlotWidth + (SlotColumns - 1) * SlotGap, rowsHeight, ListMaxHeight);
+            NovelLayoutMetrics metrics = kit.Metrics;
+            int rows = (cells.Count + metrics.SlotColumns - 1) / metrics.SlotColumns;
+            float rowsHeight = rows * metrics.SlotSize.y + (rows - 1) * metrics.SlotGap;
+            RectTransform grid = kit.Scroll("SlotsScroll", "Slots", column, metrics.SlotColumns * metrics.SlotSize.x + (metrics.SlotColumns - 1) * metrics.SlotGap, rowsHeight, metrics.ListMaxHeight);
             var layout = grid.gameObject.AddComponent<GridLayoutGroup>();
-            layout.cellSize = new Vector2(SlotWidth, SlotHeight);
-            layout.spacing = new Vector2(SlotGap, SlotGap);
+            layout.cellSize = metrics.SlotSize;
+            layout.spacing = new Vector2(metrics.SlotGap, metrics.SlotGap);
             layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            layout.constraintCount = SlotColumns;
+            layout.constraintCount = metrics.SlotColumns;
             grid.gameObject.AddComponent<LayoutElement>().preferredHeight = rowsHeight;
 
             var view = panel.gameObject.AddComponent<SaveLoadView>();
@@ -77,9 +67,9 @@ namespace NovelForge.Editor
             for (int i = 0; i < cells.Count; i++)
                 view.slots[i] = BuildSlot(kit, grid, cells[i].Id, cells[i].Name, cells[i].LoadOnly);
 
-            TMP_Text status = kit.Text("StatusText", column, "", 30f, false, kit.Theme.accent, TextAlignmentOptions.Center);
-            status.rectTransform.sizeDelta = new Vector2(1000f, 48f);
-            status.gameObject.AddComponent<LayoutElement>().preferredHeight = 48f;
+            TMP_Text status = kit.Text("StatusText", column, "", metrics.StatusSize, false, kit.Theme.accent, TextAlignmentOptions.Center);
+            status.rectTransform.sizeDelta = new Vector2(metrics.StatusWidth, metrics.StatusHeight);
+            status.gameObject.AddComponent<LayoutElement>().preferredHeight = metrics.StatusHeight;
             view.statusText = status;
             view.texts = captions.saveLoad;
             kit.CloseButton(panel, column, kit.Caption(nameof(NovelCaptions.back)));
@@ -89,22 +79,24 @@ namespace NovelForge.Editor
         // A stage picture on the left, the slot name and the date beside it.
         private static SaveLoadView.SlotUI BuildSlot(NovelUiKit kit, Transform grid, string id, string name, bool loadOnly)
         {
+            NovelLayoutMetrics metrics = kit.Metrics;
             Button button = kit.Button(name, grid, kit.Theme.captions.saveLoad.empty);
             RawImage thumbnail = kit.Node(name + "Thumbnail", button.transform).gameObject.AddComponent<RawImage>();
             thumbnail.raycastTarget = false;
             RectTransform picture = thumbnail.rectTransform;
             picture.anchorMin = picture.anchorMax = picture.pivot = new Vector2(0f, 0.5f);
-            picture.anchoredPosition = new Vector2(12f, 0f);
-            picture.sizeDelta = new Vector2(208f, 117f);
+            picture.anchoredPosition = new Vector2(metrics.SlotPictureLeft, 0f);
+            picture.sizeDelta = metrics.SlotPictureSize;
             thumbnail.gameObject.SetActive(false);
             TMP_Text label = button.GetComponentInChildren<TMP_Text>();
-            NovelUiKit.Stretch(label.rectTransform, 232f, 12f, 12f, 64f);
+            float textLeft = metrics.SlotPictureLeft + metrics.SlotPictureSize.x + metrics.SlotTextGap;
+            NovelUiKit.Stretch(label.rectTransform, textLeft, metrics.SlotInset, metrics.SlotInset, metrics.SlotLabelBottom);
             // A long slot name takes two lines beside the picture rather than shrinking out of reach.
             label.enableAutoSizing = true;
-            label.fontSizeMin = 24f;
-            label.fontSizeMax = 32f;
-            TMP_Text date = kit.BodyText(name + "Date", button.transform, "", 24f);
-            NovelUiKit.Stretch(date.rectTransform, 232f, 76f, 12f, 16f);
+            label.fontSizeMin = metrics.SlotLabelMin;
+            label.fontSizeMax = metrics.SlotLabelMax;
+            TMP_Text date = kit.BodyText(name + "Date", button.transform, "", metrics.SlotDateSize);
+            NovelUiKit.Stretch(date.rectTransform, textLeft, metrics.SlotDateTop, metrics.SlotInset, metrics.SlotDateBottom);
             return new SaveLoadView.SlotUI { slotId = id, button = button, label = label, date = date, thumbnail = thumbnail, loadOnly = loadOnly };
         }
 
@@ -113,11 +105,12 @@ namespace NovelForge.Editor
             NovelPanel panel = kit.Panel("Settings", root, kit.Caption(nameof(NovelCaptions.settingsHeading)), true, out RectTransform column);
             bool withLanguages = setup.languages != null && setup.languages.Length > 0;
             int count = withLanguages ? 7 : 6;
-            float RowsHeight(float button) => count * button + (count - 1) * SettingsRowGap;
-            float normal = Mathf.Min(RowsHeight(kit.Theme.normal.button), SettingsMaxHeight);
-            RectTransform rows = kit.Scroll("SettingsScroll", "SettingsRows", column, 1000f, normal, SettingsMaxHeight);
+            NovelLayoutMetrics metrics = kit.Metrics;
+            float RowsHeight(float button) => count * button + (count - 1) * metrics.SettingsRowGap;
+            float normal = Mathf.Min(RowsHeight(kit.Theme.normal.button), metrics.SettingsMaxHeight);
+            RectTransform rows = kit.Scroll("SettingsScroll", "SettingsRows", column, metrics.RowWidth, normal, metrics.SettingsMaxHeight);
             var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = SettingsRowGap;
+            layout.spacing = metrics.SettingsRowGap;
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlHeight = true;
             layout.childControlWidth = false;
@@ -140,7 +133,7 @@ namespace NovelForge.Editor
             {
                 element = rows.parent.parent.GetComponent<LayoutElement>(),
                 normal = normal,
-                compact = Mathf.Min(RowsHeight(kit.Theme.compact.button), SettingsMaxHeight),
+                compact = Mathf.Min(RowsHeight(kit.Theme.compact.button), metrics.SettingsMaxHeight),
             };
             return (panel, view, heights);
         }
@@ -150,16 +143,17 @@ namespace NovelForge.Editor
             NovelCaptions captions = kit.Theme.captions;
             NovelPanel panel = kit.Panel("Endings", root, kit.Caption(nameof(NovelCaptions.endingsHeading)), true, out RectTransform column);
             int count = setup.endings.Length;
-            RectTransform rows = kit.Scroll("EndingsScroll", "EndingRows", column, 1000f, count * EndingRowHeight + (count - 1) * EndingRowGap, ListMaxHeight);
+            NovelLayoutMetrics metrics = kit.Metrics;
+            RectTransform rows = kit.Scroll("EndingsScroll", "EndingRows", column, metrics.RowWidth, count * metrics.EndingRowHeight + (count - 1) * metrics.EndingRowGap, metrics.ListMaxHeight);
             var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = EndingRowGap;
+            layout.spacing = metrics.EndingRowGap;
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlHeight = true;
             layout.childControlWidth = true;
             layout.childForceExpandHeight = false;
-            TMP_Text template = kit.BodyText("EndingRow", rows, captions.endingHidden, 44f);
-            template.rectTransform.sizeDelta = new Vector2(1000f, EndingRowHeight);
-            template.gameObject.AddComponent<LayoutElement>().preferredHeight = EndingRowHeight;
+            TMP_Text template = kit.BodyText("EndingRow", rows, captions.endingHidden, metrics.EndingSize);
+            template.rectTransform.sizeDelta = new Vector2(metrics.RowWidth, metrics.EndingRowHeight);
+            template.gameObject.AddComponent<LayoutElement>().preferredHeight = metrics.EndingRowHeight;
             template.gameObject.SetActive(false);
             var view = panel.gameObject.AddComponent<EndingsView>();
             view.endings = setup.endings;
@@ -171,17 +165,16 @@ namespace NovelForge.Editor
 
         public static (NovelPanel Grid, NovelPanel Viewer, GalleryView View) BuildGallery(NovelUiKit kit, Transform root, NovelSetup setup)
         {
-            const float CellWidth = 320f, CellHeight = 180f, Gap = 24f, Columns = 4f;
-
             NovelTheme theme = kit.Theme;
+            NovelLayoutMetrics metrics = kit.Metrics;
             NovelPanel panel = kit.Panel("Gallery", root, kit.Caption(nameof(NovelCaptions.galleryHeading)), true, out RectTransform column);
 
-            RectTransform content = kit.Scroll("Scroll", "Grid", column, Columns * CellWidth + (Columns - 1f) * Gap + 16f, ListMaxHeight, ListMaxHeight);
+            RectTransform content = kit.Scroll("Scroll", "Grid", column, metrics.GalleryColumns * metrics.GalleryCell.x + (metrics.GalleryColumns - 1) * metrics.GalleryGap + metrics.GalleryExtraWidth, metrics.ListMaxHeight, metrics.ListMaxHeight);
             var grid = content.gameObject.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(CellWidth, CellHeight);
-            grid.spacing = new Vector2(Gap, Gap);
+            grid.cellSize = metrics.GalleryCell;
+            grid.spacing = new Vector2(metrics.GalleryGap, metrics.GalleryGap);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = (int)Columns;
+            grid.constraintCount = metrics.GalleryColumns;
 
             RectTransform cellRect = kit.Node("GalleryCell", content);
             Image picture = kit.Image(cellRect, Color.white);
@@ -191,7 +184,7 @@ namespace NovelForge.Editor
             RectTransform placeholder = kit.Node("Placeholder", cellRect);
             NovelUiKit.Stretch(placeholder);
             kit.Image(placeholder, theme.button).raycastTarget = false;
-            TMP_Text locked = kit.BodyText("Label", placeholder, kit.Caption(nameof(NovelCaptions.galleryLocked)), 40f);
+            TMP_Text locked = kit.BodyText("Label", placeholder, kit.Caption(nameof(NovelCaptions.galleryLocked)), metrics.GalleryLockedSize);
             NovelUiKit.Stretch(locked.rectTransform);
             var cell = cellRect.gameObject.AddComponent<GalleryCellView>();
             cell.button = cellButton;
@@ -216,8 +209,8 @@ namespace NovelForge.Editor
             RectTransform arrows = kit.Node("Arrows", viewerRoot);
             NovelUiKit.Stretch(arrows);
             arrows.gameObject.AddComponent<SafeAreaFitter>();
-            Button previous = ViewerArrow(kit, arrows, "PreviousButton", "<", new Vector2(0f, 0.5f), ViewerArrowMargin);
-            Button next = ViewerArrow(kit, arrows, "NextButton", ">", new Vector2(1f, 0.5f), -ViewerArrowMargin);
+            Button previous = ViewerArrow(kit, arrows, "PreviousButton", "<", new Vector2(0f, 0.5f), metrics.ArrowMargin);
+            Button next = ViewerArrow(kit, arrows, "NextButton", ">", new Vector2(1f, 0.5f), -metrics.ArrowMargin);
             viewerRoot.gameObject.SetActive(false);
 
             var view = panel.gameObject.AddComponent<GalleryView>();
@@ -241,7 +234,7 @@ namespace NovelForge.Editor
             rect.anchorMin = rect.anchorMax = rect.pivot = side;
             rect.anchoredPosition = new Vector2(offset, 0f);
             // LayoutProfile sets the height, as on every button.
-            rect.sizeDelta = new Vector2(120f, kit.ButtonHeight);
+            rect.sizeDelta = new Vector2(kit.Metrics.ArrowWidth, kit.ButtonHeight);
             Color colour = arrow.targetGraphic.color;
             arrow.targetGraphic.color = new Color(colour.r, colour.g, colour.b, colour.a * 0.6f);
             arrow.GetComponentInChildren<TMP_Text>().richText = false;

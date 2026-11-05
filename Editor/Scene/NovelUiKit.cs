@@ -11,14 +11,16 @@ namespace NovelForge.Editor
     // uGUI pieces in a theme's look. Object names are a contract: tests and tools find objects by them.
     public class NovelUiKit
     {
-        private const float LabelSize = 32f;
-        private const float SmallLabelSize = 26f;
-        private const float TextWidth = 1000f;
         private static readonly Color Clear = new(0f, 0f, 0f, 0f);
 
-        public NovelUiKit(NovelTheme theme) => Theme = theme;
+        public NovelUiKit(NovelTheme theme)
+        {
+            Theme = theme;
+            Metrics = NovelLayoutMetrics.Landscape();
+        }
 
         public NovelTheme Theme { get; }
+        public NovelLayoutMetrics Metrics { get; }
         public float ButtonHeight => Theme.normal.button;
         // The captions of the settings panel, which grow with the dialogue in the compact profile.
         internal List<TMP_Text> ReadingCaptions { get; } = new();
@@ -84,7 +86,7 @@ namespace NovelForge.Editor
             if (text.Key != null)
                 Localize(tmp, text.Key);
             // Wide enough to read in a panel's column, which does not control widths; callers set their own size.
-            tmp.rectTransform.sizeDelta = new Vector2(TextWidth, size * 1.5f);
+            tmp.rectTransform.sizeDelta = new Vector2(Metrics.TextWidth, size * 1.5f);
             TMP_FontAsset font = bold ? Theme.boldFont : Theme.bodyFont;
             if (font != null)
                 tmp.font = font;
@@ -102,7 +104,7 @@ namespace NovelForge.Editor
         public Button Button(string name, Transform parent, CaptionText label)
         {
             Button button = IconButton(name, parent);
-            TMP_Text text = BodyText("Label", button.transform, label, LabelSize);
+            TMP_Text text = BodyText("Label", button.transform, label, Metrics.LabelSize);
             Stretch(text.rectTransform, 16f, 0f, 16f, 0f);
             return button;
         }
@@ -140,7 +142,7 @@ namespace NovelForge.Editor
         public Button RowButton(string name, Transform parent, CaptionText label)
         {
             Button button = Button(name, parent, label);
-            button.GetComponentInChildren<TMP_Text>().fontSize = SmallLabelSize;
+            button.GetComponentInChildren<TMP_Text>().fontSize = Metrics.SmallLabelSize;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             return button;
         }
@@ -152,7 +154,7 @@ namespace NovelForge.Editor
             var rect = (RectTransform)button.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = corner;
             rect.anchoredPosition = offset;
-            rect.sizeDelta = new Vector2(280f, 72f);
+            rect.sizeDelta = new Vector2(Metrics.CornerWidth, Metrics.CornerHeight);
             return button;
         }
 
@@ -179,7 +181,7 @@ namespace NovelForge.Editor
             onBar.raycastTarget = false;
             toggle.graphic = onBar;
             toggle.isOn = false;
-            TMP_Text text = BodyText("Label", rect, label, SmallLabelSize);
+            TMP_Text text = BodyText("Label", rect, label, Metrics.SmallLabelSize);
             Stretch(text.rectTransform, 8f, 0f, 8f, 0f);
             rect.gameObject.AddComponent<LayoutElement>().preferredHeight = 60f;
             return toggle;
@@ -188,11 +190,11 @@ namespace NovelForge.Editor
         public Toggle SettingsToggle(string name, Transform parent, CaptionText caption)
         {
             Toggle toggle = Toggle(name, parent, caption);
-            ((RectTransform)toggle.transform).sizeDelta = new Vector2(640f, ButtonHeight);
+            ((RectTransform)toggle.transform).sizeDelta = new Vector2(Metrics.ToggleWidth, ButtonHeight);
             toggle.GetComponent<LayoutElement>().preferredHeight = ButtonHeight;
             SettingsRows.Add(toggle.GetComponent<LayoutElement>());
             TMP_Text label = toggle.GetComponentInChildren<TMP_Text>();
-            label.fontSize = LabelSize;
+            label.fontSize = Metrics.LabelSize;
             ReadingCaptions.Add(label);
             return toggle;
         }
@@ -284,11 +286,11 @@ namespace NovelForge.Editor
         private RectTransform SettingsRow(string name, Transform parent, CaptionText caption)
         {
             RectTransform row = Node(name, parent);
-            row.sizeDelta = new Vector2(1000f, ButtonHeight);
+            row.sizeDelta = new Vector2(Metrics.RowWidth, ButtonHeight);
             var rowElement = row.gameObject.AddComponent<LayoutElement>();
             rowElement.preferredHeight = ButtonHeight;
             SettingsRows.Add(rowElement);
-            TMP_Text label = Text("Label", row, caption, LabelSize, false, Theme.paper, TextAlignmentOptions.Right);
+            TMP_Text label = Text("Label", row, caption, Metrics.LabelSize, false, Theme.paper, TextAlignmentOptions.Right);
             label.rectTransform.anchorMin = new Vector2(0f, 0f);
             label.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             label.rectTransform.offsetMin = Vector2.zero;
@@ -301,9 +303,9 @@ namespace NovelForge.Editor
         {
             RectTransform column = Node(name, parent);
             column.anchorMin = column.anchorMax = anchor;
-            column.sizeDelta = new Vector2(560f, 0f);
+            column.sizeDelta = new Vector2(Metrics.ColumnWidth, 0f);
             var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 18f;
+            layout.spacing = Metrics.ColumnGap;
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlHeight = true;
             layout.childControlWidth = true;
@@ -323,12 +325,12 @@ namespace NovelForge.Editor
             Stretch(content);
             content.gameObject.AddComponent<SafeAreaFitter>();
             column = Column("Column", content, new Vector2(0.5f, 0.5f));
-            column.sizeDelta = new Vector2(1400f, 0f);
+            column.sizeDelta = new Vector2(Metrics.PanelColumnWidth, 0f);
             column.GetComponent<VerticalLayoutGroup>().childControlWidth = false;
             column.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             TMP_Text title = Text("Heading", column, heading, Theme.headingSize, true, Theme.paper, TextAlignmentOptions.Center);
-            title.rectTransform.sizeDelta = new Vector2(1000f, 80f);
-            title.gameObject.AddComponent<LayoutElement>().preferredHeight = 80f;
+            title.rectTransform.sizeDelta = new Vector2(Metrics.HeadingWidth, Metrics.HeadingHeight);
+            title.gameObject.AddComponent<LayoutElement>().preferredHeight = Metrics.HeadingHeight;
             var panel = root.gameObject.AddComponent<NovelPanel>();
             root.gameObject.SetActive(false);
             return panel;
