@@ -163,6 +163,17 @@ namespace NovelForge.UI
             }
         }
 
+        // The middle of the picture that fills the frame: a picture of a tall screen in a wide frame is cropped, not squashed.
+        private static Rect FillingUv(Texture picture, Vector2 frame)
+        {
+            if (frame.x <= 0f || frame.y <= 0f)
+                return new Rect(0f, 0f, 1f, 1f);
+            float ratio = (float)picture.width / picture.height / (frame.x / frame.y);
+            float width = Mathf.Min(1f, 1f / ratio);
+            float height = Mathf.Min(1f, ratio);
+            return new Rect((1f - width) / 2f, (1f - height) / 2f, width, height);
+        }
+
         private void ShowThumbnail(SlotUI slot, SaveData data)
         {
             if (slot.thumbnail == null)
@@ -183,6 +194,7 @@ namespace NovelForge.UI
                 }
             }
             slot.thumbnail.texture = picture;
+            slot.thumbnail.uvRect = picture != null ? FillingUv(picture, slot.thumbnail.rectTransform.rect.size) : new Rect(0f, 0f, 1f, 1f);
             // Only the picture goes: a game may keep a frame or a placeholder on or under this object.
             slot.thumbnail.gameObject.SetActive(true);
             slot.thumbnail.enabled = picture != null;

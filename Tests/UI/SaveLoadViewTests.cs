@@ -329,6 +329,49 @@ namespace NovelForge.UI.Tests
             Assert.AreEqual("Occupied", view.slots[0].label.text);
         }
 
+        private Rect ThumbnailUv(int pictureWidth, int pictureHeight)
+        {
+            NovelSaves saves = Saves(thumbnails: new FakeThumbnails { Bytes = Jpeg(pictureWidth, pictureHeight) });
+            saves.Save("slot1");
+            var view = CreateView(saves, CreateSlot("slot1", withExtras: true));
+            view.slots[0].thumbnail.rectTransform.sizeDelta = new Vector2(320f, 180f);
+
+            view.ShowLoadMode();
+
+            return view.slots[0].thumbnail.uvRect;
+        }
+
+        [Test]
+        public void Thumbnail_OfTheSameShape_ShowsWhole()
+        {
+            Rect uv = ThumbnailUv(320, 180);
+
+            Assert.That(uv.x, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(uv.y, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(uv.width, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(uv.height, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Test]
+        public void Thumbnail_FromATallScreen_IsCroppedNotSquashed()
+        {
+            Rect uv = ThumbnailUv(320, 720);
+
+            Assert.That(uv.width, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(uv.height, Is.EqualTo(0.25f).Within(0.001f), "a tall screen in a 16:9 slot");
+            Assert.That(uv.y, Is.EqualTo(0.375f).Within(0.001f), "around the middle");
+        }
+
+        [Test]
+        public void Thumbnail_FromAWideScreen_IsCroppedAtTheSides()
+        {
+            Rect uv = ThumbnailUv(320, 144);
+
+            Assert.That(uv.height, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(uv.width, Is.EqualTo(0.8f).Within(0.001f));
+            Assert.That(uv.x, Is.EqualTo(0.1f).Within(0.001f));
+        }
+
         [Test]
         public void Thumbnail_ShownAndReplaced()
         {
