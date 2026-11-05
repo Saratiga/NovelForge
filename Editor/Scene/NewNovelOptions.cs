@@ -14,5 +14,6 @@ namespace NovelForge.Editor
         public Font regular;
         // Optional: the regular font is used for bold text without it.
         public Font bold;
+        public NovelForge.UI.NovelOrientation orientation;
     }
 }

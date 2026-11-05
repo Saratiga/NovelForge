@@ -24,6 +24,9 @@ namespace NovelForge.Editor
         public LanguageEntry[] languages = new LanguageEntry[0];
         public NovelTheme theme;
 
+        [Tooltip("Portrait lays every screen out for tall phones. Rebuild the scene after changing it.")]
+        public NovelOrientation orientation;
+
         [Tooltip("Relative to this asset's folder.")]
         public string scenePath = "Scenes/Main.unity";
 

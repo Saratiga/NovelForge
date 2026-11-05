@@ -185,12 +185,12 @@ namespace NovelForge.Editor
 
         private static BuiltScene Compose(NovelSetup setup, Scene scene)
         {
-            var kit = new NovelUiKit(setup.theme);
+            var kit = new NovelUiKit(setup.theme, setup.orientation);
             NovelCaptions captions = setup.theme.captions;
             StageBuilder.Result stage = StageBuilder.Build(setup);
 
             BuildEventSystem();
-            Canvas canvas = BuildCanvas();
+            Canvas canvas = BuildCanvas(kit.Metrics);
 
             RectTransform safeArea = kit.Node("SafeArea", canvas.transform);
             NovelUiKit.Stretch(safeArea);
@@ -242,6 +242,7 @@ namespace NovelForge.Editor
             flow.story = setup.story;
             flow.scriptId = setup.scriptId;
             flow.slotIds = manualSlots;
+            flow.orientation = setup.orientation;
             flow.titleScreen = title.Root.gameObject;
             flow.gameplayUi = gameplay.gameObject;
             flow.storyLayer = dialogue.StoryLayer;
@@ -315,16 +316,16 @@ namespace NovelForge.Editor
 #endif
         }
 
-        private static Canvas BuildCanvas()
+        private static Canvas BuildCanvas(NovelLayoutMetrics metrics)
         {
             var canvasObject = new GameObject("UI", typeof(RectTransform));
             var canvas = canvasObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvasObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.referenceResolution = metrics.CanvasReference;
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = metrics.CanvasMatch;
             canvasObject.AddComponent<GraphicRaycaster>();
             return canvas;
         }
@@ -373,8 +374,9 @@ namespace NovelForge.Editor
             layout.nameText = dialogue.NameText;
             layout.buttons = tapTargets.ToArray();
             layout.readingTexts = readingTexts.ToArray();
-            layout.normal = built.Theme.normal;
-            layout.compact = built.Theme.compact;
+            bool portrait = built.Kit.Orientation == NovelOrientation.Portrait;
+            layout.normal = portrait ? built.Theme.portrait : built.Theme.normal;
+            layout.compact = portrait ? built.Theme.portrait : built.Theme.compact;
             layout.heights = built.AreaHeights;
         }
     }

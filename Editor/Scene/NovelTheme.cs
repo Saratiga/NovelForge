@@ -24,6 +24,8 @@ namespace NovelForge.Editor
         [Header("Sizes")]
         public LayoutProfile.Sizes normal = new() { body = 34f, name = 30f, button = 84f };
         public LayoutProfile.Sizes compact = new() { body = 46f, name = 40f, button = 128f };
+        [Tooltip("In a portrait novel both profiles use these. Width is always 1080 units, so 144 is 48 dp on a phone 360 wide.")]
+        public LayoutProfile.Sizes portrait = new() { body = 48f, name = 42f, button = 144f };
         public float headingSize = 56f;
         public float titleSize = 132f;
         public float subtitleSize = 40f;

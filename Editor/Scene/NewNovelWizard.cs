@@ -37,6 +37,7 @@ namespace NovelForge.Editor
             _options.language = (NovelLanguage)EditorGUILayout.EnumPopup("Captions", _options.language);
             _options.regular = (Font)EditorGUILayout.ObjectField("Regular font", _options.regular, typeof(Font), false);
             _options.bold = (Font)EditorGUILayout.ObjectField("Bold font", _options.bold, typeof(Font), false);
+            _options.orientation = (NovelOrientation)EditorGUILayout.EnumPopup("Orientation", _options.orientation);
 
             string problem = Validate(_options);
             if (problem != null)
@@ -160,6 +161,13 @@ namespace NovelForge.Editor
 
             NovelSetup setup = CreateAsset<NovelSetup>(root + "/Novel Setup.asset");
             setup.title = options.title;
+            setup.orientation = options.orientation;
+            if (options.orientation == NovelOrientation.Portrait)
+            {
+                // For art made tall: 1080 by 1920 pixels at 100 pixels per unit.
+                setup.stageHeightUnits = 19.2f;
+                setup.backgroundWidthUnits = 10.8f;
+            }
             setup.subtitle = string.Empty;
             setup.scriptId = ScriptIdFor(options.name);
             setup.story = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(storyPath);

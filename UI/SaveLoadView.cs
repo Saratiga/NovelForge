@@ -163,6 +163,15 @@ namespace NovelForge.UI
             }
         }
 
+        // A picture of a screen taller than the frame shows its middle, not all of it squashed. A wider one shows whole.
+        private static Rect FillingUv(Texture picture, Vector2 frame)
+        {
+            if (frame.x <= 0f || frame.y <= 0f)
+                return new Rect(0f, 0f, 1f, 1f);
+            float height = Mathf.Min(1f, (float)picture.width / picture.height / (frame.x / frame.y));
+            return new Rect(0f, (1f - height) / 2f, 1f, height);
+        }
+
         private void ShowThumbnail(SlotUI slot, SaveData data)
         {
             if (slot.thumbnail == null)
@@ -183,6 +192,7 @@ namespace NovelForge.UI
                 }
             }
             slot.thumbnail.texture = picture;
+            slot.thumbnail.uvRect = picture != null ? FillingUv(picture, slot.thumbnail.rectTransform.rect.size) : new Rect(0f, 0f, 1f, 1f);
             // Only the picture goes: a game may keep a frame or a placeholder on or under this object.
             slot.thumbnail.gameObject.SetActive(true);
             slot.thumbnail.enabled = picture != null;
