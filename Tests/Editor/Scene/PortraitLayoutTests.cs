@@ -339,6 +339,44 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Settings_HaveNoFullScreenToggle()
+        {
+            BuiltScene built = OnPhone(360, 800, false);
+
+            Assert.That(built.Flow.settingsView.fullScreen, Is.Null, "full screen on a wide monitor has no room for this layout");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SettingsArea_IsAsTallAsItsRows(bool withLanguages)
+        {
+            if (withLanguages)
+            {
+                var file = new TextAsset("{}");
+                _created.Add(file);
+                _setup.sourceLanguageCode = "ru";
+                _setup.sourceLanguageName = "Русский";
+                _setup.languages = new[] { new LanguageEntry { code = "en", name = "English", file = file } };
+            }
+            BuiltScene built = OnPhone(360, 800, false);
+            PhoneLayout.ShowPanel(built, built.Flow.settingsPanel);
+
+            Transform rows = built.Flow.settingsView.textSpeed.transform.parent.parent;
+            float spacing = rows.GetComponent<VerticalLayoutGroup>().spacing;
+            LayoutElement[] elements = rows.Cast<Transform>().Select(row => row.GetComponent<LayoutElement>()).ToArray();
+            float height = elements.Sum(element => element.preferredHeight) + (elements.Length - 1) * spacing;
+
+            Assert.That(rows.parent.parent.GetComponent<LayoutElement>().preferredHeight, Is.EqualTo(height).Within(0.5f));
+        }
+
+        [Test]
+        public void ScreenMode_IsAppliedOnlyToALandscapeNovel()
+        {
+            Assert.That(NovelFlow.AppliesScreenMode(NovelOrientation.Landscape), Is.True);
+            Assert.That(NovelFlow.AppliesScreenMode(NovelOrientation.Portrait), Is.False);
+        }
+
+        [Test]
         public void AllowedRotation_FollowsTheOrientation()
         {
             Assert.That(NovelFlow.AllowedRotation(NovelOrientation.Portrait), Is.EqualTo((true, true, false, false)));

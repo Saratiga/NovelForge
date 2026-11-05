@@ -172,6 +172,9 @@ namespace NovelForge.UI
         internal static (bool Portrait, bool PortraitDown, bool Left, bool Right) AllowedRotation(NovelOrientation orientation) =>
             orientation == NovelOrientation.Portrait ? (true, true, false, false) : (false, false, true, true);
 
+        // A portrait novel keeps the window its author set: full screen on a wide monitor has no room for its layout.
+        internal static bool AppliesScreenMode(NovelOrientation orientation) => orientation != NovelOrientation.Portrait;
+
         private void Start()
         {
             BindSaves();
@@ -179,7 +182,7 @@ namespace NovelForge.UI
             saveLoadView.Languages = runner.Languages;
             if (endingsView != null)
                 endingsView.Languages = runner.Languages;
-            if (!NovelShotTour.KeepsTheWindow(Environment.GetCommandLineArgs()))
+            if (AppliesScreenMode(orientation) && !NovelShotTour.KeepsTheWindow(Environment.GetCommandLineArgs()))
                 ScreenModeSetting.Apply(runner.Settings.FullScreen);
             // Read from the library, so adding the first CG needs no scene rebuild.
             if (galleryButton != null)

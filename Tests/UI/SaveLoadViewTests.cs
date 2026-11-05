@@ -363,13 +363,13 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
-        public void Thumbnail_FromAWideScreen_IsCroppedAtTheSides()
+        public void Thumbnail_FromAWideScreen_ShowsWhole()
         {
             Rect uv = ThumbnailUv(320, 144);
 
+            Assert.That(uv.x, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(uv.width, Is.EqualTo(1f).Within(0.001f));
             Assert.That(uv.height, Is.EqualTo(1f).Within(0.001f));
-            Assert.That(uv.width, Is.EqualTo(0.8f).Within(0.001f));
-            Assert.That(uv.x, Is.EqualTo(0.1f).Within(0.001f));
         }
 
         [Test]

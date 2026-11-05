@@ -163,15 +163,13 @@ namespace NovelForge.UI
             }
         }
 
-        // The middle of the picture that fills the frame: a picture of a tall screen in a wide frame is cropped, not squashed.
+        // A picture of a screen taller than the frame shows its middle, not all of it squashed. A wider one shows whole.
         private static Rect FillingUv(Texture picture, Vector2 frame)
         {
             if (frame.x <= 0f || frame.y <= 0f)
                 return new Rect(0f, 0f, 1f, 1f);
-            float ratio = (float)picture.width / picture.height / (frame.x / frame.y);
-            float width = Mathf.Min(1f, 1f / ratio);
-            float height = Mathf.Min(1f, ratio);
-            return new Rect((1f - width) / 2f, (1f - height) / 2f, width, height);
+            float height = Mathf.Min(1f, (float)picture.width / picture.height / (frame.x / frame.y));
+            return new Rect(0f, (1f - height) / 2f, 1f, height);
         }
 
         private void ShowThumbnail(SlotUI slot, SaveData data)

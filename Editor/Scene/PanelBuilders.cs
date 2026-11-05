@@ -104,10 +104,13 @@ namespace NovelForge.Editor
         {
             NovelPanel panel = kit.Panel("Settings", root, kit.Caption(nameof(NovelCaptions.settingsHeading)), true, out RectTransform column);
             bool withLanguages = setup.languages != null && setup.languages.Length > 0;
-            int count = withLanguages ? 7 : 6;
+            // A portrait novel has no full screen toggle: full screen on a wide monitor has no room for its layout.
+            bool portrait = kit.Orientation == NovelOrientation.Portrait;
+            int toggles = portrait ? 1 : 2;
+            int count = 4 + toggles + (withLanguages ? 1 : 0);
             NovelLayoutMetrics metrics = kit.Metrics;
-            // The two toggles are one button tall; the others are as tall as the stacked row, or a button if rows are not stacked.
-            float RowsHeight(float button) => (kit.StackedRowHeight > 0f ? (count - 2) * kit.StackedRowHeight + 2 * button : count * button)
+            // Toggles are one button tall; the others are as tall as the stacked row, or a button if rows are not stacked.
+            float RowsHeight(float button) => (kit.StackedRowHeight > 0f ? (count - toggles) * kit.StackedRowHeight + toggles * button : count * button)
                 + (count - 1) * metrics.SettingsRowGap;
             float normal = Mathf.Min(RowsHeight(kit.ButtonHeight), metrics.SettingsMaxHeight);
             RectTransform rows = kit.Scroll("SettingsScroll", "SettingsRows", column, metrics.RowWidth, normal, metrics.SettingsMaxHeight);
@@ -122,7 +125,8 @@ namespace NovelForge.Editor
             view.autoSpeed = kit.SettingsSlider("AutoSpeed", rows, kit.Caption(nameof(NovelCaptions.autoSpeed)));
             view.musicVolume = kit.SettingsSlider("Music", rows, kit.Caption(nameof(NovelCaptions.music)));
             view.sfxVolume = kit.SettingsSlider("Sfx", rows, kit.Caption(nameof(NovelCaptions.sfx)));
-            view.fullScreen = kit.SettingsToggle("FullScreenToggle", rows, kit.Caption(nameof(NovelCaptions.fullScreen)));
+            if (!portrait)
+                view.fullScreen = kit.SettingsToggle("FullScreenToggle", rows, kit.Caption(nameof(NovelCaptions.fullScreen)));
             view.skipUnread = kit.SettingsToggle("SkipUnreadToggle", rows, kit.Caption(nameof(NovelCaptions.skipUnread)));
             if (withLanguages)
             {
@@ -135,7 +139,7 @@ namespace NovelForge.Editor
             {
                 element = rows.parent.parent.GetComponent<LayoutElement>(),
                 normal = normal,
-                compact = Mathf.Min(RowsHeight(kit.Orientation == NovelOrientation.Portrait ? kit.ButtonHeight : kit.Theme.compact.button), metrics.SettingsMaxHeight),
+                compact = Mathf.Min(RowsHeight(portrait ? kit.ButtonHeight : kit.Theme.compact.button), metrics.SettingsMaxHeight),
             };
             return (panel, view, heights);
         }
