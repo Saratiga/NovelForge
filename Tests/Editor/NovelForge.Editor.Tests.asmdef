@@ -5,7 +5,10 @@
         "NovelForge.Runtime",
         "NovelForge.Editor",
         "NovelForge.UI",
-        "NovelForge.Runtime.Tests"
+        "NovelForge.Runtime.Tests",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"
@@ -18,6 +21,12 @@
     ],
     "autoReferenced": false,
     "defineConstraints": [],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "NOVELFORGE_INPUT_SYSTEM"
+        }
+    ],
     "noEngineReferences": false
 }

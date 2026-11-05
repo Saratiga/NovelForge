@@ -34,9 +34,9 @@ namespace NovelForge.Runtime
             _lines != null && commandIndex >= 0 && commandIndex < _lines.Count ? _lines[commandIndex] : 0;
 
         // A hash of what a saved position depends on: the source lines of the commands from the start of its label
-        // (command 0 before the first label) up to the position's command. Edits elsewhere, comments, blank lines
-        // and indentation leave it unchanged. Null when the script has no line texts, when the position does not
-        // resolve exactly, or for the finished position.
+        // (command 0 before the first label) up to the position's command. Edits elsewhere, comments, blank lines,
+        // indentation and @id tags leave it unchanged. Null when the script has no line texts, when the position does
+        // not resolve exactly, or for the finished position.
         public string SegmentHash(ScriptPosition position)
         {
             if (_texts == null || position.Offset < 0 || position.Offset == FinishedOffset)
@@ -68,7 +68,10 @@ namespace NovelForge.Runtime
             {
                 if (i > start)
                     segment.Append('\n');
-                segment.Append(_texts[i]);
+                // Only a line of text has an id tag, and only its first " @word" is one; elsewhere it is plain text.
+                segment.Append(Commands[i] is SayLineCommand
+                    ? DslGrammar.SpacedIdTag.Replace(_texts[i], string.Empty, 1)
+                    : _texts[i]);
             }
             return Fnv1a64Hex(segment.ToString());
         }

@@ -106,8 +106,13 @@ namespace NovelForge.Editor
             IEnumerable<ScriptIssue> lineIssues = profile == null
                 ? ScriptLineChecks.Find(source, null, null, null)
                 : ScriptLineChecks.Find(source, profile.Characters, profile.Backgrounds, profile.Audio, profile.MaxLineLength, profile.MaxChoiceLength);
-            return GraphIssues(source).Concat(lineIssues);
+            IEnumerable<ScriptIssue> issues = GraphIssues(source).Concat(lineIssues);
+            return profile != null && profile.RequireLineIds ? issues.Concat(UnstampedIssues(source)) : issues;
         }
+
+        private static IEnumerable<ScriptIssue> UnstampedIssues(string source) =>
+            LineIdStamper.Unstamped(source).Select(e =>
+                new ScriptIssue(e.Line, ScriptIssueKind.UnstampedLine, $"no @id; its automatic id '{e.Id}' moves when a line is added above it"));
 
         private static ScriptCheckReport Only(ScriptIssue issue) => new()
         {

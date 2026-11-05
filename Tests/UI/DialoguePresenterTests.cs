@@ -154,6 +154,38 @@ namespace NovelForge.UI.Tests
             Assert.IsNull(actorView.spriteRenderer.sprite);
         }
 
+        // The position is optional in the script: a line with an emotion and no position stands in the centre.
+        [TestCase(null)]
+        [TestCase("")]
+        public void ShowLine_NoPosition_UsesTheCentreSlot(string position)
+        {
+            var actorView = CreateActorView();
+            var presenter = CreatePresenter(CreateLibrary(), CreateDialogueBox(), actorView);
+            presenter.positionSlots = new[] { new DialoguePresenter.PositionSlot { position = "center", view = actorView } };
+
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "happy", position, false));
+
+            Assert.IsNotNull(actorView.spriteRenderer.sprite);
+        }
+
+        [Test]
+        public void ShowLine_NoPositionAndASlotWithoutAName_KeepsThatSlot()
+        {
+            var unnamed = CreateActorView();
+            var centre = CreateActorView();
+            var presenter = CreatePresenter(CreateLibrary(), CreateDialogueBox(), unnamed);
+            presenter.positionSlots = new[]
+            {
+                new DialoguePresenter.PositionSlot { position = "center", view = centre },
+                new DialoguePresenter.PositionSlot { position = null, view = unnamed },
+            };
+
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "happy", null, false));
+
+            Assert.IsNotNull(unnamed.spriteRenderer.sprite);
+            Assert.IsNull(centre.spriteRenderer.sprite);
+        }
+
         [Test]
         public void ShowLine_UnknownPosition_LogsErrorAndSkipsActor()
         {

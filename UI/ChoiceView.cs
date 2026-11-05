@@ -10,9 +10,19 @@ namespace NovelForge.UI
     public class ChoiceView : MonoBehaviour, IChoicePresenter
     {
         [SerializeField] internal Button[] optionButtons;
+        // Optional: raised while the options show, so a click between them never reaches the full-screen advance area
+        // under them, where it would queue an advance that swallows the line after the choice.
+        [SerializeField] internal GameObject blocker;
+
+        private void SetBlocker(bool up)
+        {
+            if (blocker != null)
+                blocker.SetActive(up);
+        }
 
         public void ResetView()
         {
+            SetBlocker(false);
             if (optionButtons == null)
                 return;
             foreach (Button button in optionButtons)
@@ -21,6 +31,20 @@ namespace NovelForge.UI
                     continue;
                 button.onClick.RemoveAllListeners();
                 button.gameObject.SetActive(false);
+            }
+        }
+
+        // A choice may have more options than the scene has buttons: a dropped option would be a branch nobody can take.
+        private void AddButtonsUpTo(int count)
+        {
+            int had = optionButtons.Length;
+            if (count <= had)
+                return;
+            Array.Resize(ref optionButtons, count);
+            for (int i = had; i < count; i++)
+            {
+                optionButtons[i] = Instantiate(optionButtons[0], optionButtons[0].transform.parent);
+                optionButtons[i].name = "Option" + i;
             }
         }
 
@@ -33,11 +57,7 @@ namespace NovelForge.UI
             }
 
             int count = optionTexts.Count;
-            if (count > optionButtons.Length)
-            {
-                Debug.LogError($"NovelForge: ChoiceView has {optionButtons.Length} button(s) but {count} option(s) were requested — truncating.");
-                count = optionButtons.Length;
-            }
+            AddButtonsUpTo(count);
 
             int selected = -1;
             for (int i = 0; i < optionButtons.Length; i++)
@@ -63,9 +83,12 @@ namespace NovelForge.UI
                 }
             }
 
+            SetBlocker(true);
+
             while (selected < 0)
                 yield return null;
 
+            SetBlocker(false);
             for (int i = 0; i < optionButtons.Length; i++)
             {
                 optionButtons[i].onClick.RemoveAllListeners();

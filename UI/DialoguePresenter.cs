@@ -15,6 +15,8 @@ namespace NovelForge.UI
             public ActorView view;
         }
 
+        private const string CenterPosition = "center";
+
         [SerializeField] internal CharacterLibrary library;
         [SerializeField] internal DialogueBoxView dialogueBox;
         [SerializeField] internal PositionSlot[] positionSlots = Array.Empty<PositionSlot>();
@@ -154,12 +156,16 @@ namespace NovelForge.UI
         {
             foreach (var slot in positionSlots)
             {
-                if (slot.position == position)
+                if ((slot.position ?? string.Empty) == (position ?? string.Empty))
                 {
                     view = slot.view;
                     return true;
                 }
             }
+
+            // The position is optional in the script: such a line stands in the centre.
+            if (string.IsNullOrEmpty(position))
+                return TryFindSlot(CenterPosition, out view);
 
             view = null;
             return false;

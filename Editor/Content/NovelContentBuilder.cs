@@ -1,0 +1,196 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NovelForge.Runtime;
+using UnityEditor;
+using UnityEngine;
+
+namespace NovelForge.Editor
+{
+    // Fills a novel's libraries from file names under its content root, so swapping art or audio needs no manual
+    // wiring. Existing assets are updated in place and keep their GUIDs.
+    public static class NovelContentBuilder
+    {
+        internal static readonly string[] ImageExtensions = { ".png", ".jpg" };
+        internal static readonly string[] AudioExtensions = { ".ogg", ".wav", ".mp3" };
+
+        [MenuItem("NovelForge/Rebuild Content")]
+        private static void RebuildFromMenu()
+        {
+            NovelSetup[] all = AssetDatabase.FindAssets("t:NovelSetup")
+                .Select(guid => AssetDatabase.LoadAssetAtPath<NovelSetup>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Where(setup => setup != null)
+                .ToArray();
+            NovelSetup setup = NovelSceneBuilder.FindSetup(all, Selection.activeObject as NovelSetup, out string error);
+            if (setup == null)
+                Debug.LogError("NovelForge: " + error);
+            else
+                Rebuild(setup);
+        }
+
+        public static void Rebuild(NovelSetup setup)
+        {
+            string root = setup != null ? setup.ContentRoot : null;
+            if (root == null)
+            {
+                Debug.LogError("NovelForge: the content was not rebuilt — the setup is not saved as an asset, so it has no content root.");
+                return;
+            }
+
+            // Files dropped in since the last import become assets here, or they would look missing below.
+            AssetDatabase.Refresh();
+            string art = root + "/Art";
+            string audioRoot = root + "/Audio";
+            EnsureMarker(root, art, audioRoot);
+            string output = root + "/Content";
+            EnsureFolder(output);
+
+            setup.characters = setup.characters != null ? setup.characters : LoadOrCreate<CharacterLibrary>(output + "/CharacterLibrary.asset", out _);
+            BuildCharacters(setup.characters, art + "/Characters", output + "/Characters");
+
+            setup.backgrounds = setup.backgrounds != null ? setup.backgrounds : LoadOrCreate<BackgroundLibrary>(output + "/BackgroundLibrary.asset", out _);
+            setup.backgrounds.backgrounds = Entries<Sprite, BackgroundLibrary.Entry>(art + "/Backgrounds", ImageExtensions, setup.backgrounds.backgrounds,
+                (id, sprite) => new BackgroundLibrary.Entry { id = id, sprite = sprite });
+            setup.backgrounds.cgs = Entries<Sprite, BackgroundLibrary.Entry>(art + "/CG", ImageExtensions, setup.backgrounds.cgs,
+                (id, sprite) => new BackgroundLibrary.Entry { id = id, sprite = sprite });
+            EditorUtility.SetDirty(setup.backgrounds);
+
+            setup.audio = setup.audio != null ? setup.audio : LoadOrCreate<AudioLibrary>(output + "/AudioLibrary.asset", out _);
+            setup.audio.musicTracks = Entries<AudioClip, AudioLibrary.Entry>(audioRoot + "/Music", AudioExtensions, setup.audio.musicTracks,
+                (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
+            setup.audio.sfxClips = Entries<AudioClip, AudioLibrary.Entry>(audioRoot + "/Sfx", AudioExtensions, setup.audio.sfxClips,
+                (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
+            EditorUtility.SetDirty(setup.audio);
+
+            EditorUtility.SetDirty(setup);
+            AssetDatabase.SaveAssets();
+        }
+
+        // The import rules read the marker: files imported before it existed are imported again under the rules.
+        private static void EnsureMarker(string root, params string[] contentFolders)
+        {
+            string marker = root + "/" + NovelContentImportRules.MarkerFileName;
+            if (File.Exists(marker))
+                return;
+            File.WriteAllText(marker, string.Empty);
+            foreach (string folder in contentFolders)
+            {
+                if (AssetDatabase.IsValidFolder(folder))
+                    AssetDatabase.ImportAsset(folder, ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
+            }
+        }
+
+        private static void BuildCharacters(CharacterLibrary library, string spriteFolder, string outputFolder)
+        {
+            if (!FolderExists(spriteFolder))
+                return;
+
+            List<(string Name, Sprite Asset)> sprites = Find<Sprite>(spriteFolder, new[] { ".png" });
+            if (sprites == null)
+                return;
+            var poses = new SortedDictionary<string, List<CharacterDefinition.Pose>>(System.StringComparer.Ordinal);
+            foreach (var (name, sprite) in sprites)
+            {
+                if (!ContentNaming.TryParseCharacterSprite(name, out string id, out string emotion))
+                {
+                    Debug.LogWarning($"NovelForge: '{name}' is not named <character>_<emotion>, skipped.");
+                    continue;
+                }
+                if (!poses.TryGetValue(id, out var list))
+                    poses[id] = list = new List<CharacterDefinition.Pose>();
+                list.Add(new CharacterDefinition.Pose { emotion = emotion, sprite = sprite });
+            }
+
+            // Definitions already in the library keep their place and, with no sprites, stay: a speaker may have none.
+            var definitions = new List<CharacterDefinition>(library.characters.Where(d => d != null));
+            foreach (string id in poses.Keys)
+            {
+                if (definitions.Any(d => d.Id == id))
+                    continue;
+                EnsureFolder(outputFolder);
+                CharacterDefinition definition = LoadOrCreate<CharacterDefinition>($"{outputFolder}/{id}.asset", out bool created);
+                if (created)
+                {
+                    definition.id = id;
+                    definition.displayName = id;
+                    Debug.LogWarning($"NovelForge: new character '{id}' from its sprites. Set its name and colour in {AssetDatabase.GetAssetPath(definition)}.");
+                }
+                definitions.Add(definition);
+            }
+
+            foreach (CharacterDefinition definition in definitions)
+            {
+                definition.poses = poses.TryGetValue(definition.Id ?? string.Empty, out var list)
+                    ? list.ToArray()
+                    : new CharacterDefinition.Pose[0];
+                EditorUtility.SetDirty(definition);
+            }
+            library.characters = definitions.ToArray();
+            EditorUtility.SetDirty(library);
+        }
+
+        // A missing folder is almost always a rename or a typo, so the list it fed is kept as it is.
+        private static TEntry[] Entries<TAsset, TEntry>(string folder, string[] extensions, TEntry[] current, System.Func<string, TAsset, TEntry> make)
+            where TAsset : Object
+        {
+            if (!FolderExists(folder))
+                return current;
+            List<(string Name, TAsset Asset)> found = Find<TAsset>(folder, extensions);
+            return found == null ? current : found.Select(item => make(item.Name, item.Asset)).ToArray();
+        }
+
+        // Null, and a warning, when any file did not import as an asset of this type: such a list would lose entries
+        // only because of how the files were imported, so the caller keeps what it has.
+        private static List<(string Name, T Asset)> Find<T>(string folder, string[] extensions) where T : Object
+        {
+            var found = new List<(string, T)>();
+            bool allImported = true;
+            IEnumerable<string> files = Directory.GetFiles(folder)
+                .Where(f => extensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                .OrderBy(f => f, System.StringComparer.Ordinal);
+            foreach (string file in files)
+            {
+                string path = file.Replace('\\', '/');
+                var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+                if (asset == null)
+                {
+                    Debug.LogWarning($"NovelForge: '{path}' did not import as {typeof(T).Name}.");
+                    allImported = false;
+                    continue;
+                }
+                found.Add((Path.GetFileNameWithoutExtension(path), asset));
+            }
+            if (!allImported)
+                Debug.LogWarning($"NovelForge: the library list from '{folder}' is left unchanged. Reimport the folder and rebuild.");
+            return allImported ? found : null;
+        }
+
+        private static bool FolderExists(string folder)
+        {
+            if (Directory.Exists(folder))
+                return true;
+            Debug.LogWarning($"NovelForge: source folder '{folder}' is missing, its library list is left unchanged.");
+            return false;
+        }
+
+        private static T LoadOrCreate<T>(string path, out bool created) where T : ScriptableObject
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            created = asset == null;
+            if (asset != null)
+                return asset;
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
+        }
+
+        internal static void EnsureFolder(string folder)
+        {
+            if (AssetDatabase.IsValidFolder(folder))
+                return;
+            string parent = Path.GetDirectoryName(folder).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(folder));
+        }
+    }
+}

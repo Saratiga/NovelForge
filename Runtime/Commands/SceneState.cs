@@ -17,12 +17,16 @@ namespace NovelForge.Runtime
         public string Background;
         public string Cg;
         public string Music;
+        // The colour 'fade out' covered the stage with, #RRGGBB; null when it is not faded. Saves made before 0.6.0 have none.
+        public string Fade;
         // Keyed by position; a line without a position uses "".
         public Dictionary<string, ActorState> Actors = new();
 
         // includeMusic false leaves the audio as it is: a live reload keeps a track that is already playing.
         public IEnumerator Replay(StoryContext context, Action<IEnumerator> runDetached = null, bool includeMusic = true)
         {
+            // First: the background and CG fade in over time, and a faded scene must not show through meanwhile.
+            ReplayFade(context);
             if (Background != null && context.Backgrounds != null)
                 yield return context.Backgrounds.ShowBackground(Background);
             if (Cg != null && context.Backgrounds != null)
@@ -49,11 +53,22 @@ namespace NovelForge.Runtime
             }
         }
 
+        private void ReplayFade(StoryContext context)
+        {
+            if (Fade == null || context.Effects == null)
+                return;
+            if (UnityEngine.ColorUtility.TryParseHtmlString(Fade, out UnityEngine.Color color))
+                context.Effects.SetFade(color);
+            else
+                UnityEngine.Debug.LogWarning($"NovelForge: a saved fade colour '{Fade}' is not a colour — showing the scene without it.");
+        }
+
         public void CopyFrom(SceneState other)
         {
             Background = other?.Background;
             Cg = other?.Cg;
             Music = other?.Music;
+            Fade = other?.Fade;
             Actors ??= new Dictionary<string, ActorState>();
             Actors.Clear();
             if (other?.Actors == null)

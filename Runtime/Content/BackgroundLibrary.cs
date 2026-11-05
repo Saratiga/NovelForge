@@ -16,6 +16,8 @@ namespace NovelForge.Runtime
         [SerializeField] internal Entry[] backgrounds = Array.Empty<Entry>();
         [SerializeField] internal Entry[] cgs = Array.Empty<Entry>();
 
+        public System.Collections.Generic.IReadOnlyList<Entry> Cgs => cgs;
+
         public bool TryGetBackgroundSprite(string id, out Sprite sprite) => TryGet(backgrounds, id, out sprite);
 
         public bool TryGetCgSprite(string id, out Sprite sprite) => TryGet(cgs, id, out sprite);

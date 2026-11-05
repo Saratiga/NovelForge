@@ -31,6 +31,26 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void UnstampedLine_NotReportedByDefault()
+        {
+            ScriptCheckReport report = ScriptChecker.Run(Profile("label a\n> one\nend good\n"));
+
+            Assert.That(report.Issues.Any(i => i.Kind == ScriptIssueKind.UnstampedLine), Is.False);
+        }
+
+        [Test]
+        public void UnstampedLine_OneForEachLineWithoutAnId_WhenRequired()
+        {
+            ScriptCheckProfile profile = Profile("label a\n> one\n> two @mine\nchoice\n\"Yes\" -> b\nlabel b\nend good\n");
+            profile.requireLineIds = true;
+
+            List<ScriptIssue> found = ScriptChecker.Run(profile).Issues.Where(i => i.Kind == ScriptIssueKind.UnstampedLine).ToList();
+
+            Assert.That(found.Select(i => i.Line), Is.EqualTo(new[] { 2, 5 }));
+            Assert.That(found.All(i => !i.IsError), Is.True);
+        }
+
+        [Test]
         public void NullProfile_OneCompileErrorAtLineZero()
         {
             ScriptCheckReport report = ScriptChecker.Run(null);

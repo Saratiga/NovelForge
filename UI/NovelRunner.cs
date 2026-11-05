@@ -12,6 +12,8 @@ namespace NovelForge.UI
         [SerializeField] internal ChoiceView choices;
         [SerializeField] internal AudioPresenter audio;
         [SerializeField] internal BackgroundPresenter backgrounds;
+        // Optional: without it 'fade', 'flash' and 'shake' do nothing.
+        [SerializeField] internal ScreenEffectsPresenter effects;
         [SerializeField] internal TextAsset localizationJson;
         [SerializeField] internal ReadingControlsView readingControls;
         [SerializeField] internal HistoryView history;
@@ -179,6 +181,8 @@ namespace NovelForge.UI
                 Choices = choices,
                 Audio = audio,
                 Backgrounds = backgrounds,
+                // The explicit check: an unassigned field is a fake null, which an interface would read as a presenter.
+                Effects = effects != null ? effects : null,
                 Timing = Timing,
                 Localization = localizationJson != null ? LocalizationTable.FromJson(localizationJson.text) : null,
                 Reading = reading,
@@ -206,6 +210,7 @@ namespace NovelForge.UI
             if (choices != null) choices.ResetView();
             if (dialogue != null) dialogue.ResetView();
             if (backgrounds != null) backgrounds.ResetView();
+            if (effects != null) effects.ResetView();
         }
 
         /// <summary>
@@ -366,6 +371,8 @@ namespace NovelForge.UI
             StopAllCoroutines();
             _fadeTime.Instant = false;
             IsRunning = false;
+            // A shake cut off here would leave the camera where it was thrown.
+            if (effects != null) effects.StopTransient();
         }
 
         // Android may kill a backgrounded game without another callback, so the read log is written on pause.
@@ -390,6 +397,7 @@ namespace NovelForge.UI
         {
             if (audio != null) audio.TimeSource = _fadeTime;
             if (backgrounds != null) backgrounds.TimeSource = _fadeTime;
+            if (effects != null) effects.TimeSource = _fadeTime;
             if (dialogue == null)
                 return;
             foreach (var slot in dialogue.positionSlots)

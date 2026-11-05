@@ -12,6 +12,7 @@ namespace NovelForge.Editor
         MissingContent,
         DeadEnd,
         Loop,
+        UnstampedLine,
     }
 
     // One problem a script check found, at a 1-based source line (0 when it has none).
