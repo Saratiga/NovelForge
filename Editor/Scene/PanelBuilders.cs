@@ -107,7 +107,7 @@ namespace NovelForge.Editor
             int count = withLanguages ? 7 : 6;
             NovelLayoutMetrics metrics = kit.Metrics;
             // The two toggles are one button tall; the others are as tall as the stacked row, or a button if rows are not stacked.
-            float RowsHeight(float button) => (metrics.StackedRowHeight > 0f ? (count - 2) * metrics.StackedRowHeight + 2 * button : count * button)
+            float RowsHeight(float button) => (kit.StackedRowHeight > 0f ? (count - 2) * kit.StackedRowHeight + 2 * button : count * button)
                 + (count - 1) * metrics.SettingsRowGap;
             float normal = Mathf.Min(RowsHeight(kit.ButtonHeight), metrics.SettingsMaxHeight);
             RectTransform rows = kit.Scroll("SettingsScroll", "SettingsRows", column, metrics.RowWidth, normal, metrics.SettingsMaxHeight);

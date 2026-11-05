@@ -236,6 +236,20 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void SettingsRows_KeepTheirCaption_UnderATallerButton()
+        {
+            _setup.theme.portrait.button = 200f;
+            BuiltScene built = OnPhone(360, 800, false);
+            PhoneLayout.ShowPanel(built, built.Flow.settingsPanel);
+
+            var row = built.Flow.settingsView.textSpeed.transform.parent as RectTransform;
+            Rect caption = PhoneLayout.WorldRect(row.Find("Label") as RectTransform);
+
+            Assert.That(caption.height, Is.EqualTo(72f).Within(0.5f));
+            Assert.That(row.GetComponent<LayoutElement>().preferredHeight, Is.EqualTo(272f));
+        }
+
+        [Test]
         public void DialogueBox_StaysAtTheBottom_OnA21To9Phone()
         {
             BuiltScene built = OnPhone(360, 840, false);

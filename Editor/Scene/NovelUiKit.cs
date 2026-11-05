@@ -24,6 +24,9 @@ namespace NovelForge.Editor
         public NovelOrientation Orientation { get; }
         public NovelLayoutMetrics Metrics { get; }
         public float ButtonHeight => Orientation == NovelOrientation.Portrait ? Theme.portrait.button : Theme.normal.button;
+
+        // Zero when a settings row keeps its caption beside its control.
+        public float StackedRowHeight => Metrics.StackedCaptionHeight > 0f ? ButtonHeight + Metrics.StackedCaptionHeight : 0f;
         // The captions of the settings panel, which grow with the dialogue in the compact profile.
         internal List<TMP_Text> ReadingCaptions { get; } = new();
         // Settings rows are tap targets too, and the compact profile makes them taller.
@@ -290,7 +293,7 @@ namespace NovelForge.Editor
         // A control beside the caption, or under it when rows are stacked, as tall as a button.
         private void PlaceSettingsControl(RectTransform control)
         {
-            bool stacked = Metrics.StackedRowHeight > 0f;
+            bool stacked = StackedRowHeight > 0f;
             control.anchorMin = stacked ? Vector2.zero : new Vector2(0.52f, 0.5f);
             control.anchorMax = stacked ? new Vector2(1f, 0f) : new Vector2(1f, 0.5f);
             control.pivot = stacked ? new Vector2(0.5f, 0f) : new Vector2(0.5f, 0.5f);
@@ -300,9 +303,9 @@ namespace NovelForge.Editor
 
         private RectTransform SettingsRow(string name, Transform parent, CaptionText caption)
         {
-            bool stacked = Metrics.StackedRowHeight > 0f;
+            bool stacked = StackedRowHeight > 0f;
             RectTransform row = Node(name, parent);
-            row.sizeDelta = new Vector2(Metrics.RowWidth, stacked ? Metrics.StackedRowHeight : ButtonHeight);
+            row.sizeDelta = new Vector2(Metrics.RowWidth, stacked ? StackedRowHeight : ButtonHeight);
             var rowElement = row.gameObject.AddComponent<LayoutElement>();
             rowElement.preferredHeight = row.sizeDelta.y;
             // A stacked row holds its height; the profile sizes only the control in it.
