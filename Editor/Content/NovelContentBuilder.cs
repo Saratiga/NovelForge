@@ -38,7 +38,10 @@ namespace NovelForge.Editor
             }
 
             // Files dropped in since the last import become assets here, or they would look missing below.
-            AssetDatabase.Refresh();
+            // Scoped to the novel's own root: a full AssetDatabase.Refresh() cost seconds on big projects.
+            // An import of the root reimports everything under it, so it runs only when a file is new.
+            if (HasUnimportedFile(root))
+                AssetDatabase.ImportAsset(root, ImportAssetOptions.ImportRecursive);
             string art = root + "/Art";
             string audioRoot = root + "/Audio";
             EnsureMarker(root, art, audioRoot);
@@ -64,6 +67,20 @@ namespace NovelForge.Editor
 
             EditorUtility.SetDirty(setup);
             AssetDatabase.SaveAssets();
+        }
+
+        // A file Unity has not imported yet has no asset at its path; one it ignores (a dot file, a .meta) never will.
+        private static bool HasUnimportedFile(string root)
+        {
+            foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+            {
+                string name = Path.GetFileName(file);
+                if (name.StartsWith(".", System.StringComparison.Ordinal) || name.EndsWith(".meta", System.StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (AssetDatabase.AssetPathToGUID(file.Replace('\\', '/')).Length == 0)
+                    return true;
+            }
+            return false;
         }
 
         // The import rules read the marker: files imported before it existed are imported again under the rules.

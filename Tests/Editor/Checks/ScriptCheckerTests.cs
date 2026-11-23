@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NovelForge.Runtime;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace NovelForge.Editor.Tests
@@ -9,6 +10,10 @@ namespace NovelForge.Editor.Tests
     public class ScriptCheckerTests
     {
         private readonly List<Object> _created = new();
+        private string _profileFolder;
+
+        [SetUp]
+        public void SetUp() => ScriptChecker.InvalidateProfileCache();
 
         [TearDown]
         public void TearDown()
@@ -16,6 +21,10 @@ namespace NovelForge.Editor.Tests
             foreach (Object obj in _created)
                 Object.DestroyImmediate(obj);
             _created.Clear();
+            ScriptChecker.InvalidateProfileCache();
+            if (_profileFolder != null && AssetDatabase.IsValidFolder(_profileFolder))
+                AssetDatabase.DeleteAsset(_profileFolder);
+            _profileFolder = null;
         }
 
         private ScriptCheckProfile Profile(string source, int randomRuns = 50)
@@ -284,6 +293,73 @@ namespace NovelForge.Editor.Tests
             var script = ScriptableObject.CreateInstance<NovelScriptAsset>();
 
             Assert.IsNull(ScriptChecker.FindProfile(script));
+        }
+
+        // A folder of real assets per test: FindProfile looks profiles up by the script's asset GUID.
+        private string ProfileFolder
+        {
+            get
+            {
+                if (_profileFolder == null)
+                {
+                    _profileFolder = "Assets/Temp_ScriptCheckerProfiles" + System.Guid.NewGuid().ToString("N").Substring(0, 8);
+                    AssetDatabase.CreateFolder("Assets", System.IO.Path.GetFileName(_profileFolder));
+                }
+                return _profileFolder;
+            }
+        }
+
+        private NovelScriptAsset SavedScript(string name)
+        {
+            var script = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            AssetDatabase.CreateAsset(script, ProfileFolder + "/" + name + ".asset");
+            return script;
+        }
+
+        private ScriptCheckProfile SavedProfile(string name, NovelScriptAsset script)
+        {
+            var profile = ScriptableObject.CreateInstance<ScriptCheckProfile>();
+            profile.script = script;
+            AssetDatabase.CreateAsset(profile, ProfileFolder + "/" + name + ".asset");
+            return profile;
+        }
+
+        [Test]
+        public void FindProfile_WithSeveralProfiles_ReturnsTheOneForTheScript()
+        {
+            NovelScriptAsset scriptA = SavedScript("ScriptA");
+            NovelScriptAsset scriptB = SavedScript("ScriptB");
+            ScriptCheckProfile profileA = SavedProfile("ProfileA", scriptA);
+            ScriptCheckProfile profileB = SavedProfile("ProfileB", scriptB);
+
+            Assert.That(ScriptChecker.FindProfile(scriptA), Is.SameAs(profileA));
+            Assert.That(ScriptChecker.FindProfile(scriptB), Is.SameAs(profileB));
+        }
+
+        [Test]
+        public void FindProfile_AfterTheProfileAssetIsDeleted_DoesNotReturnTheStaleOne()
+        {
+            NovelScriptAsset script = SavedScript("Script");
+            ScriptCheckProfile profile = SavedProfile("Profile", script);
+            Assert.That(ScriptChecker.FindProfile(script), Is.SameAs(profile));
+
+            AssetDatabase.DeleteAsset(AssetDatabase.GetAssetPath(profile));
+
+            Assert.That(ScriptChecker.FindProfile(script), Is.Null);
+        }
+
+        [Test]
+        public void FindProfile_AfterRepointing_RespectsTheNewScript()
+        {
+            NovelScriptAsset scriptA = SavedScript("ScriptA");
+            NovelScriptAsset scriptB = SavedScript("ScriptB");
+            ScriptCheckProfile profile = SavedProfile("Profile", scriptA);
+            Assert.That(ScriptChecker.FindProfile(scriptA), Is.SameAs(profile));
+
+            profile.script = scriptB;
+
+            Assert.That(ScriptChecker.FindProfile(scriptA), Is.Null);
+            Assert.That(ScriptChecker.FindProfile(scriptB), Is.SameAs(profile));
         }
 
         // The walk runs the story's commands; the player's endings and CGs must stay what the player reached.

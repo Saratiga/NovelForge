@@ -104,10 +104,19 @@ namespace NovelForge.Editor
                 OpenWindows[_assetPath] = this;
         }
 
-        private void Update()
+        // The file is polled, not watched: mtime I/O every editor frame per open window added up on big
+        // projects. Half a second of lag on an external edit is not noticeable while typing pauses at 0.3.
+        [System.NonSerialized] private double _lastFileCheckTime = double.NegativeInfinity;
+        internal double FileCheckIntervalSeconds = 0.5;
+
+        internal void Update()
         {
             if (UpdateIssues(EditorApplication.timeSinceStartup))
                 Repaint();
+            double now = EditorApplication.timeSinceStartup;
+            if (now - _lastFileCheckTime < FileCheckIntervalSeconds)
+                return;
+            _lastFileCheckTime = now;
             if (!string.IsNullOrEmpty(_assetPath) && File.GetLastWriteTimeUtc(_assetPath) != _checkedWriteTime)
                 CheckFile();
         }

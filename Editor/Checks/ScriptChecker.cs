@@ -87,16 +87,37 @@ namespace NovelForge.Editor
         private static IEnumerable<ScriptIssue> WalkIssues(WalkResult walk) =>
             walk.Issues.GroupBy(i => (i.Line, i.Kind)).Select(g => g.First());
 
+        // guid of a script asset -> its profile. Only successful lookups are cached, so a miss always
+        // re-scans and a brand-new profile is found without any invalidation hook; a hit is verified
+        // against the live object (a deleted profile turns into a null and the entry drops out, a
+        // re-pointed profile mismatches its key) — so the cache heals itself on every project change.
+        private static Dictionary<string, ScriptCheckProfile> _profileCache;
+
+        internal static void InvalidateProfileCache() => _profileCache = null;
+
         // The first profile made for this script; null when there is none.
         public static ScriptCheckProfile FindProfile(NovelScriptAsset script)
         {
             if (script == null)
                 return null;
-            foreach (string guid in AssetDatabase.FindAssets("t:ScriptCheckProfile"))
+            string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(script));
+            if (guid.Length == 0)
+                return null;
+            _profileCache ??= new Dictionary<string, ScriptCheckProfile>();
+            if (_profileCache.TryGetValue(guid, out var cached))
             {
-                var profile = AssetDatabase.LoadAssetAtPath<ScriptCheckProfile>(AssetDatabase.GUIDToAssetPath(guid));
+                if (cached != null && cached.Script == script)
+                    return cached;
+                _profileCache.Remove(guid);
+            }
+            foreach (string profileGuid in AssetDatabase.FindAssets("t:ScriptCheckProfile"))
+            {
+                var profile = AssetDatabase.LoadAssetAtPath<ScriptCheckProfile>(AssetDatabase.GUIDToAssetPath(profileGuid));
                 if (profile != null && profile.Script == script)
+                {
+                    _profileCache[guid] = profile;
                     return profile;
+                }
             }
             return null;
         }

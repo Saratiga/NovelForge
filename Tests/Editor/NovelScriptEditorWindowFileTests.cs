@@ -236,6 +236,27 @@ namespace NovelForge.Editor.Tests
             Assert.That(_window.Text, Is.EqualTo(External));
         }
 
+        // The file is polled, not watched: the write time is read at most twice a second, not every editor frame.
+        [Test]
+        public void FileCheck_IsThrottled_AnExternalEditDoesNotApplyUntilTheIntervalPasses()
+        {
+            _window.FileCheckIntervalSeconds = 1000.0;
+            // The check this allows sees no change and starts the interval.
+            _window.Update();
+            File.WriteAllText(ScriptPath, External);
+
+            _window.Update();
+            _window.Update();
+
+            Assert.That(_window.Text, Is.EqualTo(Original));
+
+            _window.FileCheckIntervalSeconds = 0.0;
+            _window.Update();
+
+            Assert.That(_window.Text, Is.EqualTo(External));
+            Assert.That(_window.IsDirty, Is.False);
+        }
+
         // Selecting all on the first click goes through this internal field; when Unity renames it the fix silently stops.
         [Test]
         public void TheSelectAllOnMouseUpFieldIsFound()
