@@ -242,6 +242,23 @@ namespace NovelForge.Editor
             ApplyNodes(nodes);
         }
 
+        // A seam for tests: the default asks, a test substitutes its own answer so no dialog shows in batch mode.
+        internal Func<string, bool> ConfirmNodeDeletion = label => EditorUtility.DisplayDialog(
+            "Delete node",
+            $"Delete the block at '{label}'? The script is rewritten at once and the graph has no undo.",
+            "Delete", "Cancel");
+
+        // The Delete menu item goes through here, never straight to DeleteNode.
+        internal void RequestDeleteNode(int index)
+        {
+            if (index < 0 || index >= _document.Nodes.Count)
+                return;
+            string label = _document.Nodes[index].LabelName ?? "(no label)";
+            if (!ConfirmNodeDeletion(label))
+                return;
+            DeleteNode(index);
+        }
+
         private void SaveIfDirty()
         {
             SaveLayout();
@@ -577,7 +594,7 @@ namespace NovelForge.Editor
 
             RegisterCallback<ContextualMenuPopulateEvent>(evt =>
             {
-                evt.menu.AppendAction("Delete", _ => window.DeleteNode(NodeIndex));
+                evt.menu.AppendAction("Delete", _ => window.RequestDeleteNode(NodeIndex));
                 evt.StopPropagation();
             });
 

@@ -113,5 +113,28 @@ namespace NovelForge.Editor.Tests
             Assert.AreEqual(rebuilds + 1, window.RebuildCountForTesting);
             Assert.IsTrue(window.IsDirty);
         }
+
+        [Test]
+        public void DeleteNode_Confirmed_RemovesTheNode()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            window.ConfirmNodeDeletion = _ => true;
+
+            window.RequestDeleteNode(0);
+
+            Assert.AreEqual(0, window.Document.Nodes.Count);
+        }
+
+        [Test]
+        public void DeleteNode_Cancelled_KeepsTheNode()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            window.ConfirmNodeDeletion = _ => false;
+
+            window.RequestDeleteNode(0);
+
+            Assert.AreEqual(1, window.Document.Nodes.Count);
+            Assert.IsFalse(window.IsDirty);
+        }
     }
 }
