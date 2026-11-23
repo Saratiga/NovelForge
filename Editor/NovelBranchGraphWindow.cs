@@ -37,6 +37,9 @@ namespace NovelForge.Editor
         internal bool IsDirty => _isDirty;
         internal int RebuildCountForTesting { get; private set; }
         internal string TextForTesting => _text;
+        internal BranchGraphView GraphViewForTesting => _graphView;
+        internal (Vector3 Position, Vector3 Scale) ViewTransformForTesting =>
+            _graphView != null ? (_graphView.viewTransform.position, _graphView.viewTransform.scale) : (Vector3.zero, Vector3.one);
 
         [MenuItem("NovelForge/Branch Graph")]
         public static void ShowWindowFromMenu()
@@ -134,6 +137,9 @@ namespace NovelForge.Editor
         private void RebuildGraphView()
         {
             RebuildCountForTesting++;
+            // Every edit rebuilds the view; without this the author's pan and zoom reset to default each time.
+            Vector3 viewPosition = _graphView != null ? _graphView.viewTransform.position : Vector3.zero;
+            Vector3 viewScale = _graphView != null ? _graphView.viewTransform.scale : Vector3.one;
             rootVisualElement.Clear();
 
             var toolbar = new UnityEditor.UIElements.Toolbar();
@@ -152,6 +158,7 @@ namespace NovelForge.Editor
             _graphView.style.flexGrow = 1;
             rootVisualElement.Add(_graphView);
             _graphView.Populate(_document, LoadLayout());
+            _graphView.UpdateViewTransform(viewPosition, viewScale);
         }
 
         // Every structural edit (field defocus, drag-to-reconnect, add/delete node) goes

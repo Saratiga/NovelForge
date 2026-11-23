@@ -208,6 +208,19 @@ namespace NovelForge.Editor.Tests
             Assert.AreEqual("Bob: yo", window.Document.Nodes[0].Body);
         }
 
+        [Test]
+        public void Rebuild_KeepsTheViewTransform()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            window.GraphViewForTesting.UpdateViewTransform(new Vector3(120f, 80f, 0f), new Vector3(1.5f, 1.5f, 1.5f));
+
+            window.OnBodyFieldChanged(0, "Alice: hello");
+
+            (Vector3 position, Vector3 scale) = window.ViewTransformForTesting;
+            Assert.AreEqual(new Vector3(120f, 80f, 0f), position);
+            Assert.AreEqual(1.5f, scale.x, 1e-4f);
+        }
+
         // The first dialogue line's text inside the node's body, via a fresh compile.
         private static string DialogueLine(NovelBranchGraphWindow window, int nodeIndex)
         {
