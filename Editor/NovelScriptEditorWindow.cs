@@ -34,6 +34,8 @@ namespace NovelForge.Editor
         // The quick checks' results for _checkedText; a walk's results replace them until the next edit.
         // A domain reload would keep these strings while the issues and layout they describe reset to empty.
         [System.NonSerialized] private string _checkedText;
+        // The text area's rect from the last repaint; the autocomplete menu opens under the caret line.
+        [System.NonSerialized] private Rect _textAreaRect;
         private IReadOnlyList<ScriptIssue> _issues = new ScriptIssue[0];
         private IReadOnlyList<ScriptIssue> _branchIssues;
         private double _lastEditTime = double.NegativeInfinity;
@@ -445,6 +447,7 @@ namespace NovelForge.Editor
             {
                 Rect area = GUILayoutUtility.GetLastRect();
                 area.xMin += gutterWidth;
+                _textAreaRect = area;
                 DrawLineMarks(area, gutterWidth);
             }
         }
@@ -600,7 +603,35 @@ namespace NovelForge.Editor
                 string captured = candidate;
                 menu.AddItem(new GUIContent(captured), false, () => InsertCandidate(captured, caret));
             }
-            menu.ShowAsContext();
+            // Before the first repaint there is no rect yet; the mouse position is the only fallback then.
+            // The rect is computed in window GUI space; DropDown wants screen space.
+            if (_textAreaRect.width > 0f)
+                menu.DropDown(GUIUtility.GUIToScreenRect(AutocompleteRectForCaret()));
+            else
+                menu.ShowAsContext();
+        }
+
+        private Rect AutocompleteRectForCaret()
+        {
+            return AutocompleteRect(_layout, GetCaretPosition(), _text, _textAreaRect, _scrollPosition, EditorStyles.textArea.lineHeight);
+        }
+
+        // Where the autocomplete menu opens: the left edge of the text area, just below the caret's line.
+        // The exact caret column needs editor internals that do not expose it; the line is enough for a menu.
+        internal static Rect AutocompleteRect(IReadOnlyList<(float Top, float Height)> layout, int caretIndex, string text,
+            Rect textAreaRect, Vector2 scrollPosition, float lineHeight)
+        {
+            int line = 1;
+            for (int i = 0; i < caretIndex && i < text.Length; i++)
+            {
+                if (text[i] == '\n')
+                    line++;
+            }
+            float y = layout != null && line >= 1 && line <= layout.Count
+                ? textAreaRect.y + layout[line - 1].Top + layout[line - 1].Height - scrollPosition.y
+                : textAreaRect.y + line * lineHeight - scrollPosition.y;
+            y = Mathf.Max(textAreaRect.y, y);
+            return new Rect(textAreaRect.x, y, 150f, EditorGUIUtility.singleLineHeight);
         }
 
         private void InsertCandidate(string candidate, int caret)

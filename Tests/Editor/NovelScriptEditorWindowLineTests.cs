@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace NovelForge.Editor.Tests
 {
@@ -45,6 +47,50 @@ namespace NovelForge.Editor.Tests
                     window.Close();
                 File.Delete(path);
             }
+        }
+
+        [Test]
+        public void AutocompleteRect_CaretOnFirstLine_OpensBelowIt()
+        {
+            var layout = new List<(float Top, float Height)> { (0f, 18f), (18f, 30f) };
+            var area = new Rect(40f, 100f, 500f, 400f);
+
+            Rect rect = NovelScriptEditorWindow.AutocompleteRect(layout, 2, "ab\ncd", area, Vector2.zero, 18f);
+
+            Assert.AreEqual(area.x, rect.x);
+            Assert.AreEqual(100f + 18f, rect.y, 1e-3f);
+        }
+
+        [Test]
+        public void AutocompleteRect_CaretAfterANewLine_UsesThatLine()
+        {
+            var layout = new List<(float Top, float Height)> { (0f, 18f), (18f, 30f) };
+            var area = new Rect(40f, 100f, 500f, 400f);
+
+            Rect rect = NovelScriptEditorWindow.AutocompleteRect(layout, 3, "ab\ncd", area, Vector2.zero, 18f);
+
+            Assert.AreEqual(100f + 48f, rect.y, 1e-3f);
+        }
+
+        [Test]
+        public void AutocompleteRect_ScrolledView_CompensatesTheScroll()
+        {
+            var layout = new List<(float Top, float Height)> { (0f, 18f), (18f, 30f) };
+            var area = new Rect(40f, 100f, 500f, 400f);
+
+            Rect rect = NovelScriptEditorWindow.AutocompleteRect(layout, 3, "ab\ncd", area, new Vector2(0f, 20f), 18f);
+
+            Assert.AreEqual(100f + 28f, rect.y, 1e-3f);
+        }
+
+        [Test]
+        public void AutocompleteRect_NoLayoutYet_FallsBackToLineHeight()
+        {
+            var area = new Rect(40f, 100f, 500f, 400f);
+
+            Rect rect = NovelScriptEditorWindow.AutocompleteRect(null, 3, "ab\ncd", area, Vector2.zero, 18f);
+
+            Assert.AreEqual(100f + 36f, rect.y, 1e-3f);
         }
     }
 }
