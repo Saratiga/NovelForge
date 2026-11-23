@@ -25,9 +25,18 @@ namespace NovelForge.Editor
         private GraphDocument _document;
         private BranchGraphView _graphView;
 
+        // Text snapshots for Undo/Redo. Private fields reset on a domain reload (same as _document today):
+        // history survives an edit session, not a recompile. The graph rewrites a text file, so Unity's
+        // Undo system does not apply — plain snapshots keep every edit path (body, label, ports, add,
+        // delete) undoable through the single ApplyNodes choke point.
+        private readonly List<string> _undoStack = new();
+        private readonly List<string> _redoStack = new();
+        private const int MaxHistory = 100;
+
         internal GraphDocument Document => _document;
         internal bool IsDirty => _isDirty;
         internal int RebuildCountForTesting { get; private set; }
+        internal string TextForTesting => _text;
 
         [MenuItem("NovelForge/Branch Graph")]
         public static void ShowWindowFromMenu()
@@ -68,6 +77,9 @@ namespace NovelForge.Editor
             _document = GraphDocumentParser.Parse(_text);
             UpdateTitle();
             RebuildGraphView();
+            // History belongs to one file; opening another (or reloading from disk) starts fresh.
+            _undoStack.Clear();
+            _redoStack.Clear();
         }
 
         private void UpdateTitle()
@@ -80,9 +92,34 @@ namespace NovelForge.Editor
         {
             if (!string.IsNullOrEmpty(_assetPath))
                 Load(_assetPath);
+            // Bubble phase: a focused UI Toolkit TextField gets Ctrl+Z first for its own text undo and
+            // consumes it, so reaching the root means no field wanted the key.
+            rootVisualElement.RegisterCallback<KeyDownEvent>(OnGraphKeyDown);
         }
 
-        private void OnDisable() => SaveIfDirty();
+        private void OnGraphKeyDown(KeyDownEvent evt)
+        {
+            if (!evt.actionKey)
+                return;
+            if (evt.keyCode == KeyCode.Z)
+            {
+                bool done = evt.shiftKey ? Redo() : Undo();
+                if (done)
+                    evt.StopPropagation();
+            }
+            else if (evt.keyCode == KeyCode.Y)
+            {
+                if (Redo())
+                    evt.StopPropagation();
+            }
+        }
+
+        private void OnDisable()
+        {
+            // OnEnable runs again without a domain reload (e.g. Play Mode toggles) on this same root: drop the old callback.
+            rootVisualElement.UnregisterCallback<KeyDownEvent>(OnGraphKeyDown);
+            SaveIfDirty();
+        }
 
         private void OnLostFocus() => SaveIfDirty();
 
@@ -125,12 +162,52 @@ namespace NovelForge.Editor
         // structured choice ports — the reparse is what recognizes it, not the UI code.
         private void ApplyNodes(List<GraphNode> nodes)
         {
-            string newText = GraphDocumentFormatter.Serialize(new GraphDocument(nodes));
+            _undoStack.Add(_text);
+            if (_undoStack.Count > MaxHistory)
+                _undoStack.RemoveAt(0);
+            _redoStack.Clear();
+            SetDocument(GraphDocumentFormatter.Serialize(new GraphDocument(nodes)));
+        }
+
+        private void SetDocument(string newText)
+        {
             _document = GraphDocumentParser.Parse(newText);
             _text = newText;
             _isDirty = _text != _lastSavedText;
             UpdateTitle();
             RebuildGraphView();
+        }
+
+        // Batch-mode EditMode tests cannot drive SaveIfDirty's file dialog paths; this saves unconditionally
+        // through the same body SaveIfDirty uses after its conflict check.
+        internal void SaveForTesting()
+        {
+            File.WriteAllText(_assetPath, _text);
+            _lastSavedText = _text;
+            _isDirty = false;
+            UpdateTitle();
+        }
+
+        internal bool Undo()
+        {
+            if (_undoStack.Count == 0)
+                return false;
+            _redoStack.Add(_text);
+            string target = _undoStack[_undoStack.Count - 1];
+            _undoStack.RemoveAt(_undoStack.Count - 1);
+            SetDocument(target);
+            return true;
+        }
+
+        internal bool Redo()
+        {
+            if (_redoStack.Count == 0)
+                return false;
+            _undoStack.Add(_text);
+            string target = _redoStack[_redoStack.Count - 1];
+            _redoStack.RemoveAt(_redoStack.Count - 1);
+            SetDocument(target);
+            return true;
         }
 
         private void ReplaceNode(int index, GraphNode updated)
@@ -245,7 +322,7 @@ namespace NovelForge.Editor
         // A seam for tests: the default asks, a test substitutes its own answer so no dialog shows in batch mode.
         internal Func<string, bool> ConfirmNodeDeletion = label => EditorUtility.DisplayDialog(
             "Delete node",
-            $"Delete the block at '{label}'? The script is rewritten at once and the graph has no undo.",
+            $"Delete the block at '{label}'? The script is rewritten at once; press Ctrl+Z in the graph to undo.",
             "Delete", "Cancel");
 
         // The Delete menu item goes through here, never straight to DeleteNode.

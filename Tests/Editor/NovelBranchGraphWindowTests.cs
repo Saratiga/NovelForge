@@ -136,5 +136,84 @@ namespace NovelForge.Editor.Tests
             Assert.AreEqual(1, window.Document.Nodes.Count);
             Assert.IsFalse(window.IsDirty);
         }
+
+        [Test]
+        public void Edit_ThenUndo_RestoresThePreviousTextAndDocument()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+
+            window.OnBodyFieldChanged(0, "Alice: hello");
+            Assert.IsTrue(window.Undo());
+
+            Assert.AreEqual("label start\nAlice: hi\nreturn\n", window.TextForTesting);
+            Assert.AreEqual("hi", DialogueLine(window, 0));
+        }
+
+        [Test]
+        public void Undo_ThenRedo_ReappliesTheEdit()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+
+            window.OnBodyFieldChanged(0, "Alice: hello");
+            window.Undo();
+            Assert.IsTrue(window.Redo());
+
+            Assert.AreEqual("hello", DialogueLine(window, 0));
+        }
+
+        [Test]
+        public void NewEdit_ClearsTheRedoStack()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+
+            window.OnBodyFieldChanged(0, "Alice: hello");
+            window.Undo();
+            window.OnBodyFieldChanged(0, "Alice: hey");
+            Assert.IsFalse(window.Redo());
+        }
+
+        [Test]
+        public void Undo_WithEmptyHistory_ReturnsFalse()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+
+            Assert.IsFalse(window.Undo());
+        }
+
+        [Test]
+        public void Undo_AfterSave_KnowsTheTextStillDiffersFromDisk()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+
+            window.OnBodyFieldChanged(0, "Alice: hello");
+            window.SaveForTesting();
+            Assert.IsFalse(window.IsDirty);
+            window.Undo();
+
+            Assert.IsTrue(window.IsDirty);
+        }
+
+        [Test]
+        public void Load_AnotherFile_StartsAFreshHistory()
+        {
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            window.OnBodyFieldChanged(0, "Alice: hello");
+            string otherPath = $"{TestFolder}/other.nfscript";
+            File.WriteAllText(otherPath, "label other\nBob: yo\nreturn\n");
+
+            window.Load(otherPath);
+
+            Assert.IsFalse(window.Undo());
+            Assert.AreEqual("other", window.Document.Nodes[0].LabelName);
+            Assert.AreEqual("Bob: yo", window.Document.Nodes[0].Body);
+        }
+
+        // The first dialogue line's text inside the node's body, via a fresh compile.
+        private static string DialogueLine(NovelBranchGraphWindow window, int nodeIndex)
+        {
+            string body = window.Document.Nodes[nodeIndex].Body;
+            int colon = body.IndexOf(':');
+            return colon >= 0 ? body.Substring(colon + 1).Trim() : body;
+        }
     }
 }
