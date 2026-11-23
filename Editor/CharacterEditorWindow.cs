@@ -16,6 +16,11 @@ namespace NovelForge.Editor
         private Vector2 _listScrollPosition;
         private Vector2 _detailScrollPosition;
 
+        // Compiled scripts by asset path, kept until the source changes or the project does: RefreshUsage
+        // runs on every pose edit, and recompiling every script of the project per keystroke made the
+        // window stutter on real projects.
+        private readonly Dictionary<string, (string Source, NovelScript Script)> _compiledScripts = new();
+
         [MenuItem("NovelForge/Character Editor")]
         public static void ShowWindow()
         {
@@ -201,14 +206,12 @@ namespace NovelForge.Editor
             }
         }
 
-        private void RefreshUsage()
-        {
-            if (_selected == null)
-            {
-                _usageResult = default;
-                return;
-            }
+        private void OnProjectChange() => InvalidateScriptCache();
 
+        internal void InvalidateScriptCache() => _compiledScripts.Clear();
+
+        internal IReadOnlyList<NovelScript> AllCompiledScripts()
+        {
             var scripts = new List<NovelScript>();
             foreach (string guid in AssetDatabase.FindAssets("t:NovelScriptAsset"))
             {
@@ -216,18 +219,30 @@ namespace NovelForge.Editor
                 var asset = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(path);
                 if (asset == null)
                     continue;
-
+                if (_compiledScripts.TryGetValue(path, out var cached) && cached.Source == asset.Source)
+                {
+                    scripts.Add(cached.Script);
+                    continue;
+                }
                 try
                 {
-                    scripts.Add(new NovelForge.Runtime.ScriptCompiler().Compile(asset.Source));
+                    NovelScript compiled = new NovelForge.Runtime.ScriptCompiler().Compile(asset.Source);
+                    _compiledScripts[path] = (asset.Source, compiled);
+                    scripts.Add(compiled);
                 }
                 catch (ParseException e)
                 {
                     Debug.LogWarning($"NovelForge: skipping '{path}' for character usage validation — {e.Message}");
                 }
             }
+            return scripts;
+        }
 
-            _usageResult = CharacterUsageValidator.Validate(_selected, scripts);
+        private void RefreshUsage()
+        {
+            _usageResult = _selected == null
+                ? default
+                : CharacterUsageValidator.Validate(_selected, AllCompiledScripts());
         }
 
         private void DrawUsage()
