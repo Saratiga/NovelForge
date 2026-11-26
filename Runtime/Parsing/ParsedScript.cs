@@ -21,14 +21,4 @@ namespace NovelForge.Runtime
             Includes = includes;
         }
     }
-
-    // A user-defined function. The evaluator and its purity check arrive in a later task;
-    // this task only collects the declared name, parameters and body.
-    public sealed class FunctionDefinition
-    {
-        public string Name;
-        public IReadOnlyList<string> Params;
-        public IReadOnlyList<Statement> Body;
-        public SourceRef Source;
-    }
 }

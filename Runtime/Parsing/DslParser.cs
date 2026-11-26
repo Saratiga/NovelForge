@@ -206,6 +206,9 @@ namespace NovelForge.Runtime
                 case "choice":
                     return ParseChoice(ref index);
                 case "function":
+                    if (context.Function != null)
+                        throw Error(line,
+                            "'function' cannot be declared inside another function; functions must be pure.");
                     ParseFunction(ref index);
                     return null;   // a declaration, not an executable statement
                 case "local":
@@ -567,7 +570,92 @@ namespace NovelForge.Runtime
             index++;
 
             definition.Body = body;
+            ValidateFunctionBody(definition);
             _functions.Add(name, definition);
+        }
+
+        // --- Function purity -------------------------------------------------------------------
+
+        // A function is called synchronously from an expression, so it must not need the runtime:
+        // no prose, no choice, no jumps, no commands, no include. Checking the body once at parse
+        // time keeps ScriptFunctionEvaluator (and its call sites) simple.
+        private void ValidateFunctionBody(FunctionDefinition definition)
+        {
+            ValidatePureStatements(definition.Body, definition);
+        }
+
+        private void ValidatePureStatements(IReadOnlyList<Statement> statements, FunctionDefinition definition)
+        {
+            if (statements == null)
+                return;
+
+            foreach (Statement statement in statements)
+                ValidatePureStatement(statement, definition);
+        }
+
+        private void ValidatePureStatement(Statement statement, FunctionDefinition definition)
+        {
+            switch (statement)
+            {
+                case null:
+                    return;
+
+                // The allowed statements: everything an expression evaluator can run by itself.
+                case SetStatement _:
+                case ExprStatement _:
+                case LocalStatement _:
+                case BreakStatement _:
+                case ContinueStatement _:
+                case ReturnStatement _:
+                    return;
+
+                case IfStatement conditional:
+                    ValidatePureStatements(conditional.Then, definition);
+                    if (conditional.ElseIfs != null)
+                    {
+                        foreach ((IExpression _, IReadOnlyList<Statement> body) branch in conditional.ElseIfs)
+                            ValidatePureStatements(branch.body, definition);
+                    }
+                    ValidatePureStatements(conditional.ElseBody, definition);
+                    return;
+
+                case WhileStatement loop:
+                    ValidatePureStatements(loop.Body, definition);
+                    return;
+
+                case ForStatement loop:
+                    ValidatePureStatements(loop.Body, definition);
+                    return;
+
+                case SayStatement _:
+                    throw ImpureFunction(statement, definition, "dialogue or narration");
+                case ChoiceStatement _:
+                    throw ImpureFunction(statement, definition, "'choice'");
+                case JumpStatement jump:
+                    throw ImpureFunction(statement, definition, jump.IsGosub ? "'gosub'" : "'jump'");
+                case EndStatement _:
+                    throw ImpureFunction(statement, definition, "'end'");
+                case IncludeStatement _:
+                    throw ImpureFunction(statement, definition, "'include'");
+                case CommandStatement command:
+                    throw ImpureFunction(statement, definition, $"the '{command.Name}' command");
+                case LabelStatement _:
+                    throw ImpureFunction(statement, definition, "'label'");
+                case ParamsStatement _:
+                    throw ImpureFunction(statement, definition,
+                        "'params' (a function declares its parameters in the 'function' header)");
+
+                default:
+                    throw ImpureFunction(statement, definition, statement.GetType().Name);
+            }
+        }
+
+        private static ParseException ImpureFunction(
+            Statement statement, FunctionDefinition definition, string what)
+        {
+            SourceRef source = statement.Source.Line > 0 ? statement.Source : definition.Source;
+            return new ParseException(source,
+                $"Function '{definition.Name}' cannot contain {what}; a function body must be pure.");
         }
 
         private Statement ParseNameList(Line line, ref int index, bool isParams)
