@@ -122,11 +122,15 @@ namespace NovelForge.Runtime
 
             private readonly List<Command> _commands = new List<Command>();
             private readonly Dictionary<string, int> _labels = new Dictionary<string, int>(StringComparer.Ordinal);
-            // (command, target label, choice option index-or-null, source line)
-            private readonly List<(Command command, string labelName, int? choiceOption, int lineNumber)> _pendingRefs =
-                new List<(Command, string, int?, int)>();
+            // (command, target label, choice option index-or-null, source line, command index)
+            private readonly List<(Command command, string labelName, int? choiceOption, int lineNumber, int commandIndex)> _pendingRefs =
+                new List<(Command, string, int?, int, int)>();
             private readonly Stack<LoopFrame> _loops = new Stack<LoopFrame>();
             private readonly List<int> _commandLines = new List<int>();
+            // Ruling 16: a for body is a closed region [start, end] = [ForEachIndex, PopScopeIndex].
+            // Control flow may enter only through the ForEachCommand and leave only by natural
+            // exhaustion or 'break' (both target the PopScopeCommand or the head).
+            private readonly List<(int start, int end)> _forRegions = new List<(int, int)>();
 
             // Localization: every dialogue line and choice option gets a stable id, either explicit
             // (@tag) or auto-generated as "<nearest label>_<ordinal>". usedIds enforces global
@@ -259,7 +263,7 @@ namespace NovelForge.Runtime
                     command = new JumpCommand(-1);
                 }
 
-                _pendingRefs.Add((command, jump.Label, null, jump.Source.Line));
+                _pendingRefs.Add((command, jump.Label, null, jump.Source.Line, _commands.Count));
                 Emit(command, jump.Source);
             }
 
@@ -345,9 +349,14 @@ namespace NovelForge.Runtime
                 // The loop variable lives in a frame the loop pushes on entry. Both a natural exit
                 // (the exhausted ForEachCommand) and 'break' jump to this PopScopeCommand, so the
                 // frame is popped exactly once and the variable cannot leak into the globals.
-                loop.ExitIndex = _commands.Count;
+                int popIndex = _commands.Count;
+                loop.ExitIndex = popIndex;
                 CloseLoop(frame);   // breaks land on the pop, merging with the natural exit
                 Emit(new PopScopeCommand(), endSource);
+
+                // Record the closed region after the pop index is known; _pendingRefs are resolved
+                // once every loop has been lowered, so the checks below see all regions.
+                _forRegions.Add((head, popIndex));
             }
 
             private void LowerBreak(SourceRef source)
@@ -399,12 +408,13 @@ namespace NovelForge.Runtime
                 }
 
                 var command = new ChoiceCommand(texts, ids, conditions, choice.Options.Count);
+                int commandIndex = _commands.Count;
                 for (int i = 0; i < choice.Options.Count; i++)
                 {
                     int lineNumber = choice.Options[i].Source.Line != 0
                         ? choice.Options[i].Source.Line
                         : choice.Source.Line;
-                    _pendingRefs.Add((command, choice.Options[i].TargetLabel, i, lineNumber));
+                    _pendingRefs.Add((command, choice.Options[i].TargetLabel, i, lineNumber, commandIndex));
                 }
                 Emit(command, choice.Source);
             }
@@ -441,7 +451,7 @@ namespace NovelForge.Runtime
 
             private void ResolvePendingRefs()
             {
-                foreach ((Command command, string labelName, int? choiceOption, int lineNumber) in _pendingRefs)
+                foreach ((Command command, string labelName, int? choiceOption, int lineNumber, int commandIndex) in _pendingRefs)
                 {
                     if (!_labels.TryGetValue(labelName, out int targetIndex))
                         throw new ParseException(lineNumber, $"Undefined label '{labelName}'.");
@@ -452,12 +462,36 @@ namespace NovelForge.Runtime
                             jump.TargetIndex = targetIndex;
                             break;
                         case GosubCommand gosub:
+                            // gosub/return are not restricted by Ruling 16: 'return' resumes at the
+                            // call site, so the for frame caught between them stays balanced.
                             gosub.TargetIndex = targetIndex;
                             break;
                         case ChoiceCommand choice:
                             choice.ResolveTarget(choiceOption.Value, targetIndex);
                             break;
                     }
+
+                    if (command is JumpCommand)
+                        CheckForRegions(commandIndex, targetIndex, lineNumber, "jump");
+                    else if (command is ChoiceCommand)
+                        CheckForRegions(commandIndex, targetIndex, lineNumber, "choice option");
+                }
+            }
+
+            // Ruling 16: a for body is a closed region [start, end]. Its start and end are inside,
+            // so a 'continue'-style jump to the head and a 'break'-style landing on the pop stay
+            // legal; anything crossing the boundary in either direction is a compile error.
+            private void CheckForRegions(int sourceIndex, int targetIndex, int lineNumber, string what)
+            {
+                foreach ((int start, int end) in _forRegions)
+                {
+                    bool sourceInside = sourceIndex >= start && sourceIndex <= end;
+                    bool targetInside = targetIndex >= start && targetIndex <= end;
+
+                    if (sourceInside && !targetInside)
+                        throw new ParseException(lineNumber, $"{what} escapes a 'for' loop.");
+                    if (!sourceInside && targetInside)
+                        throw new ParseException(lineNumber, $"{what} jumps into a 'for' loop.");
                 }
             }
 

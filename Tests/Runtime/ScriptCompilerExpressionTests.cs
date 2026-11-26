@@ -258,6 +258,95 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Jump_OutOfForBody_IsAParseError()
+        {
+            // Ruling 16: a for body is a closed region [ForEachIndex, PopScopeIndex]. A jump that
+            // leaves it would skip the PopScopeCommand and leak the loop frame.
+            var ex = Assert.Throws<ParseException>(() => Compile(
+                "for x in [1, 2]\n" +
+                "jump after\n" +
+                "endfor\n" +
+                "label after\n" +
+                "end e\n"));
+
+            Assert.That(ex.LineNumber, Is.EqualTo(2));
+            StringAssert.Contains("escapes a 'for' loop", ex.Message);
+        }
+
+        [Test]
+        public void ChoiceOption_LeavingForBody_IsAParseError()
+        {
+            var ex = Assert.Throws<ParseException>(() => Compile(
+                "for x in [1, 2]\n" +
+                "choice\n" +
+                "\"Skip\" -> after\n" +
+                "endfor\n" +
+                "label after\n" +
+                "end e\n"));
+
+            Assert.That(ex.LineNumber, Is.EqualTo(3));
+            StringAssert.Contains("escapes a 'for' loop", ex.Message);
+        }
+
+        [Test]
+        public void Jump_IntoForBody_FromOutside_IsAParseError()
+        {
+            var ex = Assert.Throws<ParseException>(() => Compile(
+                "jump inside\n" +
+                "for x in [1]\n" +
+                "label inside\n" +
+                "endfor\n" +
+                "end e\n"));
+
+            Assert.That(ex.LineNumber, Is.EqualTo(1));
+            StringAssert.Contains("into a 'for' loop", ex.Message);
+        }
+
+        [Test]
+        public void Gosub_FromForBody_ToOutsideLabel_ReturnsToTheLoop()
+        {
+            // gosub/return are not restricted by Ruling 16: 'return' resumes at the call site,
+            // which is inside the loop, so the frame stays balanced.
+            var dialogue = new RecordingDialoguePresenter();
+            Play(Compile(
+                    "set total = 0\n" +
+                    "for x in [1, 2, 3]\n" +
+                    "set total = total + x\n" +
+                    "gosub bump\n" +
+                    "endfor\n" +
+                    "alice: {total}\n" +
+                    "jump done\n" +
+                    "label bump\n" +
+                    "set total = total + 100\n" +
+                    "return\n" +
+                    "label done\n" +
+                    "end e\n"),
+                new StoryContext { Dialogue = dialogue });
+
+            CollectionAssert.AreEqual(new[] { "306" }, DialogueTexts(dialogue));
+        }
+
+        [Test]
+        public void For_OnlyBreakAndNaturalExit_StillRuns()
+        {
+            var dialogue = new RecordingDialoguePresenter();
+            Play(Compile(
+                    "for x in [1, 2]\n" +
+                    "set natural = x\n" +
+                    "endfor\n" +
+                    "for y in [1, 2, 3]\n" +
+                    "if y == 2\n" +
+                    "break\n" +
+                    "endif\n" +
+                    "set stopped = y\n" +
+                    "endfor\n" +
+                    "alice: {natural} {stopped}\n"),
+                new StoryContext { Dialogue = dialogue });
+
+            CollectionAssert.AreEqual(new[] { "2 1" }, DialogueTexts(dialogue));
+        }
+
+        [Test]
         public void NonBoolCondition_IsARuntimeError_NotAnException()
         {
             var dialogue = new RecordingDialoguePresenter();
