@@ -106,16 +106,20 @@ IL2CPP-безопасно.
 ```
 expr          := or
 or            := and ('or' and)*
-and           := equality ('and' equality)*
+and           := not ('and' not)*
+not           := 'not' not | equality
 equality      := relational (('=='|'!=') relational)*
 relational    := additive (('<'|'<='|'>'|'>=') additive)*
 additive      := multiplicative (('+'|'-') multiplicative)*
 multiplicative:= unary (('*'|'/'|'%') unary)*
-unary         := ('-'|'not') unary | postfix
+unary         := '-' unary | postfix
 postfix       := primary ('[' expr ']' | '.' IDENT | '(' args ')')*
 primary       := NUMBER | STRING | 'true' | 'false' | 'null'
                | IDENT | '(' expr ')' | '[' items ']' | '{' pairs '}'
 ```
+
+- `not` связывается **слабее** сравнений/равенства (`== != < <= > >=`) и **сильнее** `and`:
+  `not a == 1` = `not (a == 1)`, `not a and b` = `(not a) and b`.
 
 - Индексация: `list[i]`, `map["k"]`, `map.k` (для ключа-идентификатора).
 - Литерал массива: `[1, 2, 3]`. Литерал словаря: `{a: 1, "b c": 2}` (ключ — идентификатор или
