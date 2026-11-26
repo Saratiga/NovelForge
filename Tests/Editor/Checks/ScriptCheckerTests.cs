@@ -83,7 +83,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void CompileError_IsTheOnlyIssue()
         {
-            ScriptCheckReport report = ScriptChecker.Run(Profile("label start\nbg nowhere\nend\n"));
+            ScriptCheckReport report = ScriptChecker.Run(Profile("label start\nbg nowhere\nend good bad\n"));
 
             ScriptIssue issue = report.Issues.Single();
             Assert.That(issue.Kind, Is.EqualTo(ScriptIssueKind.CompileError));
@@ -155,6 +155,7 @@ namespace NovelForge.Editor.Tests
             // Every choice combination falls off the end at the same line, with different variables each time.
             ScriptCheckReport report = ScriptChecker.Run(Profile(
                 "label start\n" +
+                "set x = 0\nset y = 0\n" +
                 "choice\n\"A\" -> a1\n\"B\" -> b1\n" +
                 "label a1\nset x += 1\nlabel b1\n" +
                 "choice\n\"A\" -> a2\n\"B\" -> b2\n" +
@@ -169,12 +170,20 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void IssuesAreOrderedByLine()
         {
-            // The walker's dead end (line 2) is found after the graph's unreachable label (line 3).
-            ScriptCheckReport report = ScriptChecker.Run(Profile("label start\nreturn\nlabel orphan\n> x\nend a\n"));
+            // The graph's unreachable label (line 4) sorts before the walker's dead end (line 8).
+            ScriptCheckReport report = ScriptChecker.Run(Profile(
+                "label start\n" +    // 1
+                "> x\n" +            // 2
+                "jump fin\n" +       // 3
+                "label orphan\n" +   // 4
+                "> y\n" +            // 5
+                "end a\n" +          // 6
+                "label fin\n" +      // 7
+                "> z\n"));           // 8
 
             Assert.That(report.Issues.Select(i => i.Kind),
-                Is.EqualTo(new[] { ScriptIssueKind.DeadEnd, ScriptIssueKind.UnreachableLabel }));
-            Assert.That(report.Issues.Select(i => i.Line), Is.EqualTo(new[] { 2, 3 }));
+                Is.EqualTo(new[] { ScriptIssueKind.UnreachableLabel, ScriptIssueKind.DeadEnd }));
+            Assert.That(report.Issues.Select(i => i.Line), Is.EqualTo(new[] { 4, 8 }));
         }
 
         [TestCase(2, 3)]   // 5 words at 2 per minute: 2.5 rounds half up

@@ -39,10 +39,13 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
-        public void End_WithoutName_IsCompileError()
+        public void End_WithoutName_FinishesWithNoEndingName()
         {
-            var e = Assert.Throws<ParseException>(() => new ScriptCompiler().Compile("label start\n> A\nend\n"));
-            StringAssert.Contains("3", e.Message);
+            var (context, playback, dialogue) = Play("label start\n> A\nend\n");
+
+            Assert.That(context.Ending, Is.Null);
+            Assert.That(playback.IsFinished, Is.True);
+            Assert.That(dialogue.Calls.Select(c => c.text), Is.EqualTo(new[] { "A" }));
         }
 
         [Test]

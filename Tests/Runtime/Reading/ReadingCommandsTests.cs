@@ -19,7 +19,7 @@ namespace NovelForge.Runtime.Tests
 
         private static ChoiceCommand YesNo()
         {
-            var command = new ChoiceCommand(new[] { "Yes", "No" }, new[] { "c_1", "c_2" }, optionCount: 2);
+            var command = new ChoiceCommand(TestTemplates.Literals("Yes", "No"), new[] { "c_1", "c_2" }, null, optionCount: 2);
             command.ResolveTarget(0, 10);
             command.ResolveTarget(1, 20);
             return command;
@@ -38,7 +38,7 @@ namespace NovelForge.Runtime.Tests
             };
             var context = new StoryContext { Dialogue = dialogue, Reading = _reading };
 
-            Run(new SayLineCommand("alice", "Hi", null, null, "start_1"), context);
+            Run(new SayLineCommand("alice", TestTemplates.Literal("Hi"), null, null, "start_1"), context);
 
             Assert.That(historyDuringLine, Is.EqualTo(0));
             Assert.That(readDuringLine, Is.False);
@@ -55,8 +55,8 @@ namespace NovelForge.Runtime.Tests
             var dialogue = new RecordingDialoguePresenter();
             var context = new StoryContext { Dialogue = dialogue, Reading = _reading };
 
-            Run(new SayLineCommand("alice", "Hi", null, null, "hi"), context);
-            Run(new SayLineCommand("alice", "Hi", null, null, "hi"), context);
+            Run(new SayLineCommand("alice", TestTemplates.Literal("Hi"), null, null, "hi"), context);
+            Run(new SayLineCommand("alice", TestTemplates.Literal("Hi"), null, null, "hi"), context);
 
             Assert.That(dialogue.Calls[0].alreadyRead, Is.False);
             Assert.That(dialogue.Calls[1].alreadyRead, Is.True);
@@ -67,7 +67,7 @@ namespace NovelForge.Runtime.Tests
         {
             var context = new StoryContext { Dialogue = new RecordingDialoguePresenter(), Reading = _reading };
 
-            Run(new SayLineCommand(null, "Rain.", null, null, "start_1"), context);
+            Run(new SayLineCommand(null, TestTemplates.Literal("Rain."), null, null, "start_1"), context);
 
             Assert.That(_reading.History[0].CharacterId, Is.Null);
             Assert.That(_reading.History[0].Text, Is.EqualTo("Rain."));
@@ -83,7 +83,7 @@ namespace NovelForge.Runtime.Tests
                 Localization = LocalizationTable.FromJson("{\"start_1\": \"Привет\"}"),
             };
 
-            Run(new SayLineCommand("alice", "Hi", null, null, "start_1"), context);
+            Run(new SayLineCommand("alice", TestTemplates.Literal("Hi"), null, null, "start_1"), context);
 
             Assert.That(_reading.History[0].Text, Is.EqualTo("Привет"));
         }
@@ -181,7 +181,7 @@ namespace NovelForge.Runtime.Tests
             var audio = new RecordingAudioPresenter();
             var context = new StoryContext { Dialogue = dialogue, Timing = timing, Audio = audio, Choices = new RecordingChoicePresenter() };
 
-            Run(new SayLineCommand("alice", "Hi", null, null, "start_1"), context);
+            Run(new SayLineCommand("alice", TestTemplates.Literal("Hi"), null, null, "start_1"), context);
             Run(new WaitCommand(1f), context);
             Run(new PlaySfxCommand("door"), context);
             Run(YesNo(), context);

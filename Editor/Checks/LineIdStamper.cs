@@ -97,7 +97,7 @@ namespace NovelForge.Editor
             string tag = " @" + id;
             string text = body.TrimStart();
 
-            if (DslGrammar.ChoiceOptionLine.IsMatch(text))
+            if (DslLinePatterns.ChoiceOptionLine.IsMatch(text))
             {
                 int arrow = body.LastIndexOf("->", System.StringComparison.Ordinal);
                 return body.Substring(0, arrow).TrimEnd() + tag + " " + body.Substring(arrow) + lineEnd;
@@ -106,7 +106,7 @@ namespace NovelForge.Editor
             // Narration has no position: a trailing "left" is its text. A word glued to what precedes it ("#left",
             // "turn-left") takes the tag after it. Otherwise the tag goes before the spaces ahead of the position,
             // which stay as they are: the segment hash reads them.
-            if (!DslGrammar.NarrationLine.IsMatch(text))
+            if (!DslLinePatterns.NarrationLine.IsMatch(text))
             {
                 var position = DslGrammar.TrailingPosition.Match(body);
                 if (position.Success && position.Index > 0 && char.IsWhiteSpace(body[position.Index - 1]))

@@ -1,19 +1,33 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace NovelForge.Runtime
 {
+    // One "choice": each option carries optional IExpression condition; options whose condition
+    // is false are hidden at presentation time (spec §4.5). If every option is hidden the choice
+    // is skipped with a warning and playback continues with the next command.
     public class ChoiceCommand : Command
     {
-        private readonly IReadOnlyList<string> _optionTexts;
+        private readonly IReadOnlyList<TextTemplate> _texts;
         private readonly IReadOnlyList<string> _optionIds;
+        private readonly IReadOnlyList<IExpression> _conditions;
+        private readonly IReadOnlyList<string> _optionTexts;
         private readonly int[] _targetIndices;
 
-        public ChoiceCommand(IReadOnlyList<string> optionTexts, IReadOnlyList<string> optionIds, int optionCount)
+        public ChoiceCommand(IReadOnlyList<TextTemplate> texts, IReadOnlyList<string> optionIds,
+            IReadOnlyList<IExpression> conditions, int optionCount)
         {
-            _optionTexts = optionTexts;
-            _optionIds = optionIds;
+            _texts = texts ?? throw new ArgumentNullException(nameof(texts));
+            _optionIds = optionIds ?? throw new ArgumentNullException(nameof(optionIds));
+            _conditions = conditions ?? new IExpression[optionCount];
+
+            var sourceTexts = new string[_texts.Count];
+            for (int i = 0; i < sourceTexts.Length; i++)
+                sourceTexts[i] = _texts[i].SourceText;
+            _optionTexts = sourceTexts;
+
             _targetIndices = new int[optionCount];
         }
 
@@ -24,10 +38,32 @@ namespace NovelForge.Runtime
 
         public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
         {
+            EvalContext ctx = ContextOf(context);
+            var visible = new List<int>(_texts.Count);
+            try
+            {
+                for (int i = 0; i < _texts.Count; i++)
+                {
+                    if (_conditions[i] == null || ValueOps.AsBool(_conditions[i].Evaluate(ctx)))
+                        visible.Add(i);
+                }
+            }
+            catch (EvaluationException e)
+            {
+                ReportRuntimeError(pointer, e);
+                yield break;
+            }
+
+            if (visible.Count == 0)
+            {
+                Debug.LogWarning("NovelForge: every choice option is hidden by its condition — skipping the choice.");
+                yield break;
+            }
+
             if (context.Choices == null)
             {
                 Debug.LogError("NovelForge: no IChoicePresenter wired — defaulting to option 0.");
-                pointer.Current = _targetIndices[0];
+                pointer.Current = _targetIndices[visible[0]];
                 yield break;
             }
 
@@ -38,42 +74,57 @@ namespace NovelForge.Runtime
 
             context.OnBeforeChoice?.Invoke();
 
+            IReadOnlyList<string> texts;
+            try
+            {
+                texts = ResolveTexts(context, ctx, visible);
+            }
+            catch (EvaluationException e)
+            {
+                ReportRuntimeError(pointer, e);
+                yield break;
+            }
+
             int selected = -1;
-            IReadOnlyList<string> texts = ResolveTexts(context);
             yield return context.Choices.PresentChoices(texts, i => selected = i);
 
-            if (selected < 0 || selected >= _targetIndices.Length)
+            if (selected < 0 || selected >= visible.Count)
             {
                 Debug.LogError($"NovelForge: choice presenter returned invalid selection {selected} — defaulting to option 0.");
                 selected = 0;
             }
 
-            pointer.Current = _targetIndices[selected];
+            int optionIndex = visible[selected];
+            pointer.Current = _targetIndices[optionIndex];
 
             if (context.Reading != null)
             {
-                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Choice, Text = texts[selected], LineId = _optionIds[selected] });
+                context.Reading.AddHistory(new HistoryEntry
+                {
+                    Kind = HistoryEntryKind.Choice,
+                    Text = texts[selected],
+                    LineId = _optionIds[optionIndex],
+                });
                 context.Reading.ReadLog?.Flush();
             }
         }
 
-        private IReadOnlyList<string> ResolveTexts(StoryContext context)
+        private IReadOnlyList<string> ResolveTexts(StoryContext context, EvalContext ctx, List<int> visible)
         {
-            if (context.Localization == null)
-                return _optionTexts;
-
-            var resolved = new string[_optionTexts.Count];
-            for (int i = 0; i < _optionTexts.Count; i++)
+            var resolved = new string[visible.Count];
+            for (int i = 0; i < visible.Count; i++)
             {
-                if (context.Localization.TryGetText(_optionIds[i], out string translated))
+                int optionIndex = visible[i];
+                if (context.Localization != null)
                 {
-                    resolved[i] = translated;
+                    if (context.Localization.TryGetText(_optionIds[optionIndex], out string translated))
+                    {
+                        resolved[i] = translated;
+                        continue;
+                    }
+                    context.Localization.WarnMissingOnce(_optionIds[optionIndex]);
                 }
-                else
-                {
-                    context.Localization.WarnMissingOnce(_optionIds[i]);
-                    resolved[i] = _optionTexts[i];
-                }
+                resolved[i] = _texts[optionIndex].Resolve(ctx);
             }
             return resolved;
         }

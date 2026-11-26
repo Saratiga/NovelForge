@@ -33,9 +33,9 @@ namespace NovelForge.Editor
             foreach (string raw in (source ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
             {
                 string line = raw.Trim();
-                var match = DslGrammar.SetLine.Match(line);
+                var match = DslLinePatterns.SetLine.Match(line);
                 if (!match.Success)
-                    match = DslGrammar.IfLine.Match(line);
+                    match = DslLinePatterns.IfLine.Match(line);
                 if (!match.Success)
                     continue;
                 if (ScriptCompiler.TryParseLiteral(match.Groups[3].Value.Trim(), out object value) && seen.Add(match.Groups[1].Value))

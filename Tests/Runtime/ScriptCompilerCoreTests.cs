@@ -19,7 +19,7 @@ namespace NovelForge.Runtime.Tests
         [Test]
         public void Jump_ResolvesForwardLabelReference()
         {
-            var script = Compile("jump later\nlabel later\nreturn\n");
+            var script = Compile("jump later\nlabel later\nend done\n");
 
             Assert.IsInstanceOf<JumpCommand>(script.Commands[0]);
             var jump = script.Commands[0] as JumpCommand;

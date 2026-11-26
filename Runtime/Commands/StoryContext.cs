@@ -3,6 +3,8 @@ namespace NovelForge.Runtime
     public class StoryContext
     {
         public VariableStore Variables { get; } = new VariableStore();
+        // Local frames over the globals, shared by expression evaluation and (later) gosub calls.
+        public ScriptScopeStack Scopes { get; } = new ScriptScopeStack();
         public SceneState Scene { get; } = new SceneState();
         public IDialoguePresenter Dialogue { get; set; }
         public IChoicePresenter Choices { get; set; }

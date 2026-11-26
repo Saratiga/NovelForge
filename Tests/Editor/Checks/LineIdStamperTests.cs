@@ -104,7 +104,7 @@ namespace NovelForge.Editor.Tests
         [TestCase("vera: a #n  left")]
         [TestCase("vera: turn-left")]
         [TestCase("vera: go left #sad")]
-        [TestCase("vera: left")]
+        [TestCase("vera: \\left")]
         [TestCase(">text")]
         [TestCase("vera: mail bob@example now   ")]
         public void Stamp_OddLine_KeepsShownTextAndHash(string line)
@@ -147,30 +147,32 @@ namespace NovelForge.Editor.Tests
             Assert.Throws<ParseException>(() => LineIdStamper.Stamp("jump nowhere\n"));
         }
 
-        // A tag must be an identifier, but a label need not be: its automatic ids could not be written back.
-        [TestCase("label act-1\n> x\n> y\n", "act-1_1")]
-        [TestCase("label глава1\n> текст\n", "глава1_1")]
-        public void Stamp_AnIdThatCannotBeATag_Refuses(string source, string id)
+        // A tag must be an identifier, and so is a label now: a label that is not one fails to compile.
+        [TestCase("label act-1\n> x\n> y\n")]
+        [TestCase("label глава1\n> текст\n")]
+        public void Stamp_ANonIdentifierLabel_IsACompileError(string source)
         {
             var e = Assert.Throws<ParseException>(() => LineIdStamper.Stamp(source));
 
-            Assert.That(e.Message, Does.Contain(id));
-            Assert.That(e.LineNumber, Is.EqualTo(2));
+            Assert.That(e.LineNumber, Is.EqualTo(1));
+            Assert.That(e.Message, Does.Contain("label"));
         }
 
         [Test]
-        public void Stamp_ALabelThatCannotTag_IsFineWhenItsLinesHaveIds()
+        public void Stamp_ALabelWithAUsableId_IsFineWhenItsLinesHaveIds()
         {
-            const string source = "label act-1\n> x @mine\n";
+            const string source = "label act_1\n> x @mine\n";
 
             Assert.That(LineIdStamper.Stamp(source), Is.EqualTo(source));
         }
 
         [Test]
-        public void StampAsset_AnIdThatCannotBeATag_LeavesTheFile()
+        public void StampAsset_AScriptThatDoesNotCompile_LeavesTheFile()
         {
             const string source = "label act-1\n> x\n> y\n";
             File.WriteAllText(TempAsset, source);
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
+                new System.Text.RegularExpressions.Regex("needs exactly one name"));
             AssetDatabase.ImportAsset(TempAsset);
             var asset = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(TempAsset);
             UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, new System.Text.RegularExpressions.Regex("not stamped"));

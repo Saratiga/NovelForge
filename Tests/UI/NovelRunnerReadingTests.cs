@@ -35,7 +35,7 @@ namespace NovelForge.UI.Tests
             runner.ReadLogStorage = _storage;
             var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
             asset.name = "story";
-            asset.Source = "label start\n> Hi @hi\nreturn\n";
+            asset.Source = "label start\n> Hi @hi\nend done\n";
             runner.script = asset;
             return runner;
         }

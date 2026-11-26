@@ -16,9 +16,9 @@ namespace NovelForge.Runtime.Tests
                 "  \"Good, thanks!\" -> good_response\n" +
                 "  \"Not great...\" -> bad_response\n" +
                 "label good_response\n" +
-                "return\n" +
+                "end good\n" +
                 "label bad_response\n" +
-                "return\n");
+                "end bad\n");
 
             Assert.IsInstanceOf<ChoiceCommand>(script.Commands[0]);
         }
@@ -34,17 +34,15 @@ namespace NovelForge.Runtime.Tests
                 "  \"Not great...\" -> bad_response\n" +
                 "label good_response\n" +
                 "Alice: Glad to hear it!\n" +
-                "return\n" +
+                "jump done\n" +
                 "label bad_response\n" +
                 "Alice: What happened?\n" +
-                "return\n");
+                "jump done\n" +
+                "label done\n" +
+                "end done\n");
             var context = new StoryContext { Choices = choices, Dialogue = dialogue };
             var controller = new PlaybackController(script, context);
 
-            // "return" here has no matching gosub (the script only reaches it via the
-            // choice jump), so the call stack is empty when it runs — expected, see
-            // Task 4's Return_WithEmptyStack test for the same pattern.
-            LogAssert.Expect(LogType.Error, "NovelForge: 'return' with an empty call stack — ending playback.");
             CoroutineTestUtil.RunToCompletion(controller.RunAll());
 
             CollectionAssert.AreEqual(new[] { "What happened?" }, dialogue.Calls.ConvertAll(c => c.text));
@@ -63,6 +61,7 @@ namespace NovelForge.Runtime.Tests
 label start
   bg park_day
   music theme_calm
+  set relationship = 0
 
   Alice: Привет! #happy left
   Alice: Как дела?
@@ -90,7 +89,7 @@ label common_reaction
   return
 
 label the_end
-  return
+  end demo
 ";
             var script = new ScriptCompiler().Compile(source);
             var dialogue = new RecordingDialoguePresenter();
@@ -106,11 +105,6 @@ label the_end
             };
             var controller = new PlaybackController(script, context);
 
-            // The script's final "return" (under label the_end) is reached via a plain
-            // jump, not gosub, so the call stack is empty when it runs — the same
-            // "graceful end of story" pattern Task 4's Return_WithEmptyStack test covers,
-            // and it logs the same expected error.
-            LogAssert.Expect(LogType.Error, "NovelForge: 'return' with an empty call stack — ending playback.");
             CoroutineTestUtil.RunToCompletion(controller.RunAll());
 
             CollectionAssert.AreEqual(new[] { "park_day" }, backgrounds.BackgroundCalls);

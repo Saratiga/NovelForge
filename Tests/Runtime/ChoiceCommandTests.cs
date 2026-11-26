@@ -11,7 +11,7 @@ namespace NovelForge.Runtime.Tests
         {
             var choices = new RecordingChoicePresenter { NextSelection = 1 };
             var context = new StoryContext { Choices = choices };
-            var command = new ChoiceCommand(new[] { "Good, thanks!", "Not great..." }, new[] { "opt_1", "opt_2" }, optionCount: 2);
+            var command = new ChoiceCommand(TestTemplates.Literals("Good, thanks!", "Not great..."), new[] { "opt_1", "opt_2" }, null, optionCount: 2);
             command.ResolveTarget(0, 10);
             command.ResolveTarget(1, 20);
             var pointer = new StoryPointer();
@@ -27,7 +27,7 @@ namespace NovelForge.Runtime.Tests
         {
             var choices = new RecordingChoicePresenter { NextSelection = 99 };
             var context = new StoryContext { Choices = choices };
-            var command = new ChoiceCommand(new[] { "Only option" }, new[] { "opt_1" }, optionCount: 1);
+            var command = new ChoiceCommand(TestTemplates.Literals("Only option"), new[] { "opt_1" }, null, optionCount: 1);
             command.ResolveTarget(0, 10);
             var pointer = new StoryPointer();
 
@@ -41,7 +41,7 @@ namespace NovelForge.Runtime.Tests
         public void Execute_NullChoicePresenter_LogsErrorAndDefaultsToOptionZero()
         {
             var context = new StoryContext();
-            var command = new ChoiceCommand(new[] { "Only option" }, new[] { "opt_1" }, optionCount: 1);
+            var command = new ChoiceCommand(TestTemplates.Literals("Only option"), new[] { "opt_1" }, null, optionCount: 1);
             command.ResolveTarget(0, 10);
             var pointer = new StoryPointer();
 
@@ -57,7 +57,7 @@ namespace NovelForge.Runtime.Tests
             var choices = new RecordingChoicePresenter { NextSelection = 0 };
             var localization = LocalizationTable.FromJson("{\"opt_1\": \"Хорошо, спасибо!\", \"opt_2\": \"Не очень...\"}");
             var context = new StoryContext { Choices = choices, Localization = localization };
-            var command = new ChoiceCommand(new[] { "Good, thanks!", "Not great..." }, new[] { "opt_1", "opt_2" }, optionCount: 2);
+            var command = new ChoiceCommand(TestTemplates.Literals("Good, thanks!", "Not great..."), new[] { "opt_1", "opt_2" }, null, optionCount: 2);
             command.ResolveTarget(0, 10);
             command.ResolveTarget(1, 20);
 
@@ -72,7 +72,7 @@ namespace NovelForge.Runtime.Tests
             var choices = new RecordingChoicePresenter { NextSelection = 0 };
             var localization = LocalizationTable.FromJson("{\"opt_1\": \"Хорошо, спасибо!\"}");
             var context = new StoryContext { Choices = choices, Localization = localization };
-            var command = new ChoiceCommand(new[] { "Good, thanks!", "Not great..." }, new[] { "opt_1", "opt_2" }, optionCount: 2);
+            var command = new ChoiceCommand(TestTemplates.Literals("Good, thanks!", "Not great..."), new[] { "opt_1", "opt_2" }, null, optionCount: 2);
             command.ResolveTarget(0, 10);
             command.ResolveTarget(1, 20);
 

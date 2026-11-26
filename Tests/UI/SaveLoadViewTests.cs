@@ -13,7 +13,7 @@ namespace NovelForge.UI.Tests
 {
     public class SaveLoadViewTests
     {
-        private const string Source = "label start\n> A\n> B\nreturn\n";
+        private const string Source = "label start\n> A\n> B\nend done\n";
         private readonly List<UnityEngine.Object> _spawned = new();
         private string _directory;
         private NovelRunner _runner;

@@ -37,13 +37,13 @@ namespace NovelForge.Editor
         private static void AppendLine(StringBuilder draft, string line, CharacterLibrary characters, NovelLanguage language)
         {
             bool russian = language == NovelLanguage.Russian;
-            Match narration = DslGrammar.NarrationLine.Match(line);
+            Match narration = DslLinePatterns.NarrationLine.Match(line);
             if (narration.Success)
             {
                 draft.Append(NovelForge.Runtime.ScriptCompiler.ParseNarrationRest(narration.Groups[1].Value).text).Append("\n\n");
                 return;
             }
-            Match option = DslGrammar.ChoiceOptionLine.Match(line);
+            Match option = DslLinePatterns.ChoiceOptionLine.Match(line);
             if (option.Success)
             {
                 string text = option.Groups[1].Value;
@@ -66,12 +66,12 @@ namespace NovelForge.Editor
                 draft.Append($"\n*({(russian ? "сцена" : "scene")} `{target}`)*\n\n");
                 return;
             }
-            if (DslGrammar.IfLine.IsMatch(line) || line == "else" || line == "endif")
+            if (DslLinePatterns.IfLine.IsMatch(line) || line == "else" || line == "endif")
             {
                 draft.Append($"\n`{line}`\n\n");
                 return;
             }
-            Match dialogue = DslGrammar.DialogueLine.Match(line);
+            Match dialogue = DslLinePatterns.DialogueLine.Match(line);
             if (dialogue.Success)
             {
                 string id = dialogue.Groups[1].Value;

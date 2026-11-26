@@ -24,10 +24,21 @@ namespace NovelForge.Runtime
         {
             if (name == null)
                 throw new ArgumentNullException(nameof(name));
-            return Scopes.TryGet(name, out object value)
-                ? value
+            object value = Scopes.TryGet(name, out object local)
+                ? local
                 : Globals.TryGet(name, out object global) ? global : null;
+            return NormalizeNumber(value);
         }
+
+        // The language has one numeric type (double, spec §3.1); values from old saves and from
+        // JSON deserialization may still be boxed int/long/float, so reads present them as double.
+        private static object NormalizeNumber(object value) => value switch
+        {
+            int i => (double)i,
+            long l => (double)l,
+            float f => (double)f,
+            _ => value,
+        };
 
         public void SetVariable(string name, object value)
         {

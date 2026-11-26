@@ -41,7 +41,7 @@ namespace NovelForge.Editor
             if (Keywords.Contains(firstWord))
                 spans.Add((indent, firstWord.Length, KeywordColor));
 
-            var choiceMatch = DslGrammar.ChoiceOptionLine.Match(trimmed);
+            var choiceMatch = DslLinePatterns.ChoiceOptionLine.Match(trimmed);
             if (choiceMatch.Success)
             {
                 // Shared groups exclude the quotes and the '@'; widen the spans to color them too.
@@ -58,7 +58,7 @@ namespace NovelForge.Editor
                 return Render(line, spans);
             }
 
-            var narrationMatch = DslGrammar.NarrationLine.Match(trimmed);
+            var narrationMatch = DslLinePatterns.NarrationLine.Match(trimmed);
             if (narrationMatch.Success)
             {
                 spans.Add((indent, 1, KeywordColor));
@@ -69,7 +69,7 @@ namespace NovelForge.Editor
                 return Render(line, spans);
             }
 
-            var dialogueMatch = DslGrammar.DialogueLine.Match(trimmed);
+            var dialogueMatch = DslLinePatterns.DialogueLine.Match(trimmed);
             if (dialogueMatch.Success)
             {
                 var idGroup = dialogueMatch.Groups[1];

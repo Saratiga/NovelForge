@@ -365,9 +365,11 @@ namespace NovelForge.Runtime
             List<Statement> then = ParseBlock(ref index, context, IfBlockStops);
 
             var elseIfs = new List<(IExpression, IReadOnlyList<Statement>)>();
+            var elseIfSources = new List<SourceRef>();
             while (index < _lines.Count && IsKeyword(_lines[index], "elseif"))
             {
                 Line elseIfLine = _lines[index];
+                elseIfSources.Add(SourceOf(elseIfLine));
                 List<Token> elseIfConditionTokens = Slice(elseIfLine.Tokens, 1, elseIfLine.Tokens.Count);
                 if (elseIfConditionTokens.Count == 0)
                     throw Error(elseIfLine, "'elseif' needs a condition.");
@@ -379,15 +381,23 @@ namespace NovelForge.Runtime
             }
 
             var elseBody = new List<Statement>();
+            SourceRef elseSource = default;
             if (index < _lines.Count && IsKeyword(_lines[index], "else"))
             {
+                elseSource = SourceOf(_lines[index]);
                 index++;
                 elseBody = ParseBlock(ref index, context, ElseBlockStops);
             }
 
+            SourceRef endSource = index < _lines.Count ? SourceOf(_lines[index]) : default;
             ExpectKeyword(ref index, "endif", line, "if");
             index++;
-            return Located(new IfStatement(condition, then, elseIfs, elseBody), line);
+            return Located(new IfStatement(condition, then, elseIfs, elseBody)
+            {
+                ElseIfSources = elseIfSources,
+                ElseSource = elseSource,
+                EndSource = endSource,
+            }, line);
         }
 
         private Statement ParseWhile(ref int index, BlockContext context)
@@ -400,9 +410,10 @@ namespace NovelForge.Runtime
 
             index++;
             List<Statement> body = ParseBlock(ref index, context, WhileBlockStops);
+            SourceRef endSource = index < _lines.Count ? SourceOf(_lines[index]) : default;
             ExpectKeyword(ref index, "endwhile", line, "while");
             index++;
-            return Located(new WhileStatement(condition, body), line);
+            return Located(new WhileStatement(condition, body) { EndSource = endSource }, line);
         }
 
         private Statement ParseFor(ref int index, BlockContext context)
@@ -417,9 +428,10 @@ namespace NovelForge.Runtime
 
             index++;
             List<Statement> body = ParseBlock(ref index, context, ForBlockStops);
+            SourceRef endSource = index < _lines.Count ? SourceOf(_lines[index]) : default;
             ExpectKeyword(ref index, "endfor", line, "for");
             index++;
-            return Located(new ForStatement(variable, iterable, body), line);
+            return Located(new ForStatement(variable, iterable, body) { EndSource = endSource }, line);
         }
 
         private Statement ParseReturn(Line line, ref int index, BlockContext context)
@@ -513,7 +525,7 @@ namespace NovelForge.Runtime
             if (target != tokens.Count)
                 throw Error(line, $"Unexpected '{tokens[target].Text}' after the choice option target.");
 
-            return new ChoiceOptionStatement(text, lineId, condition, targetLabel);
+            return new ChoiceOptionStatement(text, lineId, condition, targetLabel) { Source = SourceOf(line) };
         }
 
         private void ParseFunction(ref int index)
@@ -706,6 +718,7 @@ namespace NovelForge.Runtime
         {
             var parts = new List<object>();
             var literal = new StringBuilder();
+            var source = new StringBuilder();
             Token previous = default;
             bool hasPrevious = false;
 
@@ -714,7 +727,10 @@ namespace NovelForge.Runtime
                 Token token = tokens[i];
 
                 if (hasPrevious && token.Kind != TokenKind.InterpolationEnd)
+                {
                     AppendGap(literal, token, previous);
+                    AppendGap(source, token, previous);
+                }
 
                 if (token.Kind == TokenKind.InterpolationStart)
                 {
@@ -725,6 +741,7 @@ namespace NovelForge.Runtime
                     if (expressionTokens.Count == 0)
                         throw Error(line, "Empty '{}' interpolation.");
                     parts.Add(ParseExpression(expressionTokens, line));
+                    source.Append('{').Append(RawText(tokens, i + 1, end)).Append('}');
 
                     previous = tokens[end];
                     hasPrevious = true;
@@ -732,14 +749,33 @@ namespace NovelForge.Runtime
                     continue;
                 }
 
-                literal.Append(UnescapeToken(token));
+                string text = UnescapeToken(token);
+                literal.Append(text);
+                source.Append(text);
                 previous = token;
                 hasPrevious = true;
             }
 
             FlushLiteral(parts, literal);
             TrimTemplate(parts);
-            return new TextTemplate(parts);
+            return new TextTemplate(parts, source.ToString().Trim());
+        }
+
+        // The source text of the tokens in [start, end): raw token slices with their spacing.
+        private static string RawText(List<Token> tokens, int start, int end)
+        {
+            var text = new StringBuilder();
+            for (int i = start; i < end; i++)
+            {
+                if (i > start)
+                {
+                    int gap = tokens[i].Column - (tokens[i - 1].Column + tokens[i - 1].Text.Length);
+                    if (gap > 0)
+                        text.Append(' ', gap);
+                }
+                text.Append(tokens[i].Text);
+            }
+            return text.ToString();
         }
 
         private int FindInterpolationEnd(List<Token> tokens, int start, Line line)
@@ -850,6 +886,7 @@ namespace NovelForge.Runtime
 
             var parts = new List<object>();
             var literal = new StringBuilder();
+            var source = new StringBuilder();
             int i = 1;
 
             while (i < end)
@@ -858,7 +895,9 @@ namespace NovelForge.Runtime
 
                 if (c == '\\' && i + 1 < end)
                 {
+                    int before = literal.Length;
                     AppendStringEscape(literal, quoted, ref i);
+                    source.Append(literal.ToString(before, literal.Length - before));
                     continue;
                 }
 
@@ -872,16 +911,18 @@ namespace NovelForge.Runtime
                         throw Error(line, "Empty '{}' interpolation.");
 
                     parts.Add(ParseInterpolatedExpression(inner, line));
+                    source.Append('{').Append(inner).Append('}');
                     i = close + 1;
                     continue;
                 }
 
                 literal.Append(c);
+                source.Append(c);
                 i++;
             }
 
             FlushLiteral(parts, literal);
-            return new TextTemplate(parts);
+            return new TextTemplate(parts, source.ToString());
         }
 
         private IExpression ParseInterpolatedExpression(string inner, Line line)

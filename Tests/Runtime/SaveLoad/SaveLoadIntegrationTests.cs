@@ -14,7 +14,7 @@ label start
   gosub greet
   set score += 1
   Alice: Conversation continues.
-  return
+  end done
 
 label greet
   Alice: Hello!
@@ -30,7 +30,6 @@ label greet
             var baselineScript = new ScriptCompiler().Compile(Source);
             var baselineContext = new StoryContext { Dialogue = baselineDialogue };
             var baselineController = new PlaybackController(baselineScript, baselineContext);
-            LogAssert.Expect(LogType.Error, "NovelForge: 'return' with an empty call stack — ending playback.");
             CoroutineTestUtil.RunToCompletion(baselineController.RunAll());
 
             // First half: a fresh compile of the same script (a real load would also
@@ -63,7 +62,6 @@ label greet
             var secondHalfController = new PlaybackController(interruptedScript, secondHalfContext);
             secondHalfController.RestoreSnapshot(snapshot);
 
-            LogAssert.Expect(LogType.Error, "NovelForge: 'return' with an empty call stack — ending playback.");
             CoroutineTestUtil.RunToCompletion(secondHalfController.RunAll());
 
             var combinedDialogue = new List<string>(firstHalfDialogue.Calls.ConvertAll(c => c.text));

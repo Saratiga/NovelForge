@@ -82,7 +82,7 @@ namespace NovelForge.Editor
                             labels.Add(target);
                         continue;
                     }
-                    Match option = DslGrammar.ChoiceOptionLine.Match(trimmed);
+                    Match option = DslLinePatterns.ChoiceOptionLine.Match(trimmed);
                     if (option.Success && seen.Add(option.Groups[3].Value))
                         labels.Add(option.Groups[3].Value);
                 }
@@ -282,7 +282,7 @@ namespace NovelForge.Editor
         {
             options = new List<ChoiceOption>();
             choiceKeywordIndex = -1;
-            if (lastContentIndex < 0 || !DslGrammar.ChoiceOptionLine.IsMatch(lines[lastContentIndex].Trim()))
+            if (lastContentIndex < 0 || !DslLinePatterns.ChoiceOptionLine.IsMatch(lines[lastContentIndex].Trim()))
                 return false;
 
             for (int i = lastContentIndex; i >= start; i--)
@@ -295,7 +295,7 @@ namespace NovelForge.Editor
                     choiceKeywordIndex = i;
                     return true;
                 }
-                Match match = DslGrammar.ChoiceOptionLine.Match(trimmed);
+                Match match = DslLinePatterns.ChoiceOptionLine.Match(trimmed);
                 if (!match.Success)
                     return false;
                 string explicitId = match.Groups[2].Success ? match.Groups[2].Value : null;

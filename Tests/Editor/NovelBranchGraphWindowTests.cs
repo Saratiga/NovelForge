@@ -56,7 +56,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void ClosingTheWindow_WritesLayoutAsJsonSidecar_NotAMetaFile()
         {
-            OpenOn("label start\nAlice: hi\nreturn\n");
+            OpenOn("label start\nAlice: hi\nend done\n");
 
             Object.DestroyImmediate(_window);
             _window = null;
@@ -71,7 +71,7 @@ namespace NovelForge.Editor.Tests
             Directory.CreateDirectory(Path.Combine(Application.dataPath, "Temp_NovelBranchGraphWindowTests"));
             File.WriteAllText(SidecarPath("graph.nfgraph.meta"), "{\"nodes\":[{\"label\":\"start\",\"x\":123.0,\"y\":45.0}]}");
 
-            OpenOn("label start\nAlice: hi\nreturn\n");
+            OpenOn("label start\nAlice: hi\nend done\n");
 
             Assert.IsFalse(File.Exists(SidecarPath("graph.nfgraph.meta")));
             Assert.IsTrue(File.Exists(SidecarPath("graph.nfgraph.json")));
@@ -81,7 +81,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void BodyFieldLosesFocusUnchanged_DoesNotRebuildOrDirty()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
             int rebuilds = window.RebuildCountForTesting;
 
             window.OnBodyFieldChanged(0, window.Document.Nodes[0].Body);
@@ -105,7 +105,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void BodyFieldChanged_RebuildsAndMarksDirty()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
             int rebuilds = window.RebuildCountForTesting;
 
             window.OnBodyFieldChanged(0, "Alice: hello");
@@ -117,7 +117,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void DeleteNode_Confirmed_RemovesTheNode()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
             window.ConfirmNodeDeletion = _ => true;
 
             window.RequestDeleteNode(0);
@@ -128,7 +128,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void DeleteNode_Cancelled_KeepsTheNode()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
             window.ConfirmNodeDeletion = _ => false;
 
             window.RequestDeleteNode(0);
@@ -140,19 +140,19 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void Edit_ThenUndo_RestoresThePreviousTextAndDocument()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\njump end\nlabel end\nend done\n");
 
             window.OnBodyFieldChanged(0, "Alice: hello");
             Assert.IsTrue(window.Undo());
 
-            Assert.AreEqual("label start\nAlice: hi\nreturn\n", window.TextForTesting);
+            Assert.AreEqual("label start\nAlice: hi\njump end\nlabel end\nend done\n", window.TextForTesting);
             Assert.AreEqual("hi", DialogueLine(window, 0));
         }
 
         [Test]
         public void Undo_ThenRedo_ReappliesTheEdit()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
 
             window.OnBodyFieldChanged(0, "Alice: hello");
             window.Undo();
@@ -164,7 +164,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void NewEdit_ClearsTheRedoStack()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
 
             window.OnBodyFieldChanged(0, "Alice: hello");
             window.Undo();
@@ -175,7 +175,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void Undo_WithEmptyHistory_ReturnsFalse()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
 
             Assert.IsFalse(window.Undo());
         }
@@ -183,7 +183,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void Undo_AfterSave_KnowsTheTextStillDiffersFromDisk()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
 
             window.OnBodyFieldChanged(0, "Alice: hello");
             window.SaveForTesting();
@@ -196,10 +196,10 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void Load_AnotherFile_StartsAFreshHistory()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\njump end\nlabel end\nend done\n");
             window.OnBodyFieldChanged(0, "Alice: hello");
             string otherPath = $"{TestFolder}/other.nfscript";
-            File.WriteAllText(otherPath, "label other\nBob: yo\nreturn\n");
+            File.WriteAllText(otherPath, "label other\nBob: yo\njump end\nlabel end\nend done\n");
 
             window.Load(otherPath);
 
@@ -211,7 +211,7 @@ namespace NovelForge.Editor.Tests
         [Test]
         public void Rebuild_KeepsTheViewTransform()
         {
-            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nreturn\n");
+            NovelBranchGraphWindow window = OpenOn("label start\nAlice: hi\nend done\n");
             window.GraphViewForTesting.UpdateViewTransform(new Vector3(120f, 80f, 0f), new Vector3(1.5f, 1.5f, 1.5f));
 
             window.OnBodyFieldChanged(0, "Alice: hello");

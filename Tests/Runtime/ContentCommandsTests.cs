@@ -11,7 +11,7 @@ namespace NovelForge.Runtime.Tests
         {
             var dialogue = new RecordingDialoguePresenter();
             var context = new StoryContext { Dialogue = dialogue };
-            var command = new SayLineCommand("Alice", "Привет!", "happy", "left", "line_1");
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", "left", "line_1");
 
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));
 
@@ -22,7 +22,7 @@ namespace NovelForge.Runtime.Tests
         [Test]
         public void SayLine_ExposesCharacterIdAndEmotionAsProperties()
         {
-            var command = new SayLineCommand("Alice", "Привет!", "happy", "left", "line_1");
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", "left", "line_1");
 
             Assert.AreEqual("Alice", command.CharacterId);
             Assert.AreEqual("happy", command.Emotion);
@@ -150,7 +150,7 @@ namespace NovelForge.Runtime.Tests
         public void SayLine_NullDialoguePresenter_LogsErrorAndDoesNotThrow()
         {
             var context = new StoryContext();
-            var command = new SayLineCommand("Alice", "Привет!", "happy", "left", "line_1");
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", "left", "line_1");
 
             LogAssert.Expect(LogType.Error, "NovelForge: no IDialoguePresenter wired — skipping dialogue line.");
             Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer())));
@@ -212,7 +212,7 @@ namespace NovelForge.Runtime.Tests
             var dialogue = new RecordingDialoguePresenter();
             var localization = LocalizationTable.FromJson("{\"greet_1\": \"Привет!\"}");
             var context = new StoryContext { Dialogue = dialogue, Localization = localization };
-            var command = new SayLineCommand("Alice", "Hello!", "happy", "left", "greet_1");
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Hello!"), "happy", "left", "greet_1");
 
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));
 
@@ -225,7 +225,7 @@ namespace NovelForge.Runtime.Tests
             var dialogue = new RecordingDialoguePresenter();
             var localization = LocalizationTable.FromJson("{}");
             var context = new StoryContext { Dialogue = dialogue, Localization = localization };
-            var command = new SayLineCommand("Alice", "Hello!", "happy", "left", "greet_1");
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Hello!"), "happy", "left", "greet_1");
 
             LogAssert.Expect(LogType.Warning, "NovelForge: no translation for 'greet_1' — falling back to source text.");
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));

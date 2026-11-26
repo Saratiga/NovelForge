@@ -70,10 +70,10 @@ namespace NovelForge.Editor
 
         private static string TextOf(string line)
         {
-            var narration = DslGrammar.NarrationLine.Match(line);
+            var narration = DslLinePatterns.NarrationLine.Match(line);
             if (narration.Success)
                 return NovelForge.Runtime.ScriptCompiler.ParseNarrationRest(narration.Groups[1].Value).text;
-            var dialogue = DslGrammar.DialogueLine.Match(line);
+            var dialogue = DslLinePatterns.DialogueLine.Match(line);
             return dialogue.Success ? NovelForge.Runtime.ScriptCompiler.ParseDialogueRest(dialogue.Groups[2].Value).text : null;
         }
 

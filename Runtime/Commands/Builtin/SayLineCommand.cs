@@ -1,20 +1,23 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
 namespace NovelForge.Runtime
 {
+    // A dialogue or narration line. The text is a template (literal parts plus '{expr}'
+    // interpolations) resolved at presentation time; LineId stays the localization key.
     public class SayLineCommand : Command
     {
         private readonly string _characterId;
-        private readonly string _text;
+        private readonly TextTemplate _template;
         private readonly string _emotion;
         private readonly string _position;
         private readonly string _lineId;
 
-        public SayLineCommand(string characterId, string text, string emotion, string position, string lineId)
+        public SayLineCommand(string characterId, TextTemplate template, string emotion, string position, string lineId)
         {
             _characterId = characterId;
-            _text = text;
+            _template = template ?? throw new ArgumentNullException(nameof(template));
             _emotion = emotion;
             _position = position;
             _lineId = lineId;
@@ -23,7 +26,7 @@ namespace NovelForge.Runtime
         public string CharacterId => _characterId;
         public string Emotion => _emotion;
         internal string LineId => _lineId;
-        internal string SourceText => _text;
+        internal string SourceText => _template.SourceText;
 
         public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
         {
@@ -34,7 +37,18 @@ namespace NovelForge.Runtime
                 Debug.LogError("NovelForge: no IDialoguePresenter wired — skipping dialogue line.");
                 yield break;
             }
-            string text = ResolveText(context);
+
+            string text;
+            try
+            {
+                text = ResolveText(context);
+            }
+            catch (EvaluationException e)
+            {
+                ReportRuntimeError(pointer, e);
+                yield break;
+            }
+
             bool alreadyRead = context.Reading?.IsLineRead(_lineId) ?? false;
             yield return context.Dialogue.ShowLine(_characterId, text, _emotion, _position, alreadyRead);
             // Recorded once the player moves on: a save points at the line on screen, which plays again after a
@@ -48,12 +62,13 @@ namespace NovelForge.Runtime
 
         private string ResolveText(StoryContext context)
         {
-            if (context.Localization == null)
-                return _text;
-            if (context.Localization.TryGetText(_lineId, out string translated))
-                return translated;
-            context.Localization.WarnMissingOnce(_lineId);
-            return _text;
+            if (context.Localization != null)
+            {
+                if (context.Localization.TryGetText(_lineId, out string translated))
+                    return translated;
+                context.Localization.WarnMissingOnce(_lineId);
+            }
+            return _template.Resolve(ContextOf(context));
         }
     }
 }

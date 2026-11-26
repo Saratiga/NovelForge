@@ -6,7 +6,7 @@ namespace NovelForge.Runtime.Tests
 {
     public class SaveLoadHistoryTests
     {
-        private const string Source = "label start\nreturn\n";
+        private const string Source = "label start\nend done\n";
 
         private string _directory;
         private JsonSaveStorage _storage;

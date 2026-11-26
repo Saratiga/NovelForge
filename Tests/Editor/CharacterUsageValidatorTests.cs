@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using NovelForge.Runtime;
+using NovelForge.Runtime.Tests;
 using UnityEditor;
 using UnityEngine;
 
@@ -45,7 +46,7 @@ namespace NovelForge.Editor.Tests
         public void Validate_EmotionUsedAndDefined_AppearsInNeitherList()
         {
             var character = CreateCharacter("alice", ("happy", CreateSprite()));
-            var script = CreateScript(new SayLineCommand("alice", "Hi!", "happy", null, "id1"));
+            var script = CreateScript(new SayLineCommand("alice", TestTemplates.Literal("Hi!"), "happy", null, "id1"));
 
             var result = CharacterUsageValidator.Validate(character, new[] { script });
 
@@ -57,7 +58,7 @@ namespace NovelForge.Editor.Tests
         public void Validate_EmotionUsedWithoutMatchingPose_AppearsInUsedButNotDefined()
         {
             var character = CreateCharacter("alice");
-            var script = CreateScript(new SayLineCommand("alice", "Hi!", "sad", null, "id1"));
+            var script = CreateScript(new SayLineCommand("alice", TestTemplates.Literal("Hi!"), "sad", null, "id1"));
 
             var result = CharacterUsageValidator.Validate(character, new[] { script });
 
@@ -69,7 +70,7 @@ namespace NovelForge.Editor.Tests
         public void Validate_PoseDefinedButNeverUsed_AppearsInDefinedButUnused()
         {
             var character = CreateCharacter("alice", ("happy", CreateSprite()));
-            var script = CreateScript(new SayLineCommand("alice", "Hi!", null, null, "id1"));
+            var script = CreateScript(new SayLineCommand("alice", TestTemplates.Literal("Hi!"), null, null, "id1"));
 
             var result = CharacterUsageValidator.Validate(character, new[] { script });
 
@@ -81,7 +82,7 @@ namespace NovelForge.Editor.Tests
         public void Validate_DialogueLinesBelongToAnotherCharacter_AreIgnored()
         {
             var character = CreateCharacter("alice", ("happy", CreateSprite()), ("sad", CreateSprite()));
-            var script = CreateScript(new SayLineCommand("bob", "Hi!", "happy", null, "id1"));
+            var script = CreateScript(new SayLineCommand("bob", TestTemplates.Literal("Hi!"), "happy", null, "id1"));
 
             var result = CharacterUsageValidator.Validate(character, new[] { script });
 
@@ -93,7 +94,7 @@ namespace NovelForge.Editor.Tests
         public void Validate_PoseWithUnsetSprite_TreatsUsedEmotionAsNotDefined_ButNotAlsoUnused()
         {
             var character = CreateCharacter("alice", ("happy", null));
-            var script = CreateScript(new SayLineCommand("alice", "Hi!", "happy", null, "id1"));
+            var script = CreateScript(new SayLineCommand("alice", TestTemplates.Literal("Hi!"), "happy", null, "id1"));
 
             var result = CharacterUsageValidator.Validate(character, new[] { script });
 

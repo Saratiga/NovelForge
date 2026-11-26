@@ -15,8 +15,8 @@ namespace NovelForge.Editor
         {
             var lines = Lines(source).ToList();
             var issues = new List<ScriptIssue>();
-            issues.AddRange(Unpaired(lines, DslGrammar.IfLine, DslGrammar.SetLine, ScriptIssueKind.ReadNeverSet, "is read but never set"));
-            issues.AddRange(Unpaired(lines, DslGrammar.SetLine, DslGrammar.IfLine, ScriptIssueKind.SetNeverRead, "is set but never read"));
+            issues.AddRange(Unpaired(lines, DslLinePatterns.IfLine, DslLinePatterns.SetLine, ScriptIssueKind.ReadNeverSet, "is read but never set"));
+            issues.AddRange(Unpaired(lines, DslLinePatterns.SetLine, DslLinePatterns.IfLine, ScriptIssueKind.SetNeverRead, "is set but never read"));
             foreach (var (number, text) in lines)
             {
                 CheckLength(number, text, maxLineLength, maxChoiceLength, issues);
@@ -39,9 +39,9 @@ namespace NovelForge.Editor
         private static void CheckLength(int number, string text, int maxLine, int maxChoice, List<ScriptIssue> issues)
         {
             string shown = null;
-            Match narration = DslGrammar.NarrationLine.Match(text);
-            Match dialogue = DslGrammar.DialogueLine.Match(text);
-            Match option = DslGrammar.ChoiceOptionLine.Match(text);
+            Match narration = DslLinePatterns.NarrationLine.Match(text);
+            Match dialogue = DslLinePatterns.DialogueLine.Match(text);
+            Match option = DslLinePatterns.ChoiceOptionLine.Match(text);
             if (narration.Success)
                 shown = ScriptCompiler.ParseNarrationRest(narration.Groups[1].Value).text;
             else if (dialogue.Success)
@@ -79,7 +79,7 @@ namespace NovelForge.Editor
             if (found != null || characters == null)
                 return;
 
-            Match dialogue = DslGrammar.DialogueLine.Match(text);
+            Match dialogue = DslLinePatterns.DialogueLine.Match(text);
             if (!dialogue.Success)
                 return;
             string characterId = dialogue.Groups[1].Value;

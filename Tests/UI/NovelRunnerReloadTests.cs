@@ -159,7 +159,7 @@ namespace NovelForge.UI.Tests
         {
             var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
             asset.name = "story";
-            asset.Source = "label top\n> a\nend x\nlabel sub\n> first\nreturn\n";
+            asset.Source = "label top\n> a\ngosub sub\nend x\nlabel sub\n> first\nreturn\n";
             _runner.Prepare(asset);
             NovelScript script = _runner.Playback.Script;
             _runner.Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = script.Labels["sub"], CallStack = new[] { script.Labels["top"] } });
@@ -167,7 +167,7 @@ namespace NovelForge.UI.Tests
             PlaybackController before = _runner.Playback;
 
             LogAssert.Expect(LogType.Error, new Regex("^NovelForge: .*top"));
-            StoryReloadResult result = _runner.Reload("label sub\n> first\nreturn\n");
+            StoryReloadResult result = _runner.Reload("label gone\ngosub sub\nlabel sub\n> first\nreturn\n");
 
             Assert.AreEqual(StoryReloadStatus.PositionLost, result.Status);
             Assert.AreSame(before, _runner.Playback);

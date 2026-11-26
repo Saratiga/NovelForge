@@ -30,7 +30,7 @@ label start
   gosub greet
   set score += 1
   Alice: Conversation continues.
-  return
+  end done
 
 label greet
   Alice: Hello!
@@ -92,7 +92,6 @@ label greet
                 CallStack = callStack,
             });
 
-            LogAssert.Expect(LogType.Error, "NovelForge: 'return' with an empty call stack — ending playback.");
             CoroutineTestUtil.RunToCompletion(secondHalfController.RunAll());
 
             CollectionAssert.AreEqual(new[] { "Hello!" }, firstHalfDialogue.Calls.ConvertAll(c => c.text));

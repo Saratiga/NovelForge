@@ -20,7 +20,7 @@ namespace NovelForge.Runtime.Tests
                 Directory.Delete(_directory, recursive: true);
         }
 
-        private const string Source = "label start\nreturn\n";
+        private const string Source = "label start\nend done\n";
 
         [Test]
         public void SaveTo_ThenLoadInto_OnFreshContext_RestoresVariables()

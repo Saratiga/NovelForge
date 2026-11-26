@@ -150,9 +150,9 @@ namespace NovelForge.Runtime.Tests
                 "  \"Yes\" @yes_opt -> yes_label\n" +
                 "  \"No\" -> no_label\n" +
                 "label yes_label\n" +
-                "return\n" +
+                "end yes\n" +
                 "label no_label\n" +
-                "return\n";
+                "end no\n";
             var script = new ScriptCompiler().Compile(source);
             var choices = new RecordingChoicePresenter { NextSelection = 0 };
             var localization = LocalizationTable.FromJson("{\"yes_opt\": \"Да\", \"pick_2\": \"Нет\"}");

@@ -103,11 +103,11 @@ label no
         }
 
         [Test]
-        public void ReturnWithEmptyStack_IsADeadEnd_WithoutConsoleError()
+        public void StoryFinishesWithoutEnd_IsADeadEnd_WithoutConsoleError()
         {
-            var result = StoryWalker.Explore(Compile("label start\n> Раз.\nreturn\n"));
+            var result = StoryWalker.Explore(Compile("label start\n> Раз.\n"));
 
-            Assert.That(Of(result, ScriptIssueKind.DeadEnd).Single().Line, Is.EqualTo(3));
+            Assert.That(Of(result, ScriptIssueKind.DeadEnd).Single().Line, Is.EqualTo(2));
             LogAssert.NoUnexpectedReceived();
         }
 
@@ -129,8 +129,9 @@ jump a"));
         {
             var watch = Stopwatch.StartNew();
             var result = StoryWalker.Explore(Compile(
-@"label hub
-set n += 1
+@"set n = 0
+label hub
+set n = n + 1
 choice
 ""Ещё раз"" -> hub
 ""Уйти"" -> leave
@@ -145,7 +146,7 @@ end leave"), maxStates: 200);
         [Test]
         public void StatesWithSameTextButDifferentTypesAreNotMerged()
         {
-            // Option 0 sets an int, option 1 a string with the same text; only the string fails "x == true".
+            // Option 0 sets a number, option 1 a string; only the number can be ordered against 0.
             var result = StoryWalker.Explore(Compile(
 @"label start
 choice
@@ -164,12 +165,12 @@ choice
 ""Дальше"" -> check
 
 label check
-if x == true
+if x > 0
     end ok
 endif
 end ok"));
             ScriptIssue deadEnd = Of(result, ScriptIssueKind.DeadEnd).Single();
-            Assert.That(deadEnd.Message, Does.Contain("exception"));
+            Assert.That(deadEnd.Message, Does.Contain("without 'end'"));
             Assert.That(deadEnd.Line, Is.EqualTo(18));
         }
 
@@ -184,7 +185,7 @@ choice
 
 label broken
 set x = ""abc""
-if x == true
+if x > 1
     end never
 endif
 end never
@@ -199,7 +200,7 @@ end fine"));
         public void LoggingIsRestored()
         {
             StoryWalker.Explore(Compile("label start\nset x = \"abc\"\nif x == true\nend a\nendif\nend b\n"));
-            StoryWalker.RandomRuns(Compile("label start\nreturn\n"), 2, 1);
+            StoryWalker.RandomRuns(Compile("label start\nend done\n"), 2, 1);
 
             Assert.That(Debug.unityLogger.logEnabled, Is.True);
         }

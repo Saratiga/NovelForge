@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace NovelForge.Runtime
@@ -101,6 +102,12 @@ namespace NovelForge.Runtime
             ElseIfs = elseIfs;
             ElseBody = elseBody;
         }
+
+        // Source locations of the block keywords, filled in by the parser so the compiler can give
+        // the jumps it synthesises a faithful source line (for LineOf and SegmentHash).
+        public IReadOnlyList<SourceRef> ElseIfSources = Array.Empty<SourceRef>();
+        public SourceRef ElseSource;
+        public SourceRef EndSource;
     }
 
     public sealed class WhileStatement : Statement
@@ -113,6 +120,8 @@ namespace NovelForge.Runtime
             Condition = condition;
             Body = body;
         }
+
+        public SourceRef EndSource;
     }
 
     public sealed class ForStatement : Statement
@@ -127,6 +136,8 @@ namespace NovelForge.Runtime
             Iterable = iterable;
             Body = body;
         }
+
+        public SourceRef EndSource;
     }
 
     public sealed class BreakStatement : Statement
@@ -176,6 +187,9 @@ namespace NovelForge.Runtime
             Condition = condition;
             TargetLabel = targetLabel;
         }
+
+        // The option's own source line (the compiler reports it as its localization-id line).
+        public SourceRef Source;
     }
 
     public sealed class LocalStatement : Statement

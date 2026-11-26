@@ -10,7 +10,19 @@ namespace NovelForge.Runtime
     {
         public IReadOnlyList<object> Parts { get; }
 
-        public TextTemplate(IReadOnlyList<object> parts) => Parts = parts;
+        // The template as it was written: literals plus '{...}' placeholders. Translation tools key
+        // on this text, so a translator can move an interpolated value around.
+        public string SourceText { get; }
+
+        public TextTemplate(IReadOnlyList<object> parts) : this(parts, LiteralText(parts))
+        {
+        }
+
+        public TextTemplate(IReadOnlyList<object> parts, string sourceText)
+        {
+            Parts = parts;
+            SourceText = sourceText ?? LiteralText(parts);
+        }
 
         public string Resolve(EvalContext ctx)
         {
@@ -21,6 +33,20 @@ namespace NovelForge.Runtime
                     text.Append(literal);
                 else
                     text.Append(ValueOps.ValueToString(((IExpression)part).Evaluate(ctx)));
+            }
+            return text.ToString();
+        }
+
+        private static string LiteralText(IReadOnlyList<object> parts)
+        {
+            var text = new StringBuilder();
+            if (parts != null)
+            {
+                foreach (object part in parts)
+                {
+                    if (part is string literal)
+                        text.Append(literal);
+                }
             }
             return text.ToString();
         }

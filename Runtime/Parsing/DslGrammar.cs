@@ -10,16 +10,6 @@ namespace NovelForge.Runtime
     {
         public const string Identifier = "[A-Za-z_][A-Za-z0-9_]*";
 
-        public static readonly Regex DialogueLine = new($@"^({Identifier}):\s+(.+)$", RegexOptions.Compiled);
-
-        // "> text [@id]" — a narrator line: no speaker name, no actor sprite.
-        public static readonly Regex NarrationLine = new(@"^>(.*)$", RegexOptions.Compiled);
-        public static readonly Regex SetLine = new($@"^set\s+({Identifier})\s*(=|\+=|-=)\s*(.+)$", RegexOptions.Compiled);
-        public static readonly Regex IfLine = new($@"^if\s+({Identifier})\s*(==|!=|>=|<=|>|<)\s*(.+)$", RegexOptions.Compiled);
-
-        // Groups: 1 option text (without quotes), 2 explicit id (without '@'), 3 target label.
-        public static readonly Regex ChoiceOptionLine = new($@"^""([^""]*)""(?:\s*@({Identifier}))?\s*->\s*({Identifier})$", RegexOptions.Compiled);
-
         public static readonly Regex EmotionTag = new(@"#(\w+)", RegexOptions.Compiled);
 
         // Anchored to a whitespace-delimited token so an "@" inside a word (an email
@@ -35,7 +25,10 @@ namespace NovelForge.Runtime
 
         public static readonly IReadOnlyList<string> Keywords = Array.AsReadOnly(new[]
         {
-            "label", "jump", "gosub", "set", "if", "return", "else", "endif", "choice", "end",
+            "label", "jump", "gosub", "set", "if", "elseif", "else", "endif",
+            "while", "endwhile", "for", "endfor", "in", "break", "continue",
+            "function", "endfunction", "return", "local", "params", "choice", "include", "end",
+            "and", "or", "not", "true", "false", "null",
         });
 
         public static bool IsIdentifier(string text) => text != null && IdentifierOnly.IsMatch(text);

@@ -88,14 +88,14 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
-        public void ChoiceOptionLine_Groups()
+        public void ChoiceOption_ParsesTextIdAndTarget()
         {
-            var match = DslGrammar.ChoiceOptionLine.Match("\"Go\" @go_id -> forest");
+            var choice = (ChoiceStatement)new DslParser().Parse("choice\n\"Go\" @go_id -> forest").Statements[0];
+            ChoiceOptionStatement option = choice.Options[0];
 
-            Assert.IsTrue(match.Success);
-            Assert.AreEqual("Go", match.Groups[1].Value);
-            Assert.AreEqual("go_id", match.Groups[2].Value);
-            Assert.AreEqual("forest", match.Groups[3].Value);
+            Assert.AreEqual("Go", option.Text.SourceText);
+            Assert.AreEqual("go_id", option.LineId);
+            Assert.AreEqual("forest", option.TargetLabel);
         }
     }
 }

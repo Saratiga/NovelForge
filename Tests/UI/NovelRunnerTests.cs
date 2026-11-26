@@ -52,7 +52,7 @@ namespace NovelForge.UI.Tests
         public void Prepare_WiresAssignedPresentersIntoContext()
         {
             NovelRunner runner = CreateRunner();
-            runner.script = CreateScriptAsset("label start\nreturn\n");
+            runner.script = CreateScriptAsset("label start\nend done\n");
 
             runner.Prepare();
 
@@ -67,7 +67,7 @@ namespace NovelForge.UI.Tests
         public void Prepare_UsesAssignedTimingPresenter()
         {
             NovelRunner runner = CreateRunner();
-            runner.script = CreateScriptAsset("label start\nreturn\n");
+            runner.script = CreateScriptAsset("label start\nend done\n");
             var timing = new NovelForge.Runtime.Tests.RecordingTimingPresenter();
             runner.Timing = timing;
 
@@ -80,14 +80,11 @@ namespace NovelForge.UI.Tests
         public void RunAndNotify_ScriptRunsToCompletion_RaisesOnFinishedExactlyOnce()
         {
             NovelRunner runner = CreateRunner();
-            runner.script = CreateScriptAsset("label start\nreturn\n");
+            runner.script = CreateScriptAsset("label start\nend done\n");
             runner.Prepare();
             int finishedCount = 0;
             runner.OnFinished += () => finishedCount++;
 
-            // A top-level script ends via "return" with an empty call stack — ReturnCommand
-            // logs this at Error severity by design (see Runtime/Commands/Builtin/ReturnCommand.cs).
-            LogAssert.Expect(LogType.Error, "NovelForge: 'return' with an empty call stack — ending playback.");
             Pump(runner.RunAndNotify());
 
             Assert.IsTrue(runner.Playback.IsFinished);
@@ -175,7 +172,7 @@ namespace NovelForge.UI.Tests
         public void Prepare_HidesChoiceButtonsLeftByThePreviousRun()
         {
             NovelRunner runner = CreateRunner();
-            runner.script = CreateScriptAsset("label start\nreturn\n");
+            runner.script = CreateScriptAsset("label start\nend done\n");
             var button = new GameObject("Option").AddComponent<UnityEngine.UI.Button>();
             try
             {
@@ -196,7 +193,7 @@ namespace NovelForge.UI.Tests
         public void Prepare_ClearsWhatThePreviousRunLeftOnScreen()
         {
             NovelRunner runner = CreateRunner();
-            runner.script = CreateScriptAsset("label start\nreturn\n");
+            runner.script = CreateScriptAsset("label start\nend done\n");
             var cgSlot = new GameObject("CgSlot").AddComponent<SpriteRenderer>();
             try
             {
