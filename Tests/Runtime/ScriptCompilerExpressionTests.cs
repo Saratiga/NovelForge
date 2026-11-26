@@ -126,6 +126,54 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void For_EmitsPopScopeAfterTheLoop()
+        {
+            var script = Compile("for x in [1]\nendfor");
+
+            Assert.That(script.Commands[0], Is.InstanceOf<ForEachCommand>());
+            Assert.That(script.Commands[2], Is.InstanceOf<PopScopeCommand>());
+        }
+
+        [Test]
+        public void While_DoesNotEmitPopScope()
+        {
+            var script = Compile("while false\nendwhile");
+
+            Assert.That(script.Commands, Has.None.InstanceOf<PopScopeCommand>());
+        }
+
+        [Test]
+        public void For_LoopVariable_DoesNotLeakAfterTheLoop()
+        {
+            var context = new StoryContext { Dialogue = new RecordingDialoguePresenter() };
+            Play(Compile("for x in [1, 2]\nset y = x\nendfor"), context);
+
+            Assert.That(context.Variables.TryGet("x", out _), Is.False);
+        }
+
+        [Test]
+        public void For_LoopVariable_DoesNotClobberASameNamedGlobal()
+        {
+            var dialogue = new RecordingDialoguePresenter();
+            var context = new StoryContext { Dialogue = dialogue };
+            context.Variables.Set("x", "global");
+            Play(Compile("for x in [1, 2]\nset seen = x\nendfor\nalice: {x}"), context);
+
+            CollectionAssert.AreEqual(new[] { "global" }, DialogueTexts(dialogue));
+            Assert.That(context.Variables.TryGet("x", out object value), Is.True);
+            Assert.That(value, Is.EqualTo("global"));
+        }
+
+        [Test]
+        public void For_Break_AlsoRemovesTheLoopVariable()
+        {
+            var context = new StoryContext { Dialogue = new RecordingDialoguePresenter() };
+            Play(Compile("for x in [1, 2, 3]\nbreak\nendfor"), context);
+
+            Assert.That(context.Variables.TryGet("x", out _), Is.False);
+        }
+
+        [Test]
         public void Interpolation_RunsAtRuntime()
         {
             var dialogue = new RecordingDialoguePresenter();

@@ -14,6 +14,11 @@ namespace NovelForge.Runtime
         private readonly string _position;
         private readonly string _lineId;
 
+        // The localized text is itself a template (spec §3.7): a translation may move or add
+        // '{expr}' placeholders, so it is parsed on first use and cached while it stays the same.
+        private TextTemplate _translatedTemplate;
+        private string _translatedText;
+
         public SayLineCommand(string characterId, TextTemplate template, string emotion, string position, string lineId)
         {
             _characterId = characterId;
@@ -43,9 +48,9 @@ namespace NovelForge.Runtime
             {
                 text = ResolveText(context);
             }
-            catch (EvaluationException e)
+            catch (Exception e) when (e is EvaluationException || e is ParseException)
             {
-                ReportRuntimeError(pointer, e);
+                ReportRuntimeError(pointer, e.Message);
                 yield break;
             }
 
@@ -65,10 +70,21 @@ namespace NovelForge.Runtime
             if (context.Localization != null)
             {
                 if (context.Localization.TryGetText(_lineId, out string translated))
-                    return translated;
+                    return TranslationTemplate(translated).Resolve(ContextOf(context));
                 context.Localization.WarnMissingOnce(_lineId);
             }
             return _template.Resolve(ContextOf(context));
+        }
+
+        private TextTemplate TranslationTemplate(string translated)
+        {
+            if (_translatedTemplate == null ||
+                !string.Equals(_translatedText, translated, StringComparison.Ordinal))
+            {
+                _translatedTemplate = TextTemplate.Parse(translated);
+                _translatedText = translated;
+            }
+            return _translatedTemplate;
         }
     }
 }

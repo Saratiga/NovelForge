@@ -18,9 +18,14 @@ namespace NovelForge.Runtime
 
         // A runtime evaluation error never escapes playback: it is logged with the command's source line
         // and finishes the run, as spec §4.1/§7 require.
-        protected void ReportRuntimeError(IStoryPointer pointer, EvaluationException error)
+        protected void ReportRuntimeError(IStoryPointer pointer, EvaluationException error) =>
+            ReportRuntimeError(pointer, error.Message);
+
+        // Same policy for a runtime error that is not an EvaluationException (for example a
+        // translation whose '{...}' placeholder does not parse).
+        protected void ReportRuntimeError(IStoryPointer pointer, string message)
         {
-            Debug.LogError($"NovelForge: runtime error at line {Source.Line}: {error.Message}");
+            Debug.LogError($"NovelForge: runtime error at line {Source.Line}: {message}");
             pointer.Current = NovelScript.FinishedOffset;
         }
     }

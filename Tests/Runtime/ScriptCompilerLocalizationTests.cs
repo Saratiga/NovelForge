@@ -100,6 +100,47 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void DialogueLine_TranslationWithPlaceholder_InterpolatesTheTranslatedText()
+        {
+            var script = new ScriptCompiler().Compile("Alice: Hi {name}! @greet\n");
+            var dialogue = new RecordingDialoguePresenter();
+            // The translation moves {name} to the front; a literal '{name}' would be a bug.
+            var context = new StoryContext
+            {
+                Dialogue = dialogue,
+                Localization = LocalizationTable.FromJson("{\"greet\": \"{name}, привет!\"}"),
+            };
+            context.Variables.Set("name", "Боб");
+
+            CoroutineTestUtil.RunToCompletion(script.Commands[0].Execute(context, new StoryPointer()));
+
+            Assert.AreEqual("Боб, привет!", dialogue.Calls[0].text);
+        }
+
+        [Test]
+        public void ChoiceOption_TranslationWithPlaceholder_InterpolatesTheTranslatedText()
+        {
+            const string source =
+                "label pick\n" +
+                "choice\n" +
+                "  \"Take {count}\" @take -> done\n" +
+                "label done\n" +
+                "  end e\n";
+            var script = new ScriptCompiler().Compile(source);
+            var choices = new RecordingChoicePresenter { NextSelection = 0 };
+            var context = new StoryContext
+            {
+                Choices = choices,
+                Localization = LocalizationTable.FromJson("{\"take\": \"Взять {count + 1}\"}"),
+            };
+            context.Variables.Set("count", 2.0);
+
+            CoroutineTestUtil.RunToCompletion(script.Commands[0].Execute(context, new StoryPointer()));
+
+            CollectionAssert.AreEqual(new[] { "Взять 3" }, choices.Calls[0]);
+        }
+
+        [Test]
         public void DialogueLine_WithoutIdTag_GeneratesLabelAndOrdinalId()
         {
             var script = new ScriptCompiler().Compile("label greet\nAlice: Hello!\n");

@@ -16,6 +16,10 @@ namespace NovelForge.Runtime
         private readonly IReadOnlyList<string> _optionTexts;
         private readonly int[] _targetIndices;
 
+        // Localized option texts are templates too (spec §3.7), parsed on first use and cached.
+        private readonly TextTemplate[] _translatedTemplates;
+        private readonly string[] _translatedTexts;
+
         public ChoiceCommand(IReadOnlyList<TextTemplate> texts, IReadOnlyList<string> optionIds,
             IReadOnlyList<IExpression> conditions, int optionCount)
         {
@@ -29,6 +33,8 @@ namespace NovelForge.Runtime
             _optionTexts = sourceTexts;
 
             _targetIndices = new int[optionCount];
+            _translatedTemplates = new TextTemplate[_texts.Count];
+            _translatedTexts = new string[_texts.Count];
         }
 
         internal IReadOnlyList<string> OptionIds => _optionIds;
@@ -79,9 +85,9 @@ namespace NovelForge.Runtime
             {
                 texts = ResolveTexts(context, ctx, visible);
             }
-            catch (EvaluationException e)
+            catch (Exception e) when (e is EvaluationException || e is ParseException)
             {
-                ReportRuntimeError(pointer, e);
+                ReportRuntimeError(pointer, e.Message);
                 yield break;
             }
 
@@ -119,7 +125,7 @@ namespace NovelForge.Runtime
                 {
                     if (context.Localization.TryGetText(_optionIds[optionIndex], out string translated))
                     {
-                        resolved[i] = translated;
+                        resolved[i] = TranslationTemplate(optionIndex, translated).Resolve(ctx);
                         continue;
                     }
                     context.Localization.WarnMissingOnce(_optionIds[optionIndex]);
@@ -127,6 +133,17 @@ namespace NovelForge.Runtime
                 resolved[i] = _texts[optionIndex].Resolve(ctx);
             }
             return resolved;
+        }
+
+        private TextTemplate TranslationTemplate(int optionIndex, string translated)
+        {
+            if (_translatedTemplates[optionIndex] == null ||
+                !string.Equals(_translatedTexts[optionIndex], translated, StringComparison.Ordinal))
+            {
+                _translatedTemplates[optionIndex] = TextTemplate.Parse(translated);
+                _translatedTexts[optionIndex] = translated;
+            }
+            return _translatedTemplates[optionIndex];
         }
     }
 }

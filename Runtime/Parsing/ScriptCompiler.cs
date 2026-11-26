@@ -339,9 +339,15 @@ namespace NovelForge.Runtime
                 LowerBlock(statement.Body);
                 _loops.Pop();
 
-                Emit(new JumpCommand(head), EndSource(statement.EndSource, statement.Source));
+                SourceRef endSource = EndSource(statement.EndSource, statement.Source);
+                Emit(new JumpCommand(head), endSource);
+
+                // The loop variable lives in a frame the loop pushes on entry. Both a natural exit
+                // (the exhausted ForEachCommand) and 'break' jump to this PopScopeCommand, so the
+                // frame is popped exactly once and the variable cannot leak into the globals.
                 loop.ExitIndex = _commands.Count;
-                CloseLoop(frame);
+                CloseLoop(frame);   // breaks land on the pop, merging with the natural exit
+                Emit(new PopScopeCommand(), endSource);
             }
 
             private void LowerBreak(SourceRef source)

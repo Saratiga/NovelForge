@@ -7,6 +7,10 @@ namespace NovelForge.Runtime
     // "for <name> in <expr>": takes the next item of the iterable on each pass and binds it to
     // the loop variable; when the iterable is exhausted it jumps to ExitIndex. The compiler emits
     // a JumpCommand back here after the body. Iteration state lives in the command (spec §4.5).
+    //
+    // The loop variable is loop-local (Ruling 15): the first pass pushes a scope frame and
+    // declares the variable in it, so a write through EvalContext targets that frame instead of
+    // the globals. The compiler's PopScopeCommand pops the frame on natural exit and on 'break'.
     public class ForEachCommand : Command
     {
         private readonly string _variableName;
@@ -30,7 +34,14 @@ namespace NovelForge.Runtime
             try
             {
                 if (_items == null)
+                {
+                    // Read the iterable before declaring the variable, so "for x in x" still sees
+                    // the x that is in scope on entry.
                     _items = Iterable(_iterable.Evaluate(ctx));
+                    _index = 0;
+                    context.Scopes.Push();
+                    context.Scopes.Declare(_variableName);
+                }
 
                 if (_index >= _items.Count)
                 {
