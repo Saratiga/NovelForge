@@ -7,6 +7,15 @@ namespace NovelForge.Runtime
     {
         public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
         {
+            // A 'gosub' binds its parameters and 'local' names in a frame; restore the caller's
+            // scope depth so that frame (and any loop frame opened inside the gosub) is dropped,
+            // while a frame the caller itself owns -- a 'for' loop's -- survives (spec §3.6).
+            int callerDepth = context.Scopes.Frames.Count;
+            if (context.GosubFrameDepths.Count > 0)
+                callerDepth = context.GosubFrameDepths.Pop();
+            while (context.Scopes.Frames.Count > callerDepth)
+                context.Scopes.Pop();
+
             if (pointer.TryPop(out int returnIndex))
             {
                 pointer.Current = returnIndex;

@@ -1,10 +1,18 @@
+using System.Collections.Generic;
+
 namespace NovelForge.Runtime
 {
     public class StoryContext
     {
         public VariableStore Variables { get; } = new VariableStore();
-        // Local frames over the globals, shared by expression evaluation and (later) gosub calls.
+        // Local frames over the globals, shared by expression evaluation and gosub calls.
         public ScriptScopeStack Scopes { get; } = new ScriptScopeStack();
+
+        // The scope depth each active gosub call started at, innermost last. 'return' restores that
+        // depth, so the caller's frames (a 'for' loop's, for example) survive; a gosub without
+        // params records a depth but pushes no frame of its own.
+        internal Stack<int> GosubFrameDepths { get; } = new Stack<int>();
+
         public SceneState Scene { get; } = new SceneState();
         public IDialoguePresenter Dialogue { get; set; }
         public IChoicePresenter Choices { get; set; }

@@ -7,12 +7,17 @@ namespace NovelForge.Runtime
     /// Stack of local scope frames used while evaluating a script (spec §3.5, §4.4).
     ///
     /// Parameters and declared <c>local</c> names live in their frame; every other variable lives
-    /// in the global <see cref="VariableStore"/>. This is the minimal form introduced with the
-    /// expression evaluator: a later task connects it to gosub calls and save snapshots.
+    /// in the global <see cref="VariableStore"/>. A <c>gosub</c> to a label with parameters pushes
+    /// a frame, binds the arguments into it and <c>return</c> pops it; <c>for</c> loops push a
+    /// frame for their loop variable. <see cref="Frames"/> and <see cref="RestoreFrames"/> expose
+    /// the stack so a save snapshot can capture and restore it (Task 10).
     /// </summary>
     public class ScriptScopeStack
     {
         private readonly List<Dictionary<string, object>> _frames = new List<Dictionary<string, object>>();
+
+        /// <summary>The active frames, outermost first. The list is read-only; the frames are live.</summary>
+        public IReadOnlyList<Dictionary<string, object>> Frames => _frames;
 
         /// <summary>Pushes a fresh, empty local frame.</summary>
         public void Push() => _frames.Add(new Dictionary<string, object>());
@@ -51,6 +56,25 @@ namespace NovelForge.Runtime
             if (name == null)
                 throw new ArgumentNullException(nameof(name));
             TopFrame()[name] = value;
+        }
+
+        /// <summary>
+        /// Replaces every frame with a copy of <paramref name="frames"/> (outermost first). Copies
+        /// keep a restored snapshot independent of the data it was saved from, so it can be
+        /// restored again later. A null list clears the stack.
+        /// </summary>
+        public void RestoreFrames(IReadOnlyList<Dictionary<string, object>> frames)
+        {
+            _frames.Clear();
+            if (frames == null)
+                return;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                Dictionary<string, object> frame = frames[i];
+                _frames.Add(frame == null
+                    ? new Dictionary<string, object>()
+                    : new Dictionary<string, object>(frame));
+            }
         }
 
         // EvalContext writes to a local only when it was declared in the *top* frame (spec §3.5);
