@@ -191,7 +191,7 @@ namespace NovelForge.UI
             NovelScript compiled;
             try
             {
-                compiled = new ScriptCompiler().Compile(target.Source);
+                compiled = target.Compile();
             }
             catch (ParseException e)
             {
@@ -265,7 +265,12 @@ namespace NovelForge.UI
             NovelScript compiled;
             try
             {
-                compiled = new ScriptCompiler().Compile(source);
+                // The edited entry text is compiled against the includes the script's asset resolved
+                // at import time, so a reload of an include story keeps the included labels.
+                NovelScriptAsset scriptAsset = CurrentScript;
+                compiled = scriptAsset != null
+                    ? scriptAsset.Compile(source, null)
+                    : new ScriptCompiler().Compile(source);
             }
             catch (ParseException e)
             {

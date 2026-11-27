@@ -73,6 +73,28 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void ScriptIncludingAnotherFile_StoresTheResolvedIncludeForRuntime()
+        {
+            string includedPath = WriteScriptFile("chapter2.nfscript", "label chapter2\n> Shared\nend good\n");
+            AssetDatabase.ImportAsset(includedPath, ImportAssetOptions.ForceSynchronousImport);
+            string assetPath = WriteScriptFile("entry_stored.nfscript",
+                "include \"chapter2.nfscript\"\nlabel start\njump chapter2\n");
+
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+
+            LogAssert.NoUnexpectedReceived();
+            var asset = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(assetPath);
+            Assert.IsNotNull(asset);
+            Assert.AreEqual(assetPath, asset.EntryPath);
+            CollectionAssert.AreEqual(new[] { includedPath }, asset.IncludePaths);
+            CollectionAssert.AreEqual(new[] { "label chapter2\n> Shared\nend good\n" }, asset.IncludeTexts);
+            // The stored text is what makes the asset playable without the file system.
+            NovelScript script = asset.Compile();
+            Assert.That(script.Labels.ContainsKey("chapter2"), Is.True);
+            Assert.That(script.SourceTextOf("chapter2_1"), Is.EqualTo("Shared"));
+        }
+
+        [Test]
         public void MissingIncludedFile_LogsTheIncludeErrorAndStillImports()
         {
             string assetPath = WriteScriptFile("missing.nfscript",

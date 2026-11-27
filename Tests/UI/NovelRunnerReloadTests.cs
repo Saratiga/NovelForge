@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using NovelForge.Runtime;
@@ -258,6 +259,26 @@ namespace NovelForge.UI.Tests
             _runner.Reload(Story.Replace("label sub", "> grew\nlabel sub"));
 
             Assert.AreEqual(_runner.Playback.Script.Labels["sub"], _runner.Playback.CurrentIndex);
+        }
+
+        [Test]
+        public void Reload_OfAScriptWithIncludes_RecompilesTheIncludedContent()
+        {
+            var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            asset.name = "story";
+            asset.Source = "include \"chapter2.nfscript\"\nlabel start\njump chapter2\n";
+            asset.EntryPath = "Assets/Story/main.nfscript";
+            asset.IncludePaths = new List<string> { "Assets/Story/chapter2.nfscript" };
+            asset.IncludeTexts = new List<string> { "label chapter2\n> Shared\nend good\n" };
+            _runner.Prepare(asset);
+            _runner.Begin();
+
+            StoryReloadResult result = _runner.Reload(
+                "include \"chapter2.nfscript\"\nlabel start\n> edited\njump chapter2\n");
+
+            Assert.AreEqual(StoryReloadStatus.Reloaded, result.Status);
+            Assert.That(_runner.Playback.Script.Labels.ContainsKey("chapter2"), Is.True);
+            Assert.That(_runner.Playback.Script.SourceTextOf("chapter2_1"), Is.EqualTo("Shared"));
         }
 
         [Test]

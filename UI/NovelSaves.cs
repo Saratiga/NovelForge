@@ -135,7 +135,7 @@ namespace NovelForge.UI
             try
             {
                 CompileCount++;
-                _compiled = new ScriptCompiler().Compile(_story.Source);
+                _compiled = _story.Compile();
                 _compiledSource = _story.Source;
                 return _compiled;
             }
