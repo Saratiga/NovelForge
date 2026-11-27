@@ -229,7 +229,8 @@ namespace NovelForge.Editor
             if (newBody == node.Body)
                 return;
             ReplaceNode(nodeIndex, new GraphNode(node.LabelName, newBody, node.Choices,
-                node.TrailingJumpTarget, node.TrailingIsGosub, node.EndsInReturn, node.LeadingComment));
+                node.TrailingJumpTarget, node.TrailingIsGosub, node.EndsInReturn, node.LeadingComment,
+                trailingSource: node.TrailingSource));
         }
 
         internal void OnChoiceTextChanged(int nodeIndex, int choiceIndex, string newText)
@@ -239,9 +240,10 @@ namespace NovelForge.Editor
             if (newText == old.Text)
                 return;
             var newChoices = new List<ChoiceOption>(node.Choices);
-            newChoices[choiceIndex] = new ChoiceOption(newText, old.ExplicitId, old.TargetLabel);
+            newChoices[choiceIndex] = new ChoiceOption(newText, old.ExplicitId, old.TargetLabel, old.ConditionSource);
             ReplaceNode(nodeIndex, new GraphNode(node.LabelName, node.Body, newChoices,
-                node.TrailingJumpTarget, node.TrailingIsGosub, node.EndsInReturn, node.LeadingComment));
+                node.TrailingJumpTarget, node.TrailingIsGosub, node.EndsInReturn, node.LeadingComment,
+                trailingSource: node.TrailingSource));
         }
 
         // Renaming does NOT rewrite other nodes' jump/gosub/choice targets that pointed at the
@@ -255,7 +257,8 @@ namespace NovelForge.Editor
             if (newLabelName == node.LabelName)
                 return;
             ReplaceNode(nodeIndex, new GraphNode(newLabelName, node.Body, node.Choices,
-                node.TrailingJumpTarget, node.TrailingIsGosub, node.EndsInReturn, node.LeadingComment));
+                node.TrailingJumpTarget, node.TrailingIsGosub, node.EndsInReturn, node.LeadingComment,
+                trailingSource: node.TrailingSource));
         }
 
         internal void OnPortReconnected(BranchGraphNodeView sourceNode, Port sourcePort, BranchGraphNodeView targetNode)
@@ -287,9 +290,11 @@ namespace NovelForge.Editor
                     return;
                 var newChoices = new List<ChoiceOption>(node.Choices);
                 ChoiceOption old = newChoices[choiceIndex];
-                newChoices[choiceIndex] = new ChoiceOption(old.Text, old.ExplicitId, newTargetLabel);
+                newChoices[choiceIndex] = new ChoiceOption(old.Text, old.ExplicitId, newTargetLabel,
+                    old.ConditionSource);
                 updated = new GraphNode(node.LabelName, node.Body, newChoices,
-                    node.TrailingJumpTarget, node.TrailingIsGosub, node.EndsInReturn, node.LeadingComment);
+                    node.TrailingJumpTarget, node.TrailingIsGosub, node.EndsInReturn, node.LeadingComment,
+                    trailingSource: node.TrailingSource);
             }
 
             ReplaceNode(sourceNode.NodeIndex, updated);
