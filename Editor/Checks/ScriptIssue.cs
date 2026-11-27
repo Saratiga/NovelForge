@@ -13,6 +13,11 @@ namespace NovelForge.Editor
         DeadEnd,
         Loop,
         UnstampedLine,
+        BreakOutsideLoop,
+        ContinueOutsideLoop,
+        ReturnOutsideFunction,
+        UnknownFunction,
+        GosubArgumentCount,
     }
 
     // One problem a script check found, at a 1-based source line (0 when it has none).
@@ -31,7 +36,10 @@ namespace NovelForge.Editor
 
         // Errors break the story for the player; the others are worth a look but it still plays.
         public bool IsError => Kind is ScriptIssueKind.CompileError or ScriptIssueKind.BrokenReference
-            or ScriptIssueKind.MissingContent or ScriptIssueKind.DeadEnd or ScriptIssueKind.Loop;
+            or ScriptIssueKind.MissingContent or ScriptIssueKind.DeadEnd or ScriptIssueKind.Loop
+            or ScriptIssueKind.BreakOutsideLoop or ScriptIssueKind.ContinueOutsideLoop
+            or ScriptIssueKind.ReturnOutsideFunction or ScriptIssueKind.UnknownFunction
+            or ScriptIssueKind.GosubArgumentCount;
 
         public override string ToString() => $"line {Line}: {Message}";
     }

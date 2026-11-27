@@ -63,12 +63,9 @@ namespace NovelForge.Editor
             Debug.unityLogger.logEnabled = false;
             try
             {
-                walk.RunSegment(null, null, null, -1, 0);
+                walk.RunSegment(null);
                 while (walk.Pending.Count > 0 && walk.Found == null)
-                {
-                    var (snapshot, variables, scene, answer, choices) = walk.Pending.Pop();
-                    walk.RunSegment(snapshot, variables, scene, answer, choices);
-                }
+                    walk.RunSegment(walk.Pending.Pop());
             }
             finally
             {
@@ -130,7 +127,7 @@ namespace NovelForge.Editor
         {
             public readonly HashSet<string> Endings = new();
             public readonly List<ScriptIssue> Issues = new();
-            public readonly Stack<(PlaybackSnapshot, IReadOnlyDictionary<string, object>, SceneState, int, int)> Pending = new();
+            public readonly Stack<PendingState> Pending = new();
             public int StatesVisited;
             public StoryPath Found;
 
@@ -147,9 +144,12 @@ namespace NovelForge.Editor
                 _target = target;
             }
 
-            public void RunSegment(PlaybackSnapshot? snapshot, IReadOnlyDictionary<string, object> variables, SceneState scene, int answer, int choices)
+            public void RunSegment(PendingState state)
             {
-                var session = new Session(_script, snapshot, variables, scene);
+                var session = new Session(_script, state?.Snapshot, state?.Variables, state?.Scene,
+                    state?.Frames, state?.GosubDepths, state?.LoopStates);
+                int answer = state?.Answer ?? -1;
+                int choices = state?.Choices ?? 0;
                 bool answered = answer < 0;
                 session.Choices.Policy = count =>
                 {
@@ -164,6 +164,11 @@ namespace NovelForge.Editor
                     // Copied once per choice state: the options of one choice only read it, each into its own session.
                     var sceneAtChoice = new SceneState();
                     sceneAtChoice.CopyFrom(session.Context.Scene);
+                    // A choice inside a for loop needs the frame holding the loop variable and the
+                    // loop's iteration state; a gosub choice needs its frame depths to return right.
+                    IReadOnlyList<Dictionary<string, object>> frames = CopyFrames(session.Context.Scopes.Frames);
+                    int[] depths = session.Context.GosubFrameDepths.ToArray();
+                    Dictionary<int, ForEachCommand.IterationState> loops = session.CaptureLoopStates();
                     if (StatesVisited >= _maxStates)
                     {
                         if (!_capReported)
@@ -173,11 +178,23 @@ namespace NovelForge.Editor
                                 $"more than {_maxStates} choice states: a choice loop changes state every lap"));
                         }
                     }
-                    else if (_seen.Add(Key(at, vars)))
+                    else if (_seen.Add(Key(at, vars, frames, loops)))
                     {
                         StatesVisited++;
                         for (int i = count - 1; i >= 0; i--)
-                            Pending.Push((at, vars, sceneAtChoice, i, choices + 1));
+                        {
+                            Pending.Push(new PendingState
+                            {
+                                Snapshot = at,
+                                Variables = vars,
+                                Scene = sceneAtChoice,
+                                Frames = frames,
+                                GosubDepths = depths,
+                                LoopStates = loops,
+                                Answer = i,
+                                Choices = choices + 1,
+                            });
+                        }
                     }
                     session.Stopped = true;
                     return 0;
@@ -222,6 +239,20 @@ namespace NovelForge.Editor
             }
         }
 
+        // One branch waiting to be played: the pointer, the globals, the scene, and the local state
+        // (scope frames, gosub depths, for-loop iteration) that a choice inside a loop depends on.
+        private sealed class PendingState
+        {
+            public PlaybackSnapshot Snapshot;
+            public IReadOnlyDictionary<string, object> Variables;
+            public SceneState Scene;
+            public IReadOnlyList<Dictionary<string, object>> Frames;
+            public int[] GosubDepths;
+            public Dictionary<int, ForEachCommand.IterationState> LoopStates;
+            public int Answer;
+            public int Choices;
+        }
+
         private static StoryPath PathOf(Session session, int choices)
         {
             var scene = new SceneState();
@@ -256,8 +287,30 @@ namespace NovelForge.Editor
             return true;
         }
 
-        private static string Key(PlaybackSnapshot snapshot, IReadOnlyDictionary<string, object> variables) =>
-            snapshot.PointerIndex + "|" + string.Join(",", snapshot.CallStack ?? Array.Empty<int>()) + "|" + Describe(variables);
+        private static string Key(PlaybackSnapshot snapshot, IReadOnlyDictionary<string, object> variables,
+            IReadOnlyList<Dictionary<string, object>> frames, Dictionary<int, ForEachCommand.IterationState> loops) =>
+            snapshot.PointerIndex + "|" + string.Join(",", snapshot.CallStack ?? Array.Empty<int>())
+            + "|" + Describe(variables) + "|" + DescribeFrames(frames) + "|" + DescribeLoops(loops);
+
+        private static string DescribeFrames(IReadOnlyList<Dictionary<string, object>> frames) =>
+            frames == null ? string.Empty : string.Join("/", frames.Select(Describe));
+
+        // Two iteration positions of the same loop are different states even when every global and
+        // local variable matches (the loop body may have only been walked once so far).
+        private static string DescribeLoops(Dictionary<int, ForEachCommand.IterationState> loops) =>
+            loops == null
+                ? string.Empty
+                : string.Join(",", loops.OrderBy(p => p.Key)
+                    .Select(p => p.Key + "=" + p.Value.Index + "/" + (p.Value.Items == null ? -1 : p.Value.Items.Count)));
+
+        private static IReadOnlyList<Dictionary<string, object>> CopyFrames(
+            IReadOnlyList<Dictionary<string, object>> frames)
+        {
+            var copy = new List<Dictionary<string, object>>(frames.Count);
+            foreach (Dictionary<string, object> frame in frames)
+                copy.Add(new Dictionary<string, object>(frame));
+            return copy;
+        }
 
         // Type-tagged, culture-invariant and quoted, so 1 and "1", or a string holding ";", never collide.
         private static string Describe(IReadOnlyDictionary<string, object> variables) =>
@@ -282,7 +335,9 @@ namespace NovelForge.Editor
             // The last command started, so a story that runs off its end is reported where it stopped.
             public int LastStarted = -1;
 
-            public Session(NovelScript script, PlaybackSnapshot? snapshot, IReadOnlyDictionary<string, object> variables, SceneState scene = null)
+            public Session(NovelScript script, PlaybackSnapshot? snapshot, IReadOnlyDictionary<string, object> variables,
+                SceneState scene = null, IReadOnlyList<Dictionary<string, object>> frames = null,
+                int[] gosubDepths = null, Dictionary<int, ForEachCommand.IterationState> loopStates = null)
             {
                 Context.Dialogue = Dialogue;
                 Context.Choices = Choices;
@@ -293,9 +348,59 @@ namespace NovelForge.Editor
                     Context.Variables.Import(variables);
                 if (scene != null)
                     Context.Scene.CopyFrom(scene);
+                // Every session starts from a clean loop state; a state captured at a choice then
+                // overwrites it, so branches expanded from different laps cannot leak into each other.
+                ResetLoopStates(script);
+                if (frames != null)
+                    Context.Scopes.RestoreFrames(frames);
+                RestoreGosubDepths(gosubDepths);
+                RestoreLoopStates(script, loopStates);
                 Controller = new PlaybackController(script, Context);
                 if (snapshot.HasValue)
                     Controller.RestoreSnapshot(snapshot.Value);
+            }
+
+            public Dictionary<int, ForEachCommand.IterationState> CaptureLoopStates()
+            {
+                IReadOnlyList<Command> commands = Controller.Script.Commands;
+                var states = new Dictionary<int, ForEachCommand.IterationState>();
+                for (int i = 0; i < commands.Count; i++)
+                {
+                    if (commands[i] is ForEachCommand loop)
+                        states[i] = loop.CaptureState();
+                }
+                return states;
+            }
+
+            private static void ResetLoopStates(NovelScript script)
+            {
+                foreach (Command command in script.Commands)
+                {
+                    if (command is ForEachCommand loop)
+                        loop.RestoreState(default);
+                }
+            }
+
+            private static void RestoreLoopStates(NovelScript script,
+                Dictionary<int, ForEachCommand.IterationState> loopStates)
+            {
+                if (loopStates == null)
+                    return;
+                IReadOnlyList<Command> commands = script.Commands;
+                foreach (KeyValuePair<int, ForEachCommand.IterationState> pair in loopStates)
+                {
+                    if (pair.Key >= 0 && pair.Key < commands.Count && commands[pair.Key] is ForEachCommand loop)
+                        loop.RestoreState(pair.Value);
+                }
+            }
+
+            private void RestoreGosubDepths(int[] gosubDepths)
+            {
+                Context.GosubFrameDepths.Clear();
+                if (gosubDepths == null)
+                    return;
+                for (int i = gosubDepths.Length - 1; i >= 0; i--)
+                    Context.GosubFrameDepths.Push(gosubDepths[i]);
             }
         }
 

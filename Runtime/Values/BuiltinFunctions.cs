@@ -16,6 +16,31 @@ namespace NovelForge.Runtime
         private static readonly Random Rng = new Random();
         private static readonly object RngGate = new object();
 
+        public static bool IsBuiltin(string name)
+        {
+            switch (name)
+            {
+                case "random":
+                case "randomf":
+                case "len":
+                case "abs":
+                case "min":
+                case "max":
+                case "floor":
+                case "ceil":
+                case "round":
+                case "int":
+                case "float":
+                case "str":
+                case "bool":
+                case "has":
+                case "get":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         public static bool TryInvoke(string name, object[] args, out object result)
         {
             if (args == null)

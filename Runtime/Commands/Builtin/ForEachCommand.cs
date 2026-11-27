@@ -21,6 +21,29 @@ namespace NovelForge.Runtime
         private IReadOnlyList<object> _items;
         private int _index;
 
+        // The walker snapshots a choice inside a loop, so the iteration state must travel with
+        // every branch it expands. These are editor-only (InternalsVisibleTo) helpers; saves do
+        // not carry loop state.
+        internal readonly struct IterationState
+        {
+            public readonly IReadOnlyList<object> Items;
+            public readonly int Index;
+
+            public IterationState(IReadOnlyList<object> items, int index)
+            {
+                Items = items;
+                Index = index;
+            }
+        }
+
+        internal IterationState CaptureState() => new IterationState(_items, _index);
+
+        internal void RestoreState(IterationState state)
+        {
+            _items = state.Items;
+            _index = state.Index;
+        }
+
         public ForEachCommand(string variableName, IExpression iterable, int exitIndex)
         {
             _variableName = variableName ?? throw new ArgumentNullException(nameof(variableName));
