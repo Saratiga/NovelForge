@@ -15,6 +15,7 @@ namespace NovelForge.Editor
                 return Only(new ScriptIssue(0, ScriptIssueKind.CompileError, "no script to check: the profile has none"));
 
             string source = profile.Script.Source ?? string.Empty;
+            IReadOnlyList<ScriptIssue> structural = ScriptLineChecks.Structural(source);
             NovelScript script;
             try
             {
@@ -22,7 +23,11 @@ namespace NovelForge.Editor
             }
             catch (ParseException e)
             {
-                return Only(new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Reason));
+                return new ScriptCheckReport
+                {
+                    Issues = WithCompileError(structural, e),
+                    Endings = new Dictionary<string, int>(),
+                };
             }
 
             var issues = new List<ScriptIssue>(StaticIssues(source, profile));
@@ -55,13 +60,14 @@ namespace NovelForge.Editor
         public static IReadOnlyList<ScriptIssue> Quick(string source, ScriptCheckProfile profile)
         {
             source ??= string.Empty;
+            IReadOnlyList<ScriptIssue> structural = ScriptLineChecks.Structural(source);
             try
             {
                 new NovelForge.Runtime.ScriptCompiler().Compile(source);
             }
             catch (ParseException e)
             {
-                return new[] { new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Reason) };
+                return WithCompileError(structural, e);
             }
             return StaticIssues(source, profile).OrderBy(i => i.Line).ToList();
         }
@@ -71,6 +77,7 @@ namespace NovelForge.Editor
         public static IReadOnlyList<ScriptIssue> Branches(string source, ScriptCheckProfile profile)
         {
             source ??= string.Empty;
+            IReadOnlyList<ScriptIssue> structural = ScriptLineChecks.Structural(source);
             NovelScript script;
             try
             {
@@ -78,9 +85,20 @@ namespace NovelForge.Editor
             }
             catch (ParseException e)
             {
-                return new[] { new ScriptIssue(e.LineNumber, ScriptIssueKind.CompileError, e.Reason) };
+                return WithCompileError(structural, e);
             }
             return StaticIssues(source, profile).Concat(WalkIssues(StoryWalker.Explore(script))).OrderBy(i => i.Line).ToList();
+        }
+
+        // A specific structural issue at the compile error's own line says more than the parser's
+        // generic message (break outside a loop, return <value> outside a function); elsewhere the
+        // compile error is still the reason the rest of the checks could not run.
+        private static IReadOnlyList<ScriptIssue> WithCompileError(IReadOnlyList<ScriptIssue> structural, ParseException error)
+        {
+            var issues = new List<ScriptIssue>(structural);
+            if (!issues.Any(i => i.Line == error.LineNumber))
+                issues.Add(new ScriptIssue(error.LineNumber, ScriptIssueKind.CompileError, error.Reason));
+            return issues.OrderBy(i => i.Line).ToList();
         }
 
         // One broken tail reached by many paths reports the same line many times; one row per place is enough.
