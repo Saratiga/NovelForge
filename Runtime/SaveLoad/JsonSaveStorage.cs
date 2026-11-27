@@ -62,6 +62,12 @@ namespace NovelForge.Runtime
                 if (!(token is JObject root))
                     return Malformed(slotId);
 
+                // A hand-edited or corrupt save may store a non-integer (2.5) or a string;
+                // JToken.Value<int?> would then throw FormatException/InvalidCastException, which
+                // neither catch filter below covers, and take down the title screen.
+                if (root["SchemaVersion"] is not JValue { Type: JTokenType.Integer })
+                    return Malformed(slotId);
+
                 int schemaVersion = root.Value<int?>("SchemaVersion") ?? 0;
                 if (schemaVersion == 2)
                 {

@@ -36,6 +36,14 @@ namespace NovelForge.Runtime
             return compiler.Compile(IncludeResolver.Resolve(entrySource, EntryPath, LoadIncludeText), ids);
         }
 
+        // The entry and its stored includes resolved into one statement tree with per-file sources —
+        // the same merge Compile() lowers. The script checker reuses it so an include script is
+        // checked as one script rather than as a lone entry whose 'include' looks like a missing file.
+        internal ResolvedScript Resolve() => Resolve(Source);
+
+        internal ResolvedScript Resolve(string entrySource) =>
+            IncludeResolver.Resolve(entrySource, EntryPath, LoadIncludeText);
+
         // The resolver asks for a path resolved against the including file; the importer stored exactly
         // those paths, so a miss means the asset is stale and must be reimported.
         private string LoadIncludeText(string path)

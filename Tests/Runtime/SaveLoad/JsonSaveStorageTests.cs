@@ -137,6 +137,23 @@ namespace NovelForge.Runtime.Tests
             Assert.AreEqual(42, result.FoundSchemaVersion);
         }
 
+        // A hand-edited or corrupt save may write a non-integer SchemaVersion (2.5) or a string;
+        // reading it as an integer must not throw past the catch filters and take down the title screen.
+        [TestCase("2.5")]
+        [TestCase("\"three\"")]
+        public void Load_NonIntegerSchemaVersion_IsIncompatibleWithoutThrowing(string version)
+        {
+            var storage = CreateStorage();
+            Directory.CreateDirectory(_directory);
+            File.WriteAllText(Path.Combine(_directory, "slot1.json"), $"{{\"SchemaVersion\":{version},\"ScriptId\":\"x\"}}");
+
+            LogAssert.Expect(LogType.Error, "NovelForge: save slot 'slot1' is empty or malformed.");
+            var result = storage.Load("slot1");
+
+            Assert.AreEqual(SaveLoadStatus.Incompatible, result.Status);
+            Assert.AreEqual(-1, result.FoundSchemaVersion);
+        }
+
         [Test]
         public void Load_CorruptJson_LogsErrorAndReturnsIncompatible()
         {

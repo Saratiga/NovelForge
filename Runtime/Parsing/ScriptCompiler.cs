@@ -389,7 +389,7 @@ namespace NovelForge.Runtime
                 int popIndex = _commands.Count;
                 loop.ExitIndex = popIndex;
                 CloseLoop(frame);   // breaks land on the pop, merging with the natural exit
-                Emit(new PopScopeCommand(), endSource);
+                Emit(new PopScopeCommand(loop), endSource);
 
                 // Record the closed region after the pop index is known; _pendingRefs are resolved
                 // once every loop has been lowered, so the checks below see all regions.

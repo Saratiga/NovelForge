@@ -39,6 +39,28 @@ namespace NovelForge.Editor.Tests
             return profile;
         }
 
+        // A profile whose script was imported with stored includes (as NovelScriptImporter leaves it).
+        private ScriptCheckProfile ProfileWithInclude(string source, string entryPath,
+            params (string path, string text)[] includes)
+        {
+            var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            asset.Source = source;
+            asset.EntryPath = entryPath;
+            asset.IncludePaths = new List<string>();
+            asset.IncludeTexts = new List<string>();
+            foreach ((string path, string text) in includes)
+            {
+                asset.IncludePaths.Add(path);
+                asset.IncludeTexts.Add(text);
+            }
+            var profile = ScriptableObject.CreateInstance<ScriptCheckProfile>();
+            profile.script = asset;
+            profile.randomRuns = 10;
+            _created.Add(asset);
+            _created.Add(profile);
+            return profile;
+        }
+
         [Test]
         public void UnstampedLine_NotReportedByDefault()
         {
@@ -204,6 +226,51 @@ namespace NovelForge.Editor.Tests
 
             Assert.That(issue.ToString(), Does.Not.Contain("Line 2"));
             StringAssert.StartsWith("line 2: ", issue.ToString());
+        }
+
+        // An include script compiles through the asset's seam: a label defined only in an included
+        // file must not read as a bogus "Undefined label" compile error (spec §5).
+        [Test]
+        public void Run_WithAnInclude_DoesNotReportABogusCompileError()
+        {
+            ScriptCheckProfile profile = ProfileWithInclude(
+                "include \"chapter2.nfscript\"\nlabel start\njump chapter2\n",
+                "Assets/Story/main.nfscript",
+                ("Assets/Story/chapter2.nfscript", "label chapter2\n> Second\nend good\n"));
+
+            ScriptCheckReport report = ScriptChecker.Run(profile);
+
+            Assert.That(report.Issues, Has.None.Matches<ScriptIssue>(i => i.Kind == ScriptIssueKind.CompileError));
+        }
+
+        // A line issue found in an included file points at that file, with the within-file line.
+        [Test]
+        public void Run_WithAnInclude_AttributesIssuesToTheirFile()
+        {
+            ScriptCheckProfile profile = ProfileWithInclude(
+                "include \"chapter2.nfscript\"\nlabel start\njump chapter2\n",
+                "Assets/Story/main.nfscript",
+                ("Assets/Story/chapter2.nfscript", "label chapter2\nset orphan = 1\n> Second\nend good\n"));
+
+            ScriptIssue issue = ScriptChecker.Run(profile).Issues
+                .Single(i => i.Kind == ScriptIssueKind.SetNeverRead);
+
+            Assert.That(issue.Line, Is.EqualTo(2));
+            Assert.That(issue.File, Is.EqualTo("Assets/Story/chapter2.nfscript"));
+        }
+
+        // The quick checks resolve the edited entry against the profile's stored includes too.
+        [Test]
+        public void Quick_WithAnInclude_ChecksTheMergedScript()
+        {
+            ScriptCheckProfile profile = ProfileWithInclude(
+                "include \"chapter2.nfscript\"\nlabel start\njump chapter2\n",
+                "Assets/Story/main.nfscript",
+                ("Assets/Story/chapter2.nfscript", "label chapter2\n> Second\nend good\n"));
+
+            var issues = ScriptChecker.Quick("include \"chapter2.nfscript\"\nlabel start\njump chapter2\n", profile);
+
+            Assert.That(issues, Has.None.Matches<ScriptIssue>(i => i.Kind == ScriptIssueKind.CompileError));
         }
 
         [Test]

@@ -16,15 +16,34 @@ namespace NovelForge.Editor
         {
             var lines = Lines(source).ToList();
             var issues = new List<ScriptIssue>();
-            issues.AddRange(Unpaired(lines, DslLinePatterns.IfLine, DslLinePatterns.SetLine, ScriptIssueKind.ReadNeverSet, "is read but never set"));
-            issues.AddRange(Unpaired(lines, DslLinePatterns.SetLine, DslLinePatterns.IfLine, ScriptIssueKind.SetNeverRead, "is set but never read"));
-            foreach (var (number, text) in lines)
-            {
-                CheckLength(number, text, maxLineLength, maxChoiceLength, issues);
-                CheckContent(number, text, characters, backgrounds, audio, issues);
-            }
+            AddLineIssues(lines, characters, backgrounds, audio, maxLineLength, maxChoiceLength, issues);
             issues.AddRange(Structural(source));
             return issues.OrderBy(i => i.Line).ToList();
+        }
+
+        // The same checks over an include-merged script: one read/set pairing across every file, with
+        // each per-line issue attributed to the file its line came from (spec §3.9).
+        internal static IReadOnlyList<ScriptIssue> Find(ResolvedScript resolved, CharacterLibrary characters, BackgroundLibrary backgrounds,
+            AudioLibrary audio, int maxLineLength = 180, int maxChoiceLength = 60)
+        {
+            var lines = MergedLines(resolved).ToList();
+            var issues = new List<ScriptIssue>();
+            AddLineIssues(lines, characters, backgrounds, audio, maxLineLength, maxChoiceLength, issues);
+            issues.AddRange(Structural(resolved.Parsed));
+            return issues.OrderBy(i => i.Line).ToList();
+        }
+
+        private static void AddLineIssues(List<(string File, int Number, string Text)> lines,
+            CharacterLibrary characters, BackgroundLibrary backgrounds, AudioLibrary audio,
+            int maxLineLength, int maxChoiceLength, List<ScriptIssue> issues)
+        {
+            issues.AddRange(Unpaired(lines, DslLinePatterns.IfLine, DslLinePatterns.SetLine, ScriptIssueKind.ReadNeverSet, "is read but never set"));
+            issues.AddRange(Unpaired(lines, DslLinePatterns.SetLine, DslLinePatterns.IfLine, ScriptIssueKind.SetNeverRead, "is set but never read"));
+            foreach (var (file, number, text) in lines)
+            {
+                CheckLength(number, text, maxLineLength, maxChoiceLength, issues, file);
+                CheckContent(number, text, characters, backgrounds, audio, issues, file);
+            }
         }
 
         // Checks that need the statement tree rather than one line at a time: a break/continue
@@ -33,14 +52,13 @@ namespace NovelForge.Editor
         // target label's 'params' (read from the AST, not the runtime's merged names).
         internal static IReadOnlyList<ScriptIssue> Structural(string source)
         {
-            var issues = new List<ScriptIssue>();
-            ParsedScript parsed;
             try
             {
-                parsed = new DslParser().Parse(source ?? string.Empty);
+                return Structural(new DslParser().Parse(source ?? string.Empty));
             }
             catch (ParseException e)
             {
+                var issues = new List<ScriptIssue>();
                 // The parser refuses a valued return outside a function before an AST exists.
                 // It reports the plain-return rule first, so read the line to tell a bare
                 // 'return' (an ordinary compile error) from 'return <expr>' (this lint).
@@ -51,7 +69,13 @@ namespace NovelForge.Editor
                 }
                 return issues;
             }
+        }
 
+        // The merged statement tree's structural issues; the resolve already ran the parser's
+        // semantic checks, so only the walk is needed here.
+        internal static IReadOnlyList<ScriptIssue> Structural(ParsedScript parsed)
+        {
+            var issues = new List<ScriptIssue>();
             new StructuralChecker(parsed, issues).Run();
             return issues;
         }
@@ -272,17 +296,17 @@ namespace NovelForge.Editor
         }
 
         // Each variable that `used` names and `other` never does, reported once at its first `used` line.
-        private static IEnumerable<ScriptIssue> Unpaired(List<(int Number, string Text)> lines, Regex used, Regex other,
+        private static IEnumerable<ScriptIssue> Unpaired(List<(string File, int Number, string Text)> lines, Regex used, Regex other,
             ScriptIssueKind kind, string what)
         {
             var elsewhere = new HashSet<string>(lines.Select(l => other.Match(l.Text)).Where(m => m.Success).Select(m => m.Groups[1].Value));
-            return lines.Select(l => (l.Number, Match: used.Match(l.Text)))
+            return lines.Select(l => (l.File, l.Number, Match: used.Match(l.Text)))
                 .Where(u => u.Match.Success && !elsewhere.Contains(u.Match.Groups[1].Value))
                 .GroupBy(u => u.Match.Groups[1].Value)
-                .Select(g => new ScriptIssue(g.First().Number, kind, $"{g.Key} {what}"));
+                .Select(g => new ScriptIssue(g.First().Number, kind, $"{g.Key} {what}", g.First().File));
         }
 
-        private static void CheckLength(int number, string text, int maxLine, int maxChoice, List<ScriptIssue> issues)
+        private static void CheckLength(int number, string text, int maxLine, int maxChoice, List<ScriptIssue> issues, string file)
         {
             string shown = null;
             Match narration = DslLinePatterns.NarrationLine.Match(text);
@@ -294,13 +318,13 @@ namespace NovelForge.Editor
                 shown = ScriptCompiler.ParseDialogueRest(dialogue.Groups[2].Value).text;
             else if (option.Success && option.Groups[1].Value.Length > maxChoice)
                 issues.Add(new ScriptIssue(number, ScriptIssueKind.LongChoice,
-                    $"choice text is {option.Groups[1].Value.Length} characters, more than {maxChoice}"));
+                    $"choice text is {option.Groups[1].Value.Length} characters, more than {maxChoice}", file));
             if (shown != null && shown.Length > maxLine)
-                issues.Add(new ScriptIssue(number, ScriptIssueKind.LongLine, $"{shown.Length} characters, more than {maxLine}"));
+                issues.Add(new ScriptIssue(number, ScriptIssueKind.LongLine, $"{shown.Length} characters, more than {maxLine}", file));
         }
 
         private static void CheckContent(int number, string text, CharacterLibrary characters, BackgroundLibrary backgrounds,
-            AudioLibrary audio, List<ScriptIssue> issues)
+            AudioLibrary audio, List<ScriptIssue> issues, string file)
         {
             if (text.StartsWith(">") || text.StartsWith("\""))
                 return;
@@ -319,7 +343,7 @@ namespace NovelForge.Editor
             };
             if (found == false)
             {
-                issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"{word} '{id}'"));
+                issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"{word} '{id}'", file));
                 return;
             }
             if (found != null || characters == null)
@@ -331,17 +355,34 @@ namespace NovelForge.Editor
             string characterId = dialogue.Groups[1].Value;
             if (!characters.TryGetCharacter(characterId, out CharacterDefinition character))
             {
-                issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"character '{characterId}'"));
+                issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"character '{characterId}'", file));
                 return;
             }
             string emotion = ScriptCompiler.ParseDialogueRest(dialogue.Groups[2].Value).emotion;
             if (!string.IsNullOrEmpty(emotion) && !character.TryGetSprite(emotion, out _))
-                issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"emotion '{characterId} #{emotion}'"));
+                issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"emotion '{characterId} #{emotion}'", file));
         }
 
-        private static IEnumerable<(int Number, string Text)> Lines(string source) =>
+        private static IEnumerable<(string File, int Number, string Text)> Lines(string source) =>
             (source ?? string.Empty).Replace("\r", "").Split('\n')
-                .Select((text, i) => (Number: i + 1, Text: text.Trim()))
+                .Select((text, i) => (File: (string)null, Number: i + 1, Text: text.Trim()))
                 .Where(l => l.Text.Length > 0 && !l.Text.StartsWith("//"));
+
+        // One entry per non-blank, non-comment line of every merged file, in merge order (the entry
+        // first). Each line keeps the file it came from and its 1-based line within that file.
+        private static IEnumerable<(string File, int Number, string Text)> MergedLines(ResolvedScript resolved)
+        {
+            foreach (string file in resolved.Files)
+            {
+                if (!resolved.Sources.TryGetValue(file ?? string.Empty, out IReadOnlyList<string> fileLines))
+                    continue;
+                for (int i = 0; i < fileLines.Count; i++)
+                {
+                    string text = fileLines[i].Trim();
+                    if (text.Length > 0 && !text.StartsWith("//"))
+                        yield return (file, i + 1, text);
+                }
+            }
+        }
     }
 }

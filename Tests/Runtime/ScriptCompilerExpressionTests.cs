@@ -173,6 +173,28 @@ namespace NovelForge.Runtime.Tests
             Assert.That(context.Variables.TryGet("x", out _), Is.False);
         }
 
+        // Re-entering the same 'for' after a 'break' (here via the enclosing while) must re-run the
+        // init: a fresh frame per pass keeps the loop variable loop-local and no empty frame is popped.
+        [Test]
+        public void For_Break_InsideAWhile_ReinitializesEachPass()
+        {
+            var context = new StoryContext { Dialogue = new RecordingDialoguePresenter() };
+
+            Play(Compile(
+                "set passes = 0\n" +
+                "while passes < 3\n" +
+                "set passes = passes + 1\n" +
+                "for x in [10, 20]\n" +
+                "break\n" +
+                "endfor\n" +
+                "endwhile\n"), context);
+
+            Assert.That(context.Variables.TryGet("x", out _), Is.False);
+            Assert.That(context.Variables.TryGet("passes", out object passes), Is.True);
+            Assert.That(passes, Is.EqualTo(3.0));
+            Assert.That(context.Scopes.Frames, Is.Empty);
+        }
+
         [Test]
         public void Interpolation_RunsAtRuntime()
         {

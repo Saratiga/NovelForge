@@ -14,12 +14,14 @@ namespace NovelForge.Editor
             if (profile == null || profile.Script == null)
                 return Only(new ScriptIssue(0, ScriptIssueKind.CompileError, "no script to check: the profile has none"));
 
-            string source = profile.Script.Source ?? string.Empty;
+            NovelScriptAsset asset = profile.Script;
+            string source = asset.Source ?? string.Empty;
             IReadOnlyList<ScriptIssue> structural = ScriptLineChecks.Structural(source);
-            NovelScript script;
+
+            (ResolvedScript Resolved, NovelScript Script, List<LineIdEntry> Ids) compiled;
             try
             {
-                script = new NovelForge.Runtime.ScriptCompiler().Compile(source);
+                compiled = ResolveAndCompile(asset, source);
             }
             catch (ParseException e)
             {
@@ -30,12 +32,12 @@ namespace NovelForge.Editor
                 };
             }
 
-            var issues = new List<ScriptIssue>(StaticIssues(source, profile));
+            var issues = new List<ScriptIssue>(StaticIssues(compiled.Resolved, profile, compiled.Ids));
 
-            WalkResult walk = StoryWalker.Explore(script);
+            WalkResult walk = StoryWalker.Explore(compiled.Script);
             issues.AddRange(WalkIssues(walk));
 
-            RunStats runs = StoryWalker.RandomRuns(script, profile.RandomRuns, profile.Seed);
+            RunStats runs = StoryWalker.RandomRuns(compiled.Script, profile.RandomRuns, profile.Seed);
             var endings = walk.Endings.ToDictionary(e => e, e => runs.EndingCounts.TryGetValue(e, out int n) ? n : 0);
             foreach (var pair in runs.EndingCounts)
                 endings.TryAdd(pair.Key, pair.Value);
@@ -60,16 +62,18 @@ namespace NovelForge.Editor
         public static IReadOnlyList<ScriptIssue> Quick(string source, ScriptCheckProfile profile)
         {
             source ??= string.Empty;
+            NovelScriptAsset asset = profile?.Script;
             IReadOnlyList<ScriptIssue> structural = ScriptLineChecks.Structural(source);
+            (ResolvedScript Resolved, NovelScript Script, List<LineIdEntry> Ids) compiled;
             try
             {
-                new NovelForge.Runtime.ScriptCompiler().Compile(source);
+                compiled = ResolveAndCompile(asset, source);
             }
             catch (ParseException e)
             {
                 return WithCompileError(structural, e);
             }
-            return StaticIssues(source, profile).OrderBy(i => i.Line).ToList();
+            return StaticIssues(compiled.Resolved, profile, compiled.Ids).OrderBy(i => i.Line).ToList();
         }
 
         // The quick checks plus the walk over every branch (dead ends, loops), without the random runs: an endless loop
@@ -77,17 +81,34 @@ namespace NovelForge.Editor
         public static IReadOnlyList<ScriptIssue> Branches(string source, ScriptCheckProfile profile)
         {
             source ??= string.Empty;
+            NovelScriptAsset asset = profile?.Script;
             IReadOnlyList<ScriptIssue> structural = ScriptLineChecks.Structural(source);
-            NovelScript script;
+            (ResolvedScript Resolved, NovelScript Script, List<LineIdEntry> Ids) compiled;
             try
             {
-                script = new NovelForge.Runtime.ScriptCompiler().Compile(source);
+                compiled = ResolveAndCompile(asset, source);
             }
             catch (ParseException e)
             {
                 return WithCompileError(structural, e);
             }
-            return StaticIssues(source, profile).Concat(WalkIssues(StoryWalker.Explore(script))).OrderBy(i => i.Line).ToList();
+            return StaticIssues(compiled.Resolved, profile, compiled.Ids)
+                .Concat(WalkIssues(StoryWalker.Explore(compiled.Script)))
+                .OrderBy(i => i.Line).ToList();
+        }
+
+        // Resolves the entry against the asset's stored includes (or the bare compiler when there is no
+        // asset) and lowers the merged script once, keeping the ids list the stamping checks read. Mirrors
+        // NovelRunner.Reload's seam, so a just-typed include surfaces as a located ParseException, not a crash.
+        private static (ResolvedScript Resolved, NovelScript Script, List<LineIdEntry> Ids) ResolveAndCompile(
+            NovelScriptAsset asset, string source)
+        {
+            ResolvedScript resolved = asset != null
+                ? asset.Resolve(source)
+                : IncludeResolver.Resolve(source, null, null);
+            var ids = new List<LineIdEntry>();
+            NovelScript script = new NovelForge.Runtime.ScriptCompiler().Compile(resolved, ids);
+            return (resolved, script, ids);
         }
 
         // A specific structural issue at the compile error's own line says more than the parser's
@@ -97,7 +118,7 @@ namespace NovelForge.Editor
         {
             var issues = new List<ScriptIssue>(structural);
             if (!issues.Any(i => i.Line == error.LineNumber))
-                issues.Add(new ScriptIssue(error.LineNumber, ScriptIssueKind.CompileError, error.Reason));
+                issues.Add(new ScriptIssue(error.LineNumber, ScriptIssueKind.CompileError, error.Reason, error.Source.File));
             return issues.OrderBy(i => i.Line).ToList();
         }
 
@@ -140,18 +161,27 @@ namespace NovelForge.Editor
             return null;
         }
 
-        private static IEnumerable<ScriptIssue> StaticIssues(string source, ScriptCheckProfile profile)
+        private static IEnumerable<ScriptIssue> StaticIssues(ResolvedScript resolved, ScriptCheckProfile profile,
+            IReadOnlyList<LineIdEntry> ids)
         {
             IEnumerable<ScriptIssue> lineIssues = profile == null
-                ? ScriptLineChecks.Find(source, null, null, null)
-                : ScriptLineChecks.Find(source, profile.Characters, profile.Backgrounds, profile.Audio, profile.MaxLineLength, profile.MaxChoiceLength);
-            IEnumerable<ScriptIssue> issues = GraphIssues(source).Concat(lineIssues);
-            return profile != null && profile.RequireLineIds ? issues.Concat(UnstampedIssues(source)) : issues;
+                ? ScriptLineChecks.Find(resolved, null, null, null)
+                : ScriptLineChecks.Find(resolved, profile.Characters, profile.Backgrounds, profile.Audio, profile.MaxLineLength, profile.MaxChoiceLength);
+            IEnumerable<ScriptIssue> issues = GraphIssues(resolved).Concat(lineIssues);
+            return profile != null && profile.RequireLineIds ? issues.Concat(UnstampedIssues(resolved, ids)) : issues;
         }
 
-        private static IEnumerable<ScriptIssue> UnstampedIssues(string source) =>
-            LineIdStamper.Unstamped(source).Select(e =>
-                new ScriptIssue(e.Line, ScriptIssueKind.UnstampedLine, $"no @id; its automatic id '{e.Id}' moves when a line is added above it"));
+        // Only the entry file's own lines are stamped; an included file's ids are written by stamping
+        // that file, so the check reports the entry's unstamped lines only.
+        private static IEnumerable<ScriptIssue> UnstampedIssues(ResolvedScript resolved, IReadOnlyList<LineIdEntry> ids)
+        {
+            string entryFile = resolved.Files.Count > 0 ? resolved.Files[0] : null;
+            return ids
+                .Where(e => !e.IsExplicit && (e.File == null
+                    || string.Equals(e.File, entryFile, StringComparison.OrdinalIgnoreCase)))
+                .Select(e => new ScriptIssue(e.Line, ScriptIssueKind.UnstampedLine,
+                    $"no @id; its automatic id '{e.Id}' moves when a line is added above it", e.File));
+        }
 
         private static ScriptCheckReport Only(ScriptIssue issue) => new()
         {
@@ -159,26 +189,27 @@ namespace NovelForge.Editor
             Endings = new Dictionary<string, int>(),
         };
 
-        private static IEnumerable<ScriptIssue> GraphIssues(string source)
+        private static IEnumerable<ScriptIssue> GraphIssues(ResolvedScript resolved)
         {
-            GraphDocument graph = GraphDocumentParser.Parse(source);
-            Dictionary<string, int> labelLines = LabelLines(source);
-            int LineOf(string label) => label != null && labelLines.TryGetValue(label, out int line) ? line : 0;
+            Dictionary<string, (string File, int Line)> labelLines = LabelLines(resolved);
+            int LineOf(string label) => label != null && labelLines.TryGetValue(label, out var loc) ? loc.Line : 0;
+            string FileOf(string label) => label != null && labelLines.TryGetValue(label, out var loc) ? loc.File : null;
 
-            foreach (var (from, to) in graph.GetBrokenReferences())
-                yield return new ScriptIssue(LineOf(from), ScriptIssueKind.BrokenReference, $"'{from ?? "start"}' goes to missing label '{to}'");
-            foreach (string label in graph.GetUnreachableLabels())
-                yield return new ScriptIssue(LineOf(label), ScriptIssueKind.UnreachableLabel, $"label '{label}' is never reached");
+            foreach (var (from, to) in GraphDocumentParser.BrokenReferences(resolved))
+                yield return new ScriptIssue(LineOf(from), ScriptIssueKind.BrokenReference,
+                    $"'{from ?? "start"}' goes to missing label '{to}'", FileOf(from));
+            foreach (string label in GraphDocumentParser.UnreachableLabels(resolved))
+                yield return new ScriptIssue(LineOf(label), ScriptIssueKind.UnreachableLabel,
+                    $"label '{label}' is never reached", FileOf(label));
         }
 
-        private static Dictionary<string, int> LabelLines(string source)
+        private static Dictionary<string, (string File, int Line)> LabelLines(ResolvedScript resolved)
         {
-            var lines = new Dictionary<string, int>();
-            string[] text = source.Replace("\r", "").Split('\n');
-            for (int i = 0; i < text.Length; i++)
+            var lines = new Dictionary<string, (string, int)>(StringComparer.Ordinal);
+            foreach (Statement statement in resolved.Parsed.Statements)
             {
-                if (DslGrammar.TryParseLabel(text[i].Trim(), out string name))
-                    lines.TryAdd(name, i + 1);
+                if (statement is LabelStatement label)
+                    lines.TryAdd(label.Name, (label.Source.File, label.Source.Line));
             }
             return lines;
         }

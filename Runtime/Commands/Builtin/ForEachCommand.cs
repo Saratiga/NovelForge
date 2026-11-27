@@ -44,6 +44,15 @@ namespace NovelForge.Runtime
             _index = state.Index;
         }
 
+        // Re-entry must start from scratch: the compiler's PopScopeCommand calls this on every exit
+        // (natural exhaustion and 'break' alike), so a later pass pushes a fresh frame and reads the
+        // iterable again instead of continuing mid-list and writing the loop variable to the globals.
+        internal void ResetIteration()
+        {
+            _items = null;
+            _index = 0;
+        }
+
         public ForEachCommand(string variableName, IExpression iterable, int exitIndex)
         {
             _variableName = variableName ?? throw new ArgumentNullException(nameof(variableName));

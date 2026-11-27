@@ -564,5 +564,126 @@ namespace NovelForge.Editor
 
             return nodes;
         }
+
+        // --- Merged (include) graph -------------------------------------------------------------
+
+        // The checker's graph questions over an include-merged script (spec §3.9): labels are global
+        // across files and fall-through follows the merged statement order. Body text is not needed
+        // for these two questions, so nodes are not built — the window still parses the entry text
+        // alone through Parse(string).
+        internal static IReadOnlyList<(string SourceLabel, string TargetLabel)> BrokenReferences(ResolvedScript resolved)
+        {
+            IReadOnlyList<Statement> statements = resolved.Parsed.Statements;
+            var defined = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Statement statement in statements)
+                if (statement is LabelStatement label)
+                    defined.Add(label.Name);
+
+            var broken = new List<(string, string)>();
+            string currentLabel = null;
+            foreach (Statement statement in statements)
+            {
+                if (statement is LabelStatement label)
+                {
+                    currentLabel = label.Name;
+                    continue;
+                }
+                foreach (string target in ReferencedLabels(statement))
+                    if (!defined.Contains(target))
+                        broken.Add((currentLabel, target));
+            }
+            return broken;
+        }
+
+        internal static IReadOnlyList<string> UnreachableLabels(ResolvedScript resolved)
+        {
+            IReadOnlyList<Statement> statements = resolved.Parsed.Statements;
+
+            var labels = new List<(string Name, int Index)>();
+            for (int i = 0; i < statements.Count; i++)
+                if (statements[i] is LabelStatement label)
+                    labels.Add((label.Name, i));
+
+            // A block is the statements between one label and the next (the leading block is before
+            // the first label). A block references every label its statements name and, when it does
+            // not hard-terminate, falls through to the next block's label.
+            var referenced = new HashSet<string>(StringComparer.Ordinal);
+            int blockStart = 0;
+            for (int b = 0; b <= labels.Count; b++)
+            {
+                int blockEnd = b < labels.Count ? labels[b].Index : statements.Count;
+                for (int j = blockStart; j < blockEnd; j++)
+                    referenced.UnionWith(ReferencedLabels(statements[j]));
+                if (b < labels.Count && FallsThrough(statements, blockStart, blockEnd))
+                    referenced.Add(labels[b].Name);
+                blockStart = b < labels.Count ? labels[b].Index + 1 : statements.Count;
+            }
+
+            // The entry (the leading block, or the first label when there is no leading content) is
+            // always reachable; every other label must be referenced somewhere to count as reached.
+            var unreachable = new List<string>();
+            int firstChecked = labels.Count > 0 && labels[0].Index == 0 ? 1 : 0;
+            for (int i = firstChecked; i < labels.Count; i++)
+                if (!referenced.Contains(labels[i].Name))
+                    unreachable.Add(labels[i].Name);
+            return unreachable;
+        }
+
+        private static bool FallsThrough(IReadOnlyList<Statement> statements, int start, int end)
+        {
+            Statement last = null;
+            for (int i = start; i < end; i++)
+                last = statements[i];
+            return last switch
+            {
+                ReturnStatement => false,
+                EndStatement ending when ending.Ending != null => false,
+                JumpStatement => false,
+                ChoiceStatement => false,
+                _ => true,
+            };
+        }
+
+        private static IEnumerable<string> ReferencedLabels(Statement statement)
+        {
+            switch (statement)
+            {
+                case JumpStatement jump:
+                    if (jump.Label != null)
+                        yield return jump.Label;
+                    break;
+                case ChoiceStatement choice:
+                    foreach (ChoiceOptionStatement option in choice.Options)
+                        if (option.TargetLabel != null)
+                            yield return option.TargetLabel;
+                    break;
+                case IfStatement conditional:
+                    foreach (string label in ReferencedLabels(conditional.Then))
+                        yield return label;
+                    foreach ((IExpression _, IReadOnlyList<Statement> body) in conditional.ElseIfs)
+                        foreach (string label in ReferencedLabels(body))
+                            yield return label;
+                    foreach (string label in ReferencedLabels(conditional.ElseBody))
+                        yield return label;
+                    break;
+                case WhileStatement loop:
+                    foreach (string label in ReferencedLabels(loop.Body))
+                        yield return label;
+                    break;
+                case ForStatement loop:
+                    foreach (string label in ReferencedLabels(loop.Body))
+                        yield return label;
+                    break;
+            }
+        }
+
+        private static IEnumerable<string> ReferencedLabels(IReadOnlyList<Statement> statements)
+        {
+            if (statements == null)
+                yield break;
+            foreach (Statement statement in statements)
+                foreach (string label in ReferencedLabels(statement))
+                    yield return label;
+        }
     }
 }

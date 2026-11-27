@@ -24,15 +24,24 @@ namespace NovelForge.Editor
     public readonly struct ScriptIssue
     {
         public ScriptIssue(int line, ScriptIssueKind kind, string message)
+            : this(line, kind, message, null)
+        {
+        }
+
+        public ScriptIssue(int line, ScriptIssueKind kind, string message, string file)
         {
             Line = line;
             Kind = kind;
             Message = message;
+            File = file;
         }
 
         public int Line { get; }
         public ScriptIssueKind Kind { get; }
         public string Message { get; }
+        // The file the line belongs to; null for a bare source string. With 'include' the commands
+        // of one script come from several files, so Line alone would not say which one.
+        public string File { get; }
 
         // Errors break the story for the player; the others are worth a look but it still plays.
         public bool IsError => Kind is ScriptIssueKind.CompileError or ScriptIssueKind.BrokenReference
