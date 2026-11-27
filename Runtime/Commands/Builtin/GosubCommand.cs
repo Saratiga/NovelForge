@@ -54,12 +54,14 @@ namespace NovelForge.Runtime
             // A label without params or locals keeps the pre-parameter behaviour: no frame.
             if (_paramNames.Count == 0)
             {
+                context.GosubFrames.Push(null);
                 pointer.Push(pointer.Current + 1);
                 pointer.Current = TargetIndex;
                 yield break;
             }
 
             context.Scopes.Push();
+            context.GosubFrames.Push(context.Scopes.Frames[context.Scopes.Frames.Count - 1]);
             for (int i = 0; i < _paramNames.Count; i++)
             {
                 context.Scopes.Declare(_paramNames[i]);

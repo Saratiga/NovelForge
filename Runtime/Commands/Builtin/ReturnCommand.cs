@@ -13,6 +13,10 @@ namespace NovelForge.Runtime
             int callerDepth = context.Scopes.Frames.Count;
             if (context.GosubFrameDepths.Count > 0)
                 callerDepth = context.GosubFrameDepths.Pop();
+            // The two gosub stacks are pushed together by GosubCommand; each guard keeps a
+            // hand-built or older restore from throwing here.
+            if (context.GosubFrames.Count > 0)
+                context.GosubFrames.Pop();
             while (context.Scopes.Frames.Count > callerDepth)
                 context.Scopes.Pop();
 

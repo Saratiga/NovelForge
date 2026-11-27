@@ -8,7 +8,10 @@ namespace NovelForge.Runtime
         public int SchemaVersion;
         public string ScriptId;
         public ScriptPosition Position;
-        public ScriptPosition[] CallStack;
+        // Since v3 the call stack is one frame per active 'gosub' call, innermost first (the same
+        // order as the old ScriptPosition[]), so each call's parameters and 'local' names come back
+        // with it.
+        public List<CallFrameSave> CallStack;
         public Dictionary<string, object> Variables;
         public SceneState Scene;
         // Optional: saves written before reading history existed have none and load with an empty history.
@@ -22,5 +25,15 @@ namespace NovelForge.Runtime
         public string[] CallStackHashes;
         // A JPEG of the stage.
         public byte[] Thumbnail;
+    }
+
+    // One active 'gosub' call a save has to bring back: where it resumes, the parameters/locals of
+    // its scope frame, and the caller's scope depth from StoryContext.GosubFrameDepths that
+    // 'return' restores (a zero-parameter call has empty locals and pushed no frame).
+    public class CallFrameSave
+    {
+        public ScriptPosition Position;
+        public Dictionary<string, object> Variables;
+        public int Depth;
     }
 }

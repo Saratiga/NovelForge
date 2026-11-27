@@ -13,6 +13,12 @@ namespace NovelForge.Runtime
         // params records a depth but pushes no frame of its own.
         internal Stack<int> GosubFrameDepths { get; } = new Stack<int>();
 
+        // The scope frame each active gosub call pushed, innermost last, pushed and popped with
+        // GosubFrameDepths; null for a call that pushed none. A save uses it to pair every frame
+        // with the call it belongs to, rather than guessing from the scope stack, which also holds
+        // 'for' loop frames that are not saved.
+        internal Stack<Dictionary<string, object>> GosubFrames { get; } = new Stack<Dictionary<string, object>>();
+
         public SceneState Scene { get; } = new SceneState();
         public IDialoguePresenter Dialogue { get; set; }
         public IChoicePresenter Choices { get; set; }

@@ -67,9 +67,20 @@ label greet
             {
                 ScriptId = "test-script",
                 Position = script.ToPosition(snapshot.PointerIndex),
-                CallStack = System.Array.ConvertAll(snapshot.CallStack, script.ToPosition),
+                CallStack = new List<CallFrameSave>(),
                 Variables = new Dictionary<string, object>(firstHalfContext.Variables.Export()),
             };
+            for (int i = 0; i < snapshot.CallStack.Length; i++)
+            {
+                saveData.CallStack.Add(new CallFrameSave
+                {
+                    Position = script.ToPosition(snapshot.CallStack[i]),
+                    Variables = snapshot.CallFrames == null
+                        ? new Dictionary<string, object>()
+                        : new Dictionary<string, object>(snapshot.CallFrames[i].Variables),
+                    Depth = snapshot.CallFrames == null ? 0 : snapshot.CallFrames[i].Depth,
+                });
+            }
             storage.Save("slot1", saveData);
 
             // Load: read it back through JsonSaveStorage into a brand-new controller/context.
@@ -81,15 +92,22 @@ label greet
             secondHalfContext.Variables.Import(result.Data.Variables);
             var secondHalfController = new PlaybackController(script, secondHalfContext);
             Assert.IsTrue(script.TryResolve(result.Data.Position, out int pointerIndex));
-            int[] callStack = System.Array.ConvertAll(result.Data.CallStack, position =>
+            int[] callStack = new int[result.Data.CallStack.Count];
+            var callFrames = new CallFrameSnapshot[result.Data.CallStack.Count];
+            for (int i = 0; i < callStack.Length; i++)
             {
-                Assert.IsTrue(script.TryResolve(position, out int index));
-                return index;
-            });
+                Assert.IsTrue(script.TryResolve(result.Data.CallStack[i].Position, out callStack[i]));
+                callFrames[i] = new CallFrameSnapshot
+                {
+                    Depth = result.Data.CallStack[i].Depth,
+                    Variables = result.Data.CallStack[i].Variables,
+                };
+            }
             secondHalfController.RestoreSnapshot(new PlaybackSnapshot
             {
                 PointerIndex = pointerIndex,
                 CallStack = callStack,
+                CallFrames = callFrames,
             });
 
             CoroutineTestUtil.RunToCompletion(secondHalfController.RunAll());

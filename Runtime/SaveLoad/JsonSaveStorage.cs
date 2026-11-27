@@ -1,13 +1,21 @@
 using System;
 using System.IO;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace NovelForge.Runtime
 {
     public class JsonSaveStorage : ISaveStorage
     {
-        public const int CurrentSchemaVersion = 2;
+        public const int CurrentSchemaVersion = 3;
+
+        // The value model is double/bool/string/null plus List<object> and Dictionary<string,object>;
+        // without the converter Newtonsoft reads them back as JArray/JObject/long.
+        private static readonly JsonSerializerSettings SerializerSettings = new JsonSerializerSettings
+        {
+            Converters = { new ScriptValueConverter() },
+        };
 
         private readonly string _directory;
         // How a file is written; tests swap it to fail midway.
@@ -30,7 +38,7 @@ namespace NovelForge.Runtime
             try
             {
                 Directory.CreateDirectory(_directory);
-                AtomicFile.Write(PathFor(slotId), JsonConvert.SerializeObject(data), WriteText, ReplaceFile);
+                AtomicFile.Write(PathFor(slotId), JsonConvert.SerializeObject(data, SerializerSettings), WriteText, ReplaceFile);
                 return true;
             }
             // An autosave on pause or quit must never throw; the caller learns from the result.
@@ -50,7 +58,20 @@ namespace NovelForge.Runtime
             SaveData data;
             try
             {
-                data = JsonConvert.DeserializeObject<SaveData>(File.ReadAllText(path));
+                JToken token = JsonConvert.DeserializeObject<JToken>(File.ReadAllText(path));
+                if (!(token is JObject root))
+                    return Malformed(slotId);
+
+                int schemaVersion = root.Value<int?>("SchemaVersion") ?? 0;
+                if (schemaVersion == 2)
+                {
+                    MigrateFromV2(root);
+                    schemaVersion = CurrentSchemaVersion;
+                }
+                if (schemaVersion != CurrentSchemaVersion)
+                    return new SaveLoadResult { Status = SaveLoadStatus.Incompatible, FoundSchemaVersion = schemaVersion };
+
+                data = root.ToObject<SaveData>(JsonSerializer.Create(SerializerSettings));
             }
             catch (JsonException e)
             {
@@ -65,18 +86,41 @@ namespace NovelForge.Runtime
             }
 
             if (data == null)
-            {
-                Debug.LogError($"NovelForge: save slot '{slotId}' is empty or malformed.");
-                return new SaveLoadResult { Status = SaveLoadStatus.Incompatible, FoundSchemaVersion = -1 };
-            }
-
-            if (data.SchemaVersion != CurrentSchemaVersion)
-                return new SaveLoadResult { Status = SaveLoadStatus.Incompatible, FoundSchemaVersion = data.SchemaVersion };
+                return Malformed(slotId);
 
             return new SaveLoadResult { Status = SaveLoadStatus.Success, Data = data };
         }
 
         public bool SlotExists(string slotId) => File.Exists(PathFor(slotId));
+
+        private SaveLoadResult Malformed(string slotId)
+        {
+            Debug.LogError($"NovelForge: save slot '{slotId}' is empty or malformed.");
+            return new SaveLoadResult { Status = SaveLoadStatus.Incompatible, FoundSchemaVersion = -1 };
+        }
+
+        // v2 stored the call stack as a flat ScriptPosition[] and had no local scopes. Each position
+        // becomes a frame with empty locals, numbered from the outermost call inwards so a migrated
+        // save still has a depth for every entry; its numbers are normalized to double when the
+        // rewritten token is deserialized through ScriptValueConverter.
+        private static void MigrateFromV2(JObject root)
+        {
+            var frames = new JArray();
+            if (root["CallStack"] is JArray positions)
+            {
+                for (int i = 0; i < positions.Count; i++)
+                {
+                    frames.Add(new JObject
+                    {
+                        ["Position"] = positions[i].DeepClone(),
+                        ["Variables"] = new JObject(),
+                        ["Depth"] = positions.Count - 1 - i,
+                    });
+                }
+            }
+            root["CallStack"] = frames;
+            root["SchemaVersion"] = CurrentSchemaVersion;
+        }
 
         private string PathFor(string slotId) => Path.Combine(_directory, $"{slotId}.json");
     }

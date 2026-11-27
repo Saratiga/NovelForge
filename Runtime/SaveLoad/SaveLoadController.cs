@@ -27,7 +27,7 @@ namespace NovelForge.Runtime
             NovelScript script = _playback.Script;
             PlaybackSnapshot snapshot = _playback.CreateSnapshot();
             ScriptPosition position = script.ToPosition(snapshot.PointerIndex);
-            ScriptPosition[] callStack = Array.ConvertAll(snapshot.CallStack, script.ToPosition);
+            List<CallFrameSave> callStack = SaveCallStack(script, snapshot);
             var data = new SaveData
             {
                 ScriptId = _scriptId,
@@ -39,7 +39,7 @@ namespace NovelForge.Runtime
                 History = _context.Reading == null ? null : new List<HistoryEntry>(_context.Reading.History),
                 SavedAtUtc = DateTime.UtcNow,
                 PositionHash = script.SegmentHash(position),
-                CallStackHashes = Array.ConvertAll(callStack, script.SegmentHash),
+                CallStackHashes = callStack.ConvertAll(frame => script.SegmentHash(frame.Position)).ToArray(),
                 Thumbnail = CaptureThumbnail(),
             };
             data.Scene.CopyFrom(_context.Scene);
@@ -49,7 +49,7 @@ namespace NovelForge.Runtime
         }
 
         // Every check LoadInto makes, the script hash included, without touching the running story.
-        public SaveLoadResult Inspect(string slotId) => Check(slotId, ignoreScriptChanges: false, out _, out _);
+        public SaveLoadResult Inspect(string slotId) => Check(slotId, ignoreScriptChanges: false, out _, out _, out _);
 
         // Any status other than Success leaves the passed-in playback/context completely
         // untouched — a corrupt or missing save must never partially clobber a running
@@ -57,7 +57,8 @@ namespace NovelForge.Runtime
         // throughout this project's error handling.
         public SaveLoadResult LoadInto(string slotId, bool ignoreScriptChanges = false)
         {
-            SaveLoadResult result = Check(slotId, ignoreScriptChanges, out int pointerIndex, out int[] callStack);
+            SaveLoadResult result = Check(slotId, ignoreScriptChanges, out int pointerIndex, out int[] callStack,
+                out CallFrameSnapshot[] callFrames);
             if (result.Status != SaveLoadStatus.Success)
                 return result;
 
@@ -66,16 +67,45 @@ namespace NovelForge.Runtime
             _context.Scene.CopyFrom(data.Scene);
             _context.Ending = data.Ending;
             _context.Reading?.RestoreHistory(data.History);
-            _playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = pointerIndex, CallStack = callStack });
+            _playback.RestoreSnapshot(new PlaybackSnapshot
+            {
+                PointerIndex = pointerIndex,
+                CallStack = callStack,
+                CallFrames = callFrames,
+            });
             return result;
         }
 
         public bool SlotExists(string slotId) => _storage.SlotExists(slotId);
 
-        private SaveLoadResult Check(string slotId, bool ignoreScriptChanges, out int pointerIndex, out int[] callStack)
+        // One saved frame per call stack entry, innermost first, carrying the locals and the caller
+        // depth so a save taken inside a gosub comes back with its scope intact.
+        private static List<CallFrameSave> SaveCallStack(NovelScript script, PlaybackSnapshot snapshot)
+        {
+            var saved = new List<CallFrameSave>(snapshot.CallStack.Length);
+            for (int i = 0; i < snapshot.CallStack.Length; i++)
+            {
+                CallFrameSnapshot frame = snapshot.CallFrames != null && i < snapshot.CallFrames.Length
+                    ? snapshot.CallFrames[i]
+                    : default;
+                saved.Add(new CallFrameSave
+                {
+                    Position = script.ToPosition(snapshot.CallStack[i]),
+                    Variables = frame.Variables == null
+                        ? new Dictionary<string, object>()
+                        : new Dictionary<string, object>(frame.Variables),
+                    Depth = frame.Depth,
+                });
+            }
+            return saved;
+        }
+
+        private SaveLoadResult Check(string slotId, bool ignoreScriptChanges, out int pointerIndex,
+            out int[] callStack, out CallFrameSnapshot[] callFrames)
         {
             pointerIndex = 0;
             callStack = Array.Empty<int>();
+            callFrames = Array.Empty<CallFrameSnapshot>();
             SaveLoadResult result = _storage.Load(slotId);
             if (result.Status != SaveLoadStatus.Success)
                 return result;
@@ -85,11 +115,18 @@ namespace NovelForge.Runtime
                 return new SaveLoadResult { Status = SaveLoadStatus.ScriptMismatch, Data = data, FoundSchemaVersion = data.SchemaVersion };
 
             NovelScript script = _playback.Script;
-            ScriptPosition[] savedStack = data.CallStack ?? Array.Empty<ScriptPosition>();
-            callStack = new int[savedStack.Length];
+            List<CallFrameSave> savedStack = data.CallStack ?? new List<CallFrameSave>();
+            callStack = new int[savedStack.Count];
+            callFrames = new CallFrameSnapshot[savedStack.Count];
             bool resolved = script.TryResolve(data.Position, out pointerIndex);
-            for (int i = 0; resolved && i < savedStack.Length; i++)
-                resolved = script.TryResolve(savedStack[i], out callStack[i]);
+            for (int i = 0; resolved && i < savedStack.Count; i++)
+            {
+                CallFrameSave frame = savedStack[i];
+                // A hand-edited save can hold a null entry; it cannot be loaded, same as a bad position.
+                resolved = frame != null && script.TryResolve(frame.Position, out callStack[i]);
+                if (resolved)
+                    callFrames[i] = new CallFrameSnapshot { Depth = frame.Depth, Variables = frame.Variables };
+            }
             if (!resolved)
                 return new SaveLoadResult { Status = SaveLoadStatus.Incompatible, FoundSchemaVersion = data.SchemaVersion };
             // Checked after resolving: a save whose label is gone cannot be loaded at all, not even "anyway".
@@ -105,10 +142,11 @@ namespace NovelForge.Runtime
                 return true;
             if (data.CallStackHashes == null || data.CallStack == null)
                 return false;
-            for (int i = 0; i < data.CallStackHashes.Length && i < data.CallStack.Length; i++)
+            for (int i = 0; i < data.CallStackHashes.Length && i < data.CallStack.Count; i++)
             {
                 string saved = data.CallStackHashes[i];
-                if (saved != null && script.SegmentHash(data.CallStack[i]) != saved)
+                CallFrameSave frame = data.CallStack[i];
+                if (saved != null && (frame == null || script.SegmentHash(frame.Position) != saved))
                     return true;
             }
             return false;
