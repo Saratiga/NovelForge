@@ -64,7 +64,65 @@ namespace NovelForge.Runtime
             // the return, so this is checked once the whole file is known.
             ValidateReturns();
 
+            // Spec §3.9: an include belongs at the top of its file, before any label or other
+            // statement. It is a compile-time directive, so it cannot sit inside a block either.
+            ValidateIncludePlacement(statements);
+
             return new ParsedScript(statements, _functions, _includes);
+        }
+
+        private void ValidateIncludePlacement(IReadOnlyList<Statement> statements)
+        {
+            bool beforeAnyStatement = true;
+            foreach (Statement statement in statements)
+            {
+                if (statement is IncludeStatement)
+                {
+                    if (!beforeAnyStatement)
+                        throw new ParseException(statement.Source,
+                            "'include' is only allowed at the top of a script, before any other statement.");
+                    continue;
+                }
+
+                beforeAnyStatement = false;
+                ValidateNoNestedInclude(statement);
+            }
+        }
+
+        private void ValidateNoNestedInclude(Statement statement)
+        {
+            switch (statement)
+            {
+                case IfStatement conditional:
+                    ValidateNoNestedIncludeIn(conditional.Then);
+                    if (conditional.ElseIfs != null)
+                    {
+                        foreach ((IExpression _, IReadOnlyList<Statement> body) in conditional.ElseIfs)
+                            ValidateNoNestedIncludeIn(body);
+                    }
+                    ValidateNoNestedIncludeIn(conditional.ElseBody);
+                    break;
+                case WhileStatement loop:
+                    ValidateNoNestedIncludeIn(loop.Body);
+                    break;
+                case ForStatement loop:
+                    ValidateNoNestedIncludeIn(loop.Body);
+                    break;
+            }
+        }
+
+        private void ValidateNoNestedIncludeIn(IReadOnlyList<Statement> statements)
+        {
+            if (statements == null)
+                return;
+
+            foreach (Statement statement in statements)
+            {
+                if (statement is IncludeStatement include)
+                    throw new ParseException(include.Source,
+                        "'include' cannot be inside a block; it is only allowed at the top of a script.");
+                ValidateNoNestedInclude(statement);
+            }
         }
 
         // --- Line handling ---------------------------------------------------------------------

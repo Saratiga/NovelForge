@@ -17,6 +17,11 @@ namespace NovelForge.Runtime
         public IReadOnlyList<Command> Commands { get; }
         public IReadOnlyDictionary<string, int> Labels { get; }
 
+        // Where each command was compiled from, one entry per command. With 'include' the commands of
+        // one NovelScript come from several files, so this is the per-command file attribution that
+        // Command.Source carries; LineOf gives the line within that command's own file.
+        public IReadOnlyList<SourceRef> SourceRefs { get; }
+
         public NovelScript(IReadOnlyList<Command> commands, IReadOnlyDictionary<string, int> labels,
             IReadOnlyList<int> lines = null, IReadOnlyList<string> commandTexts = null)
         {
@@ -24,6 +29,7 @@ namespace NovelForge.Runtime
             Labels = labels;
             _lines = lines;
             _texts = commandTexts;
+            SourceRefs = BuildSourceRefs(commands);
 
             foreach (var pair in labels)
                 _labelsByStart.Add((pair.Value, pair.Key));
@@ -37,6 +43,14 @@ namespace NovelForge.Runtime
                 return null;
             _sourceTexts ??= BuildSourceTexts();
             return _sourceTexts.TryGetValue(lineId, out string text) ? text : null;
+        }
+
+        private static SourceRef[] BuildSourceRefs(IReadOnlyList<Command> commands)
+        {
+            var refs = new SourceRef[commands.Count];
+            for (int i = 0; i < commands.Count; i++)
+                refs[i] = commands[i].Source;
+            return refs;
         }
 
         private Dictionary<string, string> BuildSourceTexts()

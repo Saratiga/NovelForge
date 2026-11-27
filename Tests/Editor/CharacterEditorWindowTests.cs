@@ -82,7 +82,9 @@ namespace NovelForge.Editor.Tests
         public void ScriptThatDoesNotCompile_IsSkippedWithAWarning()
         {
             // The importer itself reports the compile failure; this test is about the window skipping it.
-            LogAssert.Expect(LogType.Error, "NovelForge: Line 1: Unknown command 'this'.");
+            // The importer compiles the entry under its asset path, so the error names the file.
+            LogAssert.Expect(LogType.Error,
+                "NovelForge: Assets/Temp_CharacterEditorWindowTests/broken.nfscript(1,1): Unknown command 'this'.");
             WriteScript("broken", "this is not valid dsl at all!!!\n");
 
             LogAssert.Expect(LogType.Warning,
