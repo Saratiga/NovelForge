@@ -217,6 +217,7 @@ namespace NovelForge.UI
                 Localization = CurrentLocalization(),
                 Reading = reading,
                 Progress = Progress,
+                Functions = compiled.Functions,
                 OnBeforeChoice = RaiseBeforeChoice,
             };
             if (dialogue != null)
@@ -325,6 +326,9 @@ namespace NovelForge.UI
                     audio.ResetView();
             }
 
+            // The context follows the script now running, including its functions (Ruling 20): a
+            // reload may have replaced or removed them.
+            Context.Functions = compiled.Functions;
             Playback = new PlaybackController(compiled, Context);
             Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = index, CallStack = stack });
             if (running)

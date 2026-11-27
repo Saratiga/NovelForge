@@ -12,9 +12,10 @@ namespace NovelForge.Runtime
 
         public abstract IEnumerator Execute(StoryContext context, IStoryPointer pointer);
 
-        // The expression view the commands evaluate through: globals plus the active local frames.
+        // The expression view the commands evaluate through: globals plus the active local frames,
+        // and the script's functions so an expression can call one (Ruling 20).
         protected static EvalContext ContextOf(StoryContext context) =>
-            new EvalContext(context.Variables, context.Scopes);
+            new EvalContext(context.Variables, context.Scopes, context.Functions);
 
         // A runtime evaluation error never escapes playback: it is logged with the command's source line
         // and finishes the run, as spec §4.1/§7 require.

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
@@ -12,10 +13,17 @@ namespace NovelForge.Runtime
         private readonly IReadOnlyList<int> _lines;
         private readonly IReadOnlyList<string> _texts;
 
+        private static readonly IReadOnlyDictionary<string, FunctionDefinition> NoFunctions =
+            new Dictionary<string, FunctionDefinition>(StringComparer.Ordinal);
+
         private Dictionary<string, string> _sourceTexts;
 
         public IReadOnlyList<Command> Commands { get; }
         public IReadOnlyDictionary<string, int> Labels { get; }
+
+        // The script's 'function' declarations, so an expression evaluated by a command can call
+        // them (Ruling 20). Empty when the script defines none.
+        public IReadOnlyDictionary<string, FunctionDefinition> Functions { get; }
 
         // Where each command was compiled from, one entry per command. With 'include' the commands of
         // one NovelScript come from several files, so this is the per-command file attribution that
@@ -23,10 +31,12 @@ namespace NovelForge.Runtime
         public IReadOnlyList<SourceRef> SourceRefs { get; }
 
         public NovelScript(IReadOnlyList<Command> commands, IReadOnlyDictionary<string, int> labels,
-            IReadOnlyList<int> lines = null, IReadOnlyList<string> commandTexts = null)
+            IReadOnlyList<int> lines = null, IReadOnlyList<string> commandTexts = null,
+            IReadOnlyDictionary<string, FunctionDefinition> functions = null)
         {
             Commands = commands;
             Labels = labels;
+            Functions = functions ?? NoFunctions;
             _lines = lines;
             _texts = commandTexts;
             SourceRefs = BuildSourceRefs(commands);

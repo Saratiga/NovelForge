@@ -140,6 +140,7 @@ namespace NovelForge.Runtime
             private readonly ScriptCompiler _compiler;
             private readonly List<LineIdEntry> _ids;
             private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _sources;
+            private readonly IReadOnlyDictionary<string, FunctionDefinition> _functions;
             private readonly CommentMap _comments;
 
             private readonly List<Command> _commands = new List<Command>();
@@ -170,6 +171,7 @@ namespace NovelForge.Runtime
                 _compiler = compiler;
                 _ids = ids;
                 _sources = sources;
+                _functions = parsed.Functions;
                 _comments = CommentMap.FromSources(sources);
                 _explicitIds = CollectExplicitIds(parsed.Statements);
                 _paramNames = CollectParamNames(parsed.Statements);
@@ -195,7 +197,7 @@ namespace NovelForge.Runtime
                 foreach (SourceRef source in _commandSources)
                     lines.Add(source.Line);
 
-                return new NovelScript(_commands, _labels, lines, commandTexts);
+                return new NovelScript(_commands, _labels, lines, commandTexts, _functions);
             }
 
             // The trimmed text of the command's own line, read from the file it came from.

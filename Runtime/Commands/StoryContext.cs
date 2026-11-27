@@ -8,6 +8,10 @@ namespace NovelForge.Runtime
         // Local frames over the globals, shared by expression evaluation and gosub calls.
         public ScriptScopeStack Scopes { get; } = new ScriptScopeStack();
 
+        // The running script's function registry, so a command's expression can call a script
+        // function (Ruling 20). The runner sets it from the compiled script; null means none.
+        public IReadOnlyDictionary<string, FunctionDefinition> Functions { get; set; }
+
         // The scope depth each active gosub call started at, innermost last. 'return' restores that
         // depth, so the caller's frames (a 'for' loop's, for example) survive; a gosub without
         // params records a depth but pushes no frame of its own.
