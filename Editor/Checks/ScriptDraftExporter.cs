@@ -6,7 +6,8 @@ using NovelForge.Runtime;
 namespace NovelForge.Editor
 {
     // A script as readable prose for proofreading: dialogue with speakers' names, narration, choices and branches,
-    // without the engine's commands. Reads lines with the compiler's grammar, so it needs no script that compiles.
+    // without the engine's commands. Reads lines with the compiler's grammar, so it needs no script that compiles;
+    // prose comes from the DslParser AST, so escapes are resolved and '{...}' interpolation stays as written.
     public static class ScriptDraftExporter
     {
         private static readonly Regex BlankRun = new("\n{3,}", RegexOptions.Compiled);
@@ -37,17 +38,30 @@ namespace NovelForge.Editor
         private static void AppendLine(StringBuilder draft, string line, CharacterLibrary characters, NovelLanguage language)
         {
             bool russian = language == NovelLanguage.Russian;
-            Match narration = DslLinePatterns.NarrationLine.Match(line);
-            if (narration.Success)
+
+            // Prose and choice text are read through the DSL parser (one line at a time, so a
+            // line that does not compile costs only that line). Its TextTemplate keeps the
+            // '{...}' placeholders readable and resolves the '\#', '\@', '\{' and '\left'
+            // escapes; the parser also drops the emotion, position and id tags.
+            if (TryParseProse(line, out SayStatement say))
             {
-                draft.Append(NovelForge.Runtime.ScriptCompiler.ParseNarrationRest(narration.Groups[1].Value).text).Append("\n\n");
+                if (say.CharacterId == null)
+                {
+                    draft.Append(say.Text.SourceText).Append("\n\n");
+                    return;
+                }
+
+                string name = characters != null && characters.TryGetCharacter(say.CharacterId, out CharacterDefinition character)
+                    && !string.IsNullOrEmpty(character.DisplayName)
+                    ? character.DisplayName
+                    : say.CharacterId;
+                draft.Append($"**{name}:** {say.Text.SourceText}\n\n");
                 return;
             }
-            Match option = DslLinePatterns.ChoiceOptionLine.Match(line);
-            if (option.Success)
+            if (TryParseChoiceOption(line, out ChoiceOptionStatement option))
             {
-                string text = option.Groups[1].Value;
-                draft.Append(russian ? $"- *Выбор:* „{text}“" : $"- *Choice:* “{text}”").Append($" → `{option.Groups[3].Value}`\n");
+                draft.Append(russian ? $"- *Выбор:* „{option.Text.SourceText}“" : $"- *Choice:* “{option.Text.SourceText}”")
+                    .Append($" → `{option.TargetLabel}`\n");
                 return;
             }
             if (line == "choice")
@@ -69,16 +83,50 @@ namespace NovelForge.Editor
             if (DslLinePatterns.IfLine.IsMatch(line) || line == "else" || line == "endif")
             {
                 draft.Append($"\n`{line}`\n\n");
-                return;
             }
-            Match dialogue = DslLinePatterns.DialogueLine.Match(line);
-            if (dialogue.Success)
+        }
+
+        // A single line parsed with the compiler's own parser: dialogue (a speaker id) or
+        // narration (no speaker). Lines that are code or do not parse yield no prose.
+        private static bool TryParseProse(string line, out SayStatement say)
+        {
+            say = null;
+            try
             {
-                string id = dialogue.Groups[1].Value;
-                string name = characters != null && characters.TryGetCharacter(id, out CharacterDefinition character) && !string.IsNullOrEmpty(character.DisplayName)
-                    ? character.DisplayName
-                    : id;
-                draft.Append($"**{name}:** {NovelForge.Runtime.ScriptCompiler.ParseDialogueRest(dialogue.Groups[2].Value).text}\n\n");
+                ParsedScript parsed = new DslParser().Parse(line);
+                if (parsed.Statements.Count == 1 && parsed.Statements[0] is SayStatement statement)
+                {
+                    say = statement;
+                    return true;
+                }
+                return false;
+            }
+            catch (ParseException)
+            {
+                return false;
+            }
+        }
+
+        // A choice option only parses inside its 'choice' header, so a synthetic one is added.
+        private static bool TryParseChoiceOption(string line, out ChoiceOptionStatement option)
+        {
+            option = null;
+            if (line.Length == 0 || line[0] != '"')
+                return false;
+            try
+            {
+                ParsedScript parsed = new DslParser().Parse("choice\n" + line);
+                if (parsed.Statements.Count == 1 && parsed.Statements[0] is ChoiceStatement choice
+                    && choice.Options.Count == 1)
+                {
+                    option = choice.Options[0];
+                    return true;
+                }
+                return false;
+            }
+            catch (ParseException)
+            {
+                return false;
             }
         }
 

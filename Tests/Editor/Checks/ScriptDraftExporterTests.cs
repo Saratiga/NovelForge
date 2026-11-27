@@ -49,6 +49,56 @@ namespace NovelForge.Editor.Tests
             string draft = Export("vera: Go left #sad @v1 left\n");
 
             Assert.That(draft, Does.Contain("**Вера:** Go left\n"));
+            Assert.That(draft, Does.Not.Contain("#sad"));
+            Assert.That(draft, Does.Not.Contain("@v1"));
+        }
+
+        [Test]
+        public void Dialogue_KeepsInterpolatedPlaceholders()
+        {
+            string draft = Export("vera: Hello, {name}! You have {count + 1} letters.\n");
+
+            Assert.That(draft, Does.Contain("**Вера:** Hello, {name}! You have {count + 1} letters."));
+        }
+
+        [Test]
+        public void Narration_KeepsInterpolatedPlaceholders()
+        {
+            Assert.That(Export("> {name} waits for you.\n"), Does.Contain("{name} waits for you."));
+        }
+
+        [Test]
+        public void Choices_KeepInterpolatedPlaceholders()
+        {
+            string draft = Export("choice\n\"Ask {name}\" -> ask\n");
+
+            Assert.That(draft, Does.Contain("- *Choice:* “Ask {name}” → `ask`"));
+        }
+
+        [Test]
+        public void Prose_UnescapesLiteralMarkers()
+        {
+            string draft = Export("vera: Go \\left, see \\#1, keep \\{name} and \\@home.\n");
+
+            Assert.That(draft, Does.Contain("**Вера:** Go left, see #1, keep {name} and @home."));
+        }
+
+        [Test]
+        public void Dialogue_AnEscapedTrailingPosition_StaysInTheText()
+        {
+            Assert.That(Export("vera: The exit is to the \\left\n"), Does.Contain("**Вера:** The exit is to the left\n"));
+        }
+
+        [Test]
+        public void Narration_AnEscapedTrailingId_StaysInTheText()
+        {
+            Assert.That(Export("> Ask \\@vera\n"), Does.Contain("Ask @vera\n"));
+        }
+
+        [Test]
+        public void Choices_UnescapeLiteralMarkers()
+        {
+            Assert.That(Export("choice\n\"A \\# tag\" -> tag\n"), Does.Contain("- *Choice:* “A # tag” → `tag`"));
         }
 
         [Test]
