@@ -34,11 +34,16 @@ namespace NovelForge.Editor
 
             if (node.EndsInReturn)
             {
-                sb.Append("return\n");
+                sb.Append(string.IsNullOrEmpty(node.TrailingSource) ? "return" : node.TrailingSource).Append('\n');
             }
             else if (node.TrailingJumpTarget != null)
             {
-                sb.Append(node.TrailingIsGosub ? "gosub " : "jump ").Append(node.TrailingJumpTarget).Append('\n');
+                // The raw line keeps 'gosub helper("x")' arguments that the structured target
+                // alone cannot express; a reconnected port has no raw line and regenerates.
+                if (!string.IsNullOrEmpty(node.TrailingSource))
+                    sb.Append(node.TrailingSource).Append('\n');
+                else
+                    sb.Append(node.TrailingIsGosub ? "gosub " : "jump ").Append(node.TrailingJumpTarget).Append('\n');
             }
             else if (node.Choices.Count > 0)
             {
@@ -48,6 +53,8 @@ namespace NovelForge.Editor
                     sb.Append("  \"").Append(choice.Text).Append('"');
                     if (choice.ExplicitId != null)
                         sb.Append(" @").Append(choice.ExplicitId);
+                    if (!string.IsNullOrEmpty(choice.ConditionSource))
+                        sb.Append(" if ").Append(choice.ConditionSource);
                     sb.Append(" -> ").Append(choice.TargetLabel).Append('\n');
                 }
             }

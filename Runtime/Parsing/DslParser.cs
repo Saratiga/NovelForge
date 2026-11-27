@@ -36,13 +36,19 @@ namespace NovelForge.Runtime
         private readonly List<IncludeStatement> _includes = new List<IncludeStatement>();
 
         private string _file;
+        private bool _validateSemantics = true;
 
-        public ParsedScript Parse(string source, string file = null)
+        // Editor tools that only need the statement structure (the branch graph, a linter that
+        // reports these errors itself) can pass validateSemantics: false to skip the
+        // cross-statement rules: 'return' must sit inside a function or a gosub target, and a
+        // function body must be pure. Syntax errors are always thrown.
+        public ParsedScript Parse(string source, string file = null, bool validateSemantics = true)
         {
             if (source == null)
                 throw new ArgumentNullException(nameof(source));
 
             _file = file;
+            _validateSemantics = validateSemantics;
             _lines.Clear();
             _returns.Clear();
             _gosubTargets.Clear();
@@ -62,7 +68,8 @@ namespace NovelForge.Runtime
             // A plain 'return' is legal only inside a function or a label reached by 'gosub',
             // and 'return <value>' only inside a function. Gosub targets may be declared after
             // the return, so this is checked once the whole file is known.
-            ValidateReturns();
+            if (_validateSemantics)
+                ValidateReturns();
 
             // Spec §3.9: an include belongs at the top of its file, before any label or other
             // statement. It is a compile-time directive, so it cannot sit inside a block either.
@@ -651,7 +658,8 @@ namespace NovelForge.Runtime
         // time keeps ScriptFunctionEvaluator (and its call sites) simple.
         private void ValidateFunctionBody(FunctionDefinition definition)
         {
-            ValidatePureStatements(definition.Body, definition);
+            if (_validateSemantics)
+                ValidatePureStatements(definition.Body, definition);
         }
 
         private void ValidatePureStatements(IReadOnlyList<Statement> statements, FunctionDefinition definition)

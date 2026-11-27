@@ -228,5 +228,31 @@ namespace NovelForge.Editor.Tests
             int colon = body.IndexOf(':');
             return colon >= 0 ? body.Substring(colon + 1).Trim() : body;
         }
+
+        // Recognising 'gosub helper("x")' as an edge must not drop its arguments when an edit
+        // makes the window rewrite the node list through the formatter.
+        [Test]
+        public void BodyEdit_KeepsTrailingGosubArguments()
+        {
+            NovelBranchGraphWindow window = OpenOn(
+                "label start\nAlice: hi\ngosub helper(\"x\")\nlabel helper\nreturn\n");
+
+            window.OnBodyFieldChanged(0, "Alice: hello");
+
+            StringAssert.Contains("gosub helper(\"x\")", window.TextForTesting);
+        }
+
+        // Same for a conditional choice option: the port UI only knows text/target, so the
+        // condition has to survive an edit to an unrelated node unmodified.
+        [Test]
+        public void LabelRename_KeepsConditionalChoiceOptions()
+        {
+            NovelBranchGraphWindow window = OpenOn(
+                "label start\nchoice\n  \"Yes\" if seen -> ending\n\nlabel ending\nend\nlabel spare\nend\n");
+
+            window.OnLabelChanged(2, "spare2");
+
+            StringAssert.Contains("\"Yes\" if seen -> ending", window.TextForTesting);
+        }
     }
 }
