@@ -357,7 +357,13 @@ namespace NovelForge.Editor
                 RestoreLoopStates(script, loopStates);
                 Controller = new PlaybackController(script, Context);
                 if (snapshot.HasValue)
-                    Controller.RestoreSnapshot(snapshot.Value);
+                {
+                    // The walker restores frames, gosub depths and loop states itself; RestoreSnapshot
+                    // must only move the pointer and call stack, or its frames would overwrite them.
+                    var snap = snapshot.Value;
+                    snap.CallFrames = null;
+                    Controller.RestoreSnapshot(snap);
+                }
             }
 
             public Dictionary<int, ForEachCommand.IterationState> CaptureLoopStates()
