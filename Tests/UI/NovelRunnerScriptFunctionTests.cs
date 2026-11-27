@@ -18,6 +18,21 @@ namespace NovelForge.UI.Tests
             "set x = add1(1)\n" +
             "end done\n";
 
+        // A gosub's arguments are evaluated inside GosubCommand, after the compiler has left the
+        // caller's 'set', so they must see the same function registry (Ruling 20) as every other
+        // expression the runtime evaluates.
+        private const string GosubStory =
+            "function add1(a)\n" +
+            "return a + 1\n" +
+            "endfunction\n" +
+            "label start\n" +
+            "gosub target(add1(1))\n" +
+            "end done\n" +
+            "label target\n" +
+            "params n\n" +
+            "set result = n + 10\n" +
+            "return\n";
+
         private GameObject _go;
         private NovelRunner _runner;
 
@@ -64,6 +79,19 @@ namespace NovelForge.UI.Tests
             Assert.That(_runner.Context.Variables.TryGet("x", out object x), Is.True,
                 "set x = add1(1) did not assign x; the runtime could not resolve the script function.");
             Assert.That(x, Is.EqualTo(2d));
+        }
+
+        [Test]
+        public void Run_GosubArgument_CallsScriptFunction()
+        {
+            _runner.script.Source = GosubStory;
+            _runner.Prepare();
+
+            Pump(_runner.RunAndNotify());
+
+            Assert.That(_runner.Context.Variables.TryGet("result", out object result), Is.True,
+                "gosub target(add1(1)) did not bind its argument; the runtime could not resolve the script function.");
+            Assert.That(result, Is.EqualTo(12d));
         }
     }
 }

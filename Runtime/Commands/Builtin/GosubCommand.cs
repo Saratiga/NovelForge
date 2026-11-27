@@ -24,7 +24,7 @@ namespace NovelForge.Runtime
             try
             {
                 // Arguments are evaluated in the caller's scope, before the new frame is pushed.
-                var caller = new EvalContext(context.Variables, context.Scopes);
+                var caller = ContextOf(context);
                 for (int i = 0; i < _args.Count; i++)
                     values[i] = _args[i].Evaluate(caller);
             }
