@@ -200,5 +200,21 @@ namespace NovelForge.Editor.Tests
 
             Assert.That(File.ReadAllText(_temp), Is.EqualTo("{a typo"));
         }
+
+        // Task 15: the template compiles through the asset seam, so an entry that 'include's another
+        // file contributes the included lines' keys too — the entry's own text alone would not compile.
+        [Test]
+        public void AnIncludeScript_GetsItsIncludedLinesAsKeys()
+        {
+            _setup.story.Source = "include \"part.nfscript\"\nlabel start\n> Main line.\n";
+            _setup.story.EntryPath = "Assets/Demo/main.nfscript";
+            _setup.story.IncludePaths = new List<string> { "Assets/Demo/part.nfscript" };
+            _setup.story.IncludeTexts = new List<string> { "label part\n> Included line.\n" };
+
+            JObject built = Built();
+
+            Assert.That((string)built["part_1"], Is.EqualTo("Included line."));
+            Assert.That((string)built["start_1"], Is.EqualTo("Main line."));
+        }
     }
 }

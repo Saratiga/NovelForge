@@ -18,9 +18,15 @@ namespace NovelForge.Editor
         // Throws ParseException for a script that does not compile.
         public static string Stamp(string source) => Stamp(source, out _);
 
-        private static string Stamp(string source, out int stamped)
+        private static string Stamp(string source, out int stamped) => Stamp(Unstamped(source), source, out stamped);
+
+        // Stamping an asset goes through the asset seam, so an entry script with 'include' compiles;
+        // only the entry file's own lines are stamped (see Unstamped(NovelScriptAsset, string)).
+        internal static string Stamp(NovelScriptAsset asset, string source, out int stamped) =>
+            Stamp(asset == null ? Unstamped(source) : Unstamped(asset, source), source, out stamped);
+
+        private static string Stamp(IReadOnlyList<LineIdEntry> missing, string source, out int stamped)
         {
-            IReadOnlyList<LineIdEntry> missing = Unstamped(source);
             stamped = missing.Count;
             // Split on \n alone: a line keeps its \r, and the compiler counts lines the same way.
             string[] lines = source.Split('\n');
@@ -44,6 +50,22 @@ namespace NovelForge.Editor
             return ids.Where(e => !e.IsExplicit).ToList();
         }
 
+        // The same lines for an asset. Its seam resolves the includes, which a bare source cannot; the
+        // included files' ids are lines of those files, so they are dropped: writing them here would
+        // put a tag on the wrong line of the entry file.
+        private static IReadOnlyList<LineIdEntry> Unstamped(NovelScriptAsset asset, string source)
+        {
+            if (asset.IncludePaths == null || asset.IncludePaths.Count == 0)
+                return Unstamped(source);
+
+            var ids = new List<LineIdEntry>();
+            asset.Compile(source, ids);
+            return ids
+                .Where(e => !e.IsExplicit && (e.File == null
+                    || string.Equals(e.File, asset.EntryPath, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+
         // Stamps the script's file and reimports it; returns how many lines got an id. A script that does not compile
         // is left alone, with one error logged.
         public static int StampAsset(NovelScriptAsset script)
@@ -52,7 +74,7 @@ namespace NovelForge.Editor
             try
             {
                 bool byteOrderMark = StartsWithByteOrderMark(path);
-                string stamped = Stamp(File.ReadAllText(path), out int count);
+                string stamped = Stamp(script, File.ReadAllText(path), out int count);
                 if (count > 0)
                 {
                     File.WriteAllText(path, stamped, new UTF8Encoding(byteOrderMark));

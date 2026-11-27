@@ -143,14 +143,27 @@ namespace NovelForge.Editor
             _startKnown = ScriptVariables.Find(_compiledSource);
             try
             {
-                NovelScript compiled = new NovelForge.Runtime.ScriptCompiler().Compile(_compiledSource);
+                NovelScript compiled = Compile(_script, _compiledSource);
                 _allLabels = compiled.Labels.OrderBy(p => p.Value).Select(p => p.Key).ToArray();
             }
             catch (ParseException e)
             {
                 _compileError = e.Message;
             }
+            catch (InvalidOperationException e)
+            {
+                // The asset seam found an include it does not carry: a stale asset needs a reimport.
+                _compileError = e.Message;
+            }
         }
+
+        // The asset seam compiles the entry together with its includes. A bare source string (no asset
+        // selected, or a source that no longer belongs to the asset) still compiles on its own: an
+        // 'include' in it then fails with the seam's own "needs a file loader" message.
+        private static NovelScript Compile(NovelScriptAsset asset, string source) =>
+            asset != null && asset.Source == source
+                ? asset.Compile()
+                : new NovelForge.Runtime.ScriptCompiler().Compile(source);
 
         private void DrawStart()
         {

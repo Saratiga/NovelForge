@@ -33,9 +33,14 @@ namespace NovelForge.Editor.Tests
             "end bad\n";
 
         private const string TempAsset = "Assets/NovelForgeStampTest.nfscript";
+        private const string TempIncludeAsset = "Assets/NovelForgeStampIncludeTest.nfscript";
 
         [TearDown]
-        public void TearDown() => AssetDatabase.DeleteAsset(TempAsset);
+        public void TearDown()
+        {
+            AssetDatabase.DeleteAsset(TempAsset);
+            AssetDatabase.DeleteAsset(TempIncludeAsset);
+        }
 
         private static List<string> Ids(string source)
         {
@@ -229,6 +234,28 @@ namespace NovelForge.Editor.Tests
             LineIdStamper.StampAsset(AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(TempAsset));
 
             Assert.That(File.ReadAllBytes(TempAsset)[0], Is.EqualTo((byte)'l'));
+        }
+
+        // Task 15: an entry with 'include' used to fail to stamp ("needs a file loader") because the
+        // tool compiled the entry text alone. It now compiles through the asset seam and writes tags
+        // into the entry file only: the included file's lines belong to that file.
+        [Test]
+        public void StampAsset_AnIncludeScript_StampsOnlyTheEntryFile()
+        {
+            File.WriteAllText(TempIncludeAsset, "label part\n> Included.\n");
+            File.WriteAllText(TempAsset,
+                "include \"NovelForgeStampIncludeTest.nfscript\"\nlabel start\n> Entry.\n");
+            AssetDatabase.ImportAsset(TempIncludeAsset);
+            AssetDatabase.ImportAsset(TempAsset);
+            var asset = AssetDatabase.LoadAssetAtPath<NovelScriptAsset>(TempAsset);
+
+            int stamped = LineIdStamper.StampAsset(asset);
+
+            Assert.That(stamped, Is.EqualTo(1));
+            Assert.That(File.ReadAllText(TempAsset),
+                Is.EqualTo("include \"NovelForgeStampIncludeTest.nfscript\"\nlabel start\n> Entry. @start_1\n"));
+            Assert.That(File.ReadAllText(TempIncludeAsset), Is.EqualTo("label part\n> Included.\n"),
+                "a tag on the include's line would be on the wrong line of this file");
         }
 
         [Test]

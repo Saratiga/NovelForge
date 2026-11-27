@@ -42,7 +42,7 @@ namespace NovelForge.Editor
             NovelScript compiled;
             try
             {
-                compiled = new NovelForge.Runtime.ScriptCompiler().Compile(script.Source);
+                compiled = script.Compile();
             }
             catch (ParseException e)
             {

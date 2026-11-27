@@ -424,7 +424,7 @@ namespace NovelForge.Runtime
             {
                 int lineNumber = say.Source.Line;
                 string lineId = AllocateId(say.LineId, say.Source);
-                _ids?.Add(new LineIdEntry(lineNumber, lineId, say.LineId != null, say.Text.SourceText));
+                _ids?.Add(new LineIdEntry(lineNumber, lineId, say.LineId != null, say.Text.SourceText, say.Source.File));
                 Emit(new SayLineCommand(say.CharacterId, say.Text, say.Emotion, say.Position, lineId), say.Source);
             }
 
@@ -439,7 +439,7 @@ namespace NovelForge.Runtime
                     ChoiceOptionStatement option = choice.Options[i];
                     SourceRef source = option.Source.Line != 0 ? option.Source : choice.Source;
                     ids[i] = AllocateId(option.LineId, source);
-                    _ids?.Add(new LineIdEntry(source.Line, ids[i], option.LineId != null, option.Text.SourceText));
+                    _ids?.Add(new LineIdEntry(source.Line, ids[i], option.LineId != null, option.Text.SourceText, source.File));
                     texts.Add(option.Text);
                     conditions.Add(option.Condition);
                 }

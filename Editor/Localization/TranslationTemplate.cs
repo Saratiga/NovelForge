@@ -45,7 +45,7 @@ namespace NovelForge.Editor
             var lines = new List<LineIdEntry>();
             try
             {
-                new NovelForge.Runtime.ScriptCompiler().Compile(setup.story.Source, lines);
+                setup.story.Compile(lines);
             }
             catch (ParseException e)
             {

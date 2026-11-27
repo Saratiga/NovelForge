@@ -226,7 +226,7 @@ namespace NovelForge.Editor
                 }
                 try
                 {
-                    NovelScript compiled = new NovelForge.Runtime.ScriptCompiler().Compile(asset.Source);
+                    NovelScript compiled = asset.Compile();
                     _compiledScripts[path] = (asset.Source, compiled);
                     scripts.Add(compiled);
                 }

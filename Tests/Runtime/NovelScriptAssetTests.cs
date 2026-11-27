@@ -41,7 +41,30 @@ namespace NovelForge.Runtime.Tests
             Assert.That(script.Labels.ContainsKey("chapter2"), Is.True);
             Assert.That(script.Labels["chapter2"], Is.EqualTo(0), "the included file comes first");
             Assert.That(script.SourceTextOf("chapter2_1"), Is.EqualTo("Second"));
-            Assert.That(ids, Is.EqualTo(new[] { new LineIdEntry(2, "chapter2_1", false, "Second") }));
+            Assert.That(ids, Is.EqualTo(new[]
+            {
+                new LineIdEntry(2, "chapter2_1", false, "Second", "Assets/Story/chapter2.nfscript"),
+            }));
+        }
+
+        // Task 15: the ids overload says which file each line belongs to, so the stamping tool writes
+        // tags into the entry file only and never onto a coincidentally matching line of an include.
+        [Test]
+        public void CompileWithIds_KeepsEachLineWithItsOwnFile()
+        {
+            var asset = Asset(
+                "include \"chapter2.nfscript\"\nlabel start\n> First\n",
+                "Assets/Story/main.nfscript",
+                ("Assets/Story/chapter2.nfscript", "label chapter2\n> Second\n"));
+            var ids = new List<LineIdEntry>();
+
+            asset.Compile(ids);
+
+            Assert.That(ids, Is.EqualTo(new[]
+            {
+                new LineIdEntry(2, "chapter2_1", false, "Second", "Assets/Story/chapter2.nfscript"),
+                new LineIdEntry(3, "start_1", false, "First", "Assets/Story/main.nfscript"),
+            }));
         }
 
         [Test]
