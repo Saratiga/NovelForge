@@ -25,7 +25,11 @@ namespace NovelForge.Runtime
         // translation whose '{...}' placeholder does not parse).
         protected void ReportRuntimeError(IStoryPointer pointer, string message)
         {
-            Debug.LogError($"NovelForge: runtime error at line {Source.Line}: {message}");
+            // A merged (include) script's commands carry their own file; a single-file script's do not.
+            string location = string.IsNullOrEmpty(Source.File)
+                ? $"line {Source.Line}"
+                : $"{Source.File}({Source.Line},{Source.Column})";
+            Debug.LogError($"NovelForge: runtime error at {location}: {message}");
             pointer.Current = NovelScript.FinishedOffset;
         }
     }

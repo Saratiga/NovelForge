@@ -20,22 +20,44 @@ namespace NovelForge.Runtime
         internal NovelScript Compile(string source, List<LineIdEntry> ids)
         {
             ParsedScript parsed = new DslParser().Parse(source);
-            return Compile(parsed, ids, SplitLines(source));
+            return Compile(parsed, ids, SingleSource(null, source));
         }
 
         public NovelScript Compile(ParsedScript parsed) => Compile(parsed, null, null);
 
-        // sourceLines, when known, gives each command the trimmed source line it came from
-        // (LineOf and SegmentHash); a caller that compiled several files can pass the merged list.
-        internal NovelScript Compile(ParsedScript parsed, List<LineIdEntry> ids, IReadOnlyList<string> sourceLines)
+        // Compiles an entry script together with every file it includes into one NovelScript
+        // (spec §3.9). loadInclude receives the path already resolved against the including file.
+        public NovelScript CompileWithIncludes(string entrySource, string entryFile, Func<string, string> loadInclude) =>
+            Compile(IncludeResolver.Resolve(entrySource, entryFile, loadInclude));
+
+        public NovelScript Compile(ResolvedScript resolved) => Compile(resolved, null);
+
+        internal NovelScript Compile(ResolvedScript resolved, List<LineIdEntry> ids)
+        {
+            if (resolved == null)
+                throw new ArgumentNullException(nameof(resolved));
+            return Compile(resolved.Parsed, ids, resolved.Sources);
+        }
+
+        // sources, when known, gives each command the trimmed text of its own source line (LineOf and
+        // SegmentHash). It maps a file name to that file's lines, so a merged (include) script
+        // recovers every command's text from the file it came from.
+        internal NovelScript Compile(ParsedScript parsed, List<LineIdEntry> ids,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> sources)
         {
             if (parsed == null)
                 throw new ArgumentNullException(nameof(parsed));
 
-            var state = new Lowering(this, parsed, ids, sourceLines);
+            var state = new Lowering(this, parsed, ids, sources);
             state.Run(parsed.Statements);
             return state.Build();
         }
+
+        private static IReadOnlyDictionary<string, IReadOnlyList<string>> SingleSource(string file, string source) =>
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+            {
+                [file ?? string.Empty] = SplitLines(source),
+            };
 
         private static IReadOnlyList<string> SplitLines(string source) =>
             source.Replace("\r\n", "\n").Split('\n');
@@ -117,16 +139,16 @@ namespace NovelForge.Runtime
         {
             private readonly ScriptCompiler _compiler;
             private readonly List<LineIdEntry> _ids;
-            private readonly IReadOnlyList<string> _sourceLines;
+            private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _sources;
             private readonly CommentMap _comments;
 
             private readonly List<Command> _commands = new List<Command>();
             private readonly Dictionary<string, int> _labels = new Dictionary<string, int>(StringComparer.Ordinal);
-            // (command, target label, choice option index-or-null, source line, command index)
-            private readonly List<(Command command, string labelName, int? choiceOption, int lineNumber, int commandIndex)> _pendingRefs =
-                new List<(Command, string, int?, int, int)>();
+            // (command, target label, choice option index-or-null, source, command index)
+            private readonly List<(Command command, string labelName, int? choiceOption, SourceRef source, int commandIndex)> _pendingRefs =
+                new List<(Command, string, int?, SourceRef, int)>();
             private readonly Stack<LoopFrame> _loops = new Stack<LoopFrame>();
-            private readonly List<int> _commandLines = new List<int>();
+            private readonly List<SourceRef> _commandSources = new List<SourceRef>();
             // Ruling 16: a for body is a closed region [start, end] = [ForEachIndex, PopScopeIndex].
             // Control flow may enter only through the ForEachCommand and leave only by natural
             // exhaustion or 'break' (both target the PopScopeCommand or the head).
@@ -143,12 +165,12 @@ namespace NovelForge.Runtime
             private int _lineIdOrdinal;
 
             public Lowering(ScriptCompiler compiler, ParsedScript parsed, List<LineIdEntry> ids,
-                IReadOnlyList<string> sourceLines)
+                IReadOnlyDictionary<string, IReadOnlyList<string>> sources)
             {
                 _compiler = compiler;
                 _ids = ids;
-                _sourceLines = sourceLines;
-                _comments = CommentMap.FromLines(sourceLines);
+                _sources = sources;
+                _comments = CommentMap.FromSources(sources);
                 _explicitIds = CollectExplicitIds(parsed.Statements);
                 _paramNames = CollectParamNames(parsed.Statements);
             }
@@ -162,15 +184,26 @@ namespace NovelForge.Runtime
             public NovelScript Build()
             {
                 List<string> commandTexts = null;
-                if (_sourceLines != null)
+                if (_sources != null)
                 {
-                    commandTexts = new List<string>(_commandLines.Count);
-                    foreach (int line in _commandLines)
-                        commandTexts.Add(line >= 1 && line <= _sourceLines.Count
-                            ? _sourceLines[line - 1].Trim()
-                            : string.Empty);
+                    commandTexts = new List<string>(_commandSources.Count);
+                    foreach (SourceRef source in _commandSources)
+                        commandTexts.Add(TextOf(source));
                 }
-                return new NovelScript(_commands, _labels, _commandLines, commandTexts);
+
+                var lines = new List<int>(_commandSources.Count);
+                foreach (SourceRef source in _commandSources)
+                    lines.Add(source.Line);
+
+                return new NovelScript(_commands, _labels, lines, commandTexts);
+            }
+
+            // The trimmed text of the command's own line, read from the file it came from.
+            private string TextOf(SourceRef source)
+            {
+                if (_sources == null || !_sources.TryGetValue(source.File ?? string.Empty, out var lines))
+                    return string.Empty;
+                return source.Line >= 1 && source.Line <= lines.Count ? lines[source.Line - 1].Trim() : string.Empty;
             }
 
             // --- Statements ---------------------------------------------------------------------
@@ -231,9 +264,11 @@ namespace NovelForge.Runtime
                     case ParamsStatement:
                         // Declarations of the enclosing gosub label; their names travel in GosubCommand.
                         break;
-                    case IncludeStatement:
-                        // TODO(Task 9): compile included files into this script.
-                        break;
+                    case IncludeStatement include:
+                        // The resolver splices included statements in before lowering; one that gets
+                        // here was compiled from a bare string, where no file loader was available.
+                        throw new ParseException(include.Source,
+                            "'include' needs a file loader; use ScriptCompiler.CompileWithIncludes or IncludeResolver.");
                     default:
                         throw new ParseException(statement.Source,
                             $"Unsupported statement '{statement.GetType().Name}'.");
@@ -263,7 +298,7 @@ namespace NovelForge.Runtime
                     command = new JumpCommand(-1);
                 }
 
-                _pendingRefs.Add((command, jump.Label, null, jump.Source.Line, _commands.Count));
+                _pendingRefs.Add((command, jump.Label, null, jump.Source, _commands.Count));
                 Emit(command, jump.Source);
             }
 
@@ -386,7 +421,7 @@ namespace NovelForge.Runtime
             private void LowerSay(SayStatement say)
             {
                 int lineNumber = say.Source.Line;
-                string lineId = AllocateId(say.LineId, lineNumber);
+                string lineId = AllocateId(say.LineId, say.Source);
                 _ids?.Add(new LineIdEntry(lineNumber, lineId, say.LineId != null, say.Text.SourceText));
                 Emit(new SayLineCommand(say.CharacterId, say.Text, say.Emotion, say.Position, lineId), say.Source);
             }
@@ -400,9 +435,9 @@ namespace NovelForge.Runtime
                 for (int i = 0; i < choice.Options.Count; i++)
                 {
                     ChoiceOptionStatement option = choice.Options[i];
-                    int lineNumber = option.Source.Line != 0 ? option.Source.Line : choice.Source.Line;
-                    ids[i] = AllocateId(option.LineId, lineNumber);
-                    _ids?.Add(new LineIdEntry(lineNumber, ids[i], option.LineId != null, option.Text.SourceText));
+                    SourceRef source = option.Source.Line != 0 ? option.Source : choice.Source;
+                    ids[i] = AllocateId(option.LineId, source);
+                    _ids?.Add(new LineIdEntry(source.Line, ids[i], option.LineId != null, option.Text.SourceText));
                     texts.Add(option.Text);
                     conditions.Add(option.Condition);
                 }
@@ -411,10 +446,10 @@ namespace NovelForge.Runtime
                 int commandIndex = _commands.Count;
                 for (int i = 0; i < choice.Options.Count; i++)
                 {
-                    int lineNumber = choice.Options[i].Source.Line != 0
-                        ? choice.Options[i].Source.Line
-                        : choice.Source.Line;
-                    _pendingRefs.Add((command, choice.Options[i].TargetLabel, i, lineNumber, commandIndex));
+                    SourceRef source = choice.Options[i].Source.Line != 0
+                        ? choice.Options[i].Source
+                        : choice.Source;
+                    _pendingRefs.Add((command, choice.Options[i].TargetLabel, i, source, commandIndex));
                 }
                 Emit(command, choice.Source);
             }
@@ -444,17 +479,17 @@ namespace NovelForge.Runtime
             private void Emit(Command command, SourceRef source)
             {
                 command.Source = source;
-                command.SourceComment = _comments.Take(source.Line);
+                command.SourceComment = _comments.Take(source);
                 _commands.Add(command);
-                _commandLines.Add(source.Line);
+                _commandSources.Add(source);
             }
 
             private void ResolvePendingRefs()
             {
-                foreach ((Command command, string labelName, int? choiceOption, int lineNumber, int commandIndex) in _pendingRefs)
+                foreach ((Command command, string labelName, int? choiceOption, SourceRef source, int commandIndex) in _pendingRefs)
                 {
                     if (!_labels.TryGetValue(labelName, out int targetIndex))
-                        throw new ParseException(lineNumber, $"Undefined label '{labelName}'.");
+                        throw new ParseException(source, $"Undefined label '{labelName}'.");
 
                     switch (command)
                     {
@@ -472,16 +507,16 @@ namespace NovelForge.Runtime
                     }
 
                     if (command is JumpCommand)
-                        CheckForRegions(commandIndex, targetIndex, lineNumber, "jump");
+                        CheckForRegions(source, commandIndex, targetIndex, "jump");
                     else if (command is ChoiceCommand)
-                        CheckForRegions(commandIndex, targetIndex, lineNumber, "choice option");
+                        CheckForRegions(source, commandIndex, targetIndex, "choice option");
                 }
             }
 
             // Ruling 16: a for body is a closed region [start, end]. Its start and end are inside,
             // so a 'continue'-style jump to the head and a 'break'-style landing on the pop stay
             // legal; anything crossing the boundary in either direction is a compile error.
-            private void CheckForRegions(int sourceIndex, int targetIndex, int lineNumber, string what)
+            private void CheckForRegions(SourceRef source, int sourceIndex, int targetIndex, string what)
             {
                 foreach ((int start, int end) in _forRegions)
                 {
@@ -489,13 +524,13 @@ namespace NovelForge.Runtime
                     bool targetInside = targetIndex >= start && targetIndex <= end;
 
                     if (sourceInside && !targetInside)
-                        throw new ParseException(lineNumber, $"{what} escapes a 'for' loop.");
+                        throw new ParseException(source, $"{what} escapes a 'for' loop.");
                     if (!sourceInside && targetInside)
-                        throw new ParseException(lineNumber, $"{what} jumps into a 'for' loop.");
+                        throw new ParseException(source, $"{what} jumps into a 'for' loop.");
                 }
             }
 
-            private string AllocateId(string explicitId, int lineNumber)
+            private string AllocateId(string explicitId, SourceRef source)
             {
                 _lineIdOrdinal++;
                 string id = explicitId;
@@ -507,7 +542,7 @@ namespace NovelForge.Runtime
                         id = $"{_currentLabel}_{++number}";
                 }
                 if (!_usedIds.Add(id))
-                    throw new ParseException(lineNumber, $"Duplicate localization id '{id}'.");
+                    throw new ParseException(source, $"Duplicate localization id '{id}'.");
                 return id;
             }
 
@@ -583,47 +618,55 @@ namespace NovelForge.Runtime
 
         // A comment attaches to the first command emitted from the line that follows it (the old
         // compiler's pendingComment). Comments are not part of the statement AST, so they are read
-        // back from the source lines when the caller has them.
+        // back from the source lines when the caller has them. With 'include' each file has its own
+        // lines, so comments are keyed by (file, line).
         private sealed class CommentMap
         {
-            private readonly Dictionary<int, string> _byLine;
-            private readonly HashSet<int> _taken = new HashSet<int>();
+            private readonly Dictionary<(string file, int line), string> _byLine;
+            private readonly HashSet<(string file, int line)> _taken = new HashSet<(string, int)>();
 
-            private CommentMap(Dictionary<int, string> byLine) => _byLine = byLine;
+            private CommentMap(Dictionary<(string, int), string> byLine) => _byLine = byLine;
 
-            public static CommentMap FromLines(IReadOnlyList<string> sourceLines)
+            public static CommentMap FromSources(IReadOnlyDictionary<string, IReadOnlyList<string>> sources)
             {
-                var byLine = new Dictionary<int, string>();
-                if (sourceLines == null)
+                var byLine = new Dictionary<(string file, int line), string>();
+                if (sources == null)
                     return new CommentMap(byLine);
 
-                string pending = null;
-                for (int i = 0; i < sourceLines.Count; i++)
+                foreach (KeyValuePair<string, IReadOnlyList<string>> file in sources)
                 {
-                    string line = sourceLines[i].Trim();
-                    if (line.Length == 0)
-                        continue;
-                    if (line.StartsWith("//", StringComparison.Ordinal))
+                    string pending = null;
+                    IReadOnlyList<string> lines = file.Value;
+                    for (int i = 0; i < lines.Count; i++)
                     {
-                        pending = line.Substring(2).Trim();
-                        continue;
-                    }
-                    if (DslGrammar.TryParseLabel(line, out _))
-                    {
-                        pending = null;
-                        continue;
-                    }
-                    if (pending != null)
-                    {
-                        byLine[i + 1] = pending;
-                        pending = null;
+                        string line = lines[i].Trim();
+                        if (line.Length == 0)
+                            continue;
+                        if (line.StartsWith("//", StringComparison.Ordinal))
+                        {
+                            pending = line.Substring(2).Trim();
+                            continue;
+                        }
+                        if (DslGrammar.TryParseLabel(line, out _))
+                        {
+                            pending = null;
+                            continue;
+                        }
+                        if (pending != null)
+                        {
+                            byLine[(file.Key, i + 1)] = pending;
+                            pending = null;
+                        }
                     }
                 }
                 return new CommentMap(byLine);
             }
 
-            public string Take(int line) =>
-                _byLine.TryGetValue(line, out string comment) && _taken.Add(line) ? comment : null;
+            public string Take(SourceRef source)
+            {
+                (string file, int line) key = (source.File ?? string.Empty, source.Line);
+                return _byLine.TryGetValue(key, out string comment) && _taken.Add(key) ? comment : null;
+            }
         }
     }
 }
