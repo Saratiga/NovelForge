@@ -11,7 +11,7 @@ namespace NovelForge.Editor.Tests
 
             var result = DslAutocompleteProvider.GetCandidates("b", 1, commands, System.Array.Empty<string>());
 
-            CollectionAssert.AreEqual(new[] { "background_music", "bg" }, result);
+            CollectionAssert.AreEqual(new[] { "background_music", "bg", "break" }, result);
         }
 
         [Test]
@@ -81,6 +81,103 @@ namespace NovelForge.Editor.Tests
                 NovelForge.Runtime.CommandRegistry.CreateDefault().RegisteredNames, System.Array.Empty<string>());
 
             CollectionAssert.Contains(result, "test_editor_cmd");
+        }
+
+        [Test]
+        public void GetCandidates_AtLineStart_SuggestsTheNewKeywords()
+        {
+            var expectedByPrefix = new (string Prefix, string Keyword)[]
+            {
+                ("wh", "while"),
+                ("elsei", "elseif"),
+                ("cont", "continue"),
+                ("endf", "endfor"),
+                ("func", "function"),
+                ("params", "params"),
+                ("inclu", "include"),
+            };
+
+            foreach ((string prefix, string keyword) in expectedByPrefix)
+            {
+                var result = DslAutocompleteProvider.GetCandidates(prefix, prefix.Length,
+                    System.Array.Empty<string>(), System.Array.Empty<string>());
+
+                CollectionAssert.Contains(result, keyword);
+            }
+        }
+
+        [Test]
+        public void GetCandidates_InExpression_SuggestsFunctionsAndVariables()
+        {
+            string source = "function roll(dice)\n  set total = 0\n  return total\nendfunction\nset result = ";
+
+            var result = DslAutocompleteProvider.GetCandidates(source, source.Length,
+                System.Array.Empty<string>(), System.Array.Empty<string>());
+
+            CollectionAssert.Contains(result, "roll");
+            CollectionAssert.Contains(result, "total");
+            CollectionAssert.Contains(result, "dice");
+        }
+
+        [Test]
+        public void GetCandidates_InExpression_SuggestsLogicalKeywords()
+        {
+            var result = DslAutocompleteProvider.GetCandidates("if ", 3,
+                System.Array.Empty<string>(), System.Array.Empty<string>());
+
+            CollectionAssert.Contains(result, "and");
+            CollectionAssert.Contains(result, "or");
+            CollectionAssert.Contains(result, "not");
+            CollectionAssert.Contains(result, "true");
+            CollectionAssert.Contains(result, "false");
+            CollectionAssert.Contains(result, "null");
+        }
+
+        [Test]
+        public void GetCandidates_InInterpolation_SuggestsVariables()
+        {
+            string source = "set health = 10\nAlice: HP {hea";
+
+            var result = DslAutocompleteProvider.GetCandidates(source, source.Length,
+                System.Array.Empty<string>(), System.Array.Empty<string>());
+
+            CollectionAssert.Contains(result, "health");
+        }
+
+        [Test]
+        public void GetCandidates_InChoiceCondition_SuggestsVariables()
+        {
+            string source = "set score = 3\n\"Yes\" if sco";
+
+            var result = DslAutocompleteProvider.GetCandidates(source, source.Length,
+                System.Array.Empty<string>(), System.Array.Empty<string>());
+
+            CollectionAssert.Contains(result, "score");
+        }
+
+        [Test]
+        public void GetCandidates_InForLoopAndLocalLists_SuggestsVariableNames()
+        {
+            string source = "for item in items\nendfor\nlocal cached, temp\nset x = ";
+
+            var result = DslAutocompleteProvider.GetCandidates(source, source.Length,
+                System.Array.Empty<string>(), System.Array.Empty<string>());
+
+            CollectionAssert.Contains(result, "item");
+            CollectionAssert.Contains(result, "cached");
+            CollectionAssert.Contains(result, "temp");
+        }
+
+        [Test]
+        public void GetCandidates_OutsideExpression_DoesNotSuggestVariablesOrFunctions()
+        {
+            string source = "function roll(dice)\nendfunction\nset total = 1\njump ";
+
+            var result = DslAutocompleteProvider.GetCandidates(source, source.Length,
+                System.Array.Empty<string>(), System.Array.Empty<string>());
+
+            CollectionAssert.DoesNotContain(result, "roll");
+            CollectionAssert.DoesNotContain(result, "total");
         }
     }
 }

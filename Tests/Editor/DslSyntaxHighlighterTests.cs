@@ -103,5 +103,119 @@ namespace NovelForge.Editor.Tests
             AssertColored(result, "@rain_1");
             StringAssert.Contains(" Room #3, again. ", result);
         }
+
+        [Test]
+        public void ExpressionKeywords_AreColoredAnywhereOnACodeLine()
+        {
+            // 'not'/'and'/'true' are expression keywords, not first words: they must be colored
+            // wherever they appear in code.
+            string result = DslSyntaxHighlighter.ToRichText("if not ready and flag != true");
+
+            AssertColored(result, "if");
+            AssertColored(result, "not");
+            AssertColored(result, "and");
+            AssertColored(result, "true");
+        }
+
+        [Test]
+        public void ForInLine_ColorsBothKeywords()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("for item in items");
+
+            AssertColored(result, "for");
+            AssertColored(result, "in");
+        }
+
+        [Test]
+        public void ComparisonAndArithmeticOperators_AreColored()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("elseif count >= 2 and count < 10 or count == 7");
+
+            AssertColored(result, ">=");
+            AssertColored(result, "<");
+            AssertColored(result, "==");
+        }
+
+        [Test]
+        public void CompoundAssignmentOperators_AreColored()
+        {
+            AssertColored(DslSyntaxHighlighter.ToRichText("set hp += 1"), "+=");
+            AssertColored(DslSyntaxHighlighter.ToRichText("set hp -= 1"), "-=");
+            AssertColored(DslSyntaxHighlighter.ToRichText("set hp *= 2"), "*=");
+            AssertColored(DslSyntaxHighlighter.ToRichText("set hp /= 2"), "/=");
+            AssertColored(DslSyntaxHighlighter.ToRichText("set hp %= 2"), "%=");
+        }
+
+        [Test]
+        public void StringLiteralAndAssignment_AreColored()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("set name = \"Alice\"");
+
+            AssertColored(result, "set");
+            AssertColored(result, "=");
+            AssertColored(result, "\"Alice\"");
+        }
+
+        [Test]
+        public void EscapesInProse_AreColored()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("Alice: a \\# b \\@c \\{d \\left e \\right f \\center g");
+
+            AssertColored(result, "\\#");
+            AssertColored(result, "\\@");
+            AssertColored(result, "\\{");
+            AssertColored(result, "\\left");
+            AssertColored(result, "\\right");
+            AssertColored(result, "\\center");
+        }
+
+        [Test]
+        public void InterpolationInProse_ColorsBracesAndInnerExpression()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("Alice: value {health + 1} now");
+
+            AssertColored(result, "{");
+            AssertColored(result, "}");
+            AssertColored(result, "+");
+        }
+
+        [Test]
+        public void InterpolationInProse_ColorsInnerKeywords()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("> the door {not locked} opens");
+
+            AssertColored(result, "not");
+        }
+
+        [Test]
+        public void ConditionalChoiceOption_ColorsTextConditionAndTarget()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("\"Yes\" if score >= 2 -> yes_label");
+
+            AssertColored(result, "\"Yes\"");
+            AssertColored(result, "if");
+            AssertColored(result, ">=");
+            AssertColored(result, "yes_label");
+        }
+
+        [Test]
+        public void InlineComment_IsColoredAndCodeBeforeItStillHighlighted()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("set hp = 3 // max");
+
+            AssertColored(result, "set");
+            AssertColored(result, "// max");
+        }
+
+        [Test]
+        public void ProseText_DoesNotColorKeywordsOrOperators()
+        {
+            string result = DslSyntaxHighlighter.ToRichText("> and or not 1 < 2");
+
+            AssertColored(result, ">");
+            StringAssert.DoesNotMatch(@"<color=#[0-9A-Fa-f]{6}>and</color>", result);
+            StringAssert.DoesNotMatch(@"<color=#[0-9A-Fa-f]{6}>or</color>", result);
+            StringAssert.DoesNotMatch(@"<color=#[0-9A-Fa-f]{6}>not</color>", result);
+        }
     }
 }
