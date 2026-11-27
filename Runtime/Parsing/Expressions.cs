@@ -226,9 +226,12 @@ namespace NovelForge.Runtime
             for (int i = 0; i < args.Length; i++)
                 args[i] = Args[i].Evaluate(ctx);
 
-            // Built-ins first; script-defined functions are resolved by a later task.
+            // Built-ins first; then script-defined functions from the surrounding script.
             if (BuiltinFunctions.TryInvoke(Name, args, out object result))
                 return result;
+
+            if (ctx.Functions != null && ctx.Functions.TryGetValue(Name, out FunctionDefinition function))
+                return ScriptFunctionEvaluator.Evaluate(function, args, ctx);
 
             throw new EvaluationException($"Unknown function '{Name}'.");
         }
