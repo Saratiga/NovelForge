@@ -44,6 +44,23 @@ namespace NovelForge.Editor
                 CheckLength(number, text, maxLineLength, maxChoiceLength, issues, file);
                 CheckContent(number, text, characters, backgrounds, audio, issues, file);
             }
+            AddUnvoicedLineIssues(lines, audio, issues);
+        }
+
+        // A line with an @id but no voice clip. Only for novels that have any voice at all:
+        // without clips every line would warn.
+        private static void AddUnvoicedLineIssues(List<(string File, int Number, string Text)> lines, AudioLibrary audio, List<ScriptIssue> issues)
+        {
+            if (audio == null || audio.voiceClips == null || audio.voiceClips.Length == 0)
+                return;
+            foreach (var (file, number, text) in lines)
+            {
+                if (!DslLinePatterns.NarrationLine.IsMatch(text) && !DslLinePatterns.DialogueLine.IsMatch(text))
+                    continue;
+                Match id = DslGrammar.IdTag.Match(text);
+                if (id.Success && !audio.TryGetVoiceClip(id.Groups[1].Value, out _))
+                    issues.Add(new ScriptIssue(number, ScriptIssueKind.UnvoicedLine, $"line @{id.Groups[1].Value} has no voice clip", file));
+            }
         }
 
         // Checks that need the statement tree rather than one line at a time: a break/continue
@@ -339,6 +356,7 @@ namespace NovelForge.Editor
                 "cg" when backgrounds != null => id == "hide" || (id.Length > 0 && backgrounds.TryGetCgSprite(id, out _)),
                 "music" when audio != null => id == "stop" || (id.Length > 0 && audio.TryGetMusicClip(id, out _)),
                 "sfx" when audio != null => id.Length > 0 && audio.TryGetSfxClip(id, out _),
+                "voice" when audio != null => id.Length > 0 && audio.TryGetVoiceClip(id, out _),
                 _ => null,
             };
             if (found == false)

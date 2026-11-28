@@ -173,6 +173,43 @@ endif";
         }
 
         [Test]
+        public void VoiceCommand_WithAnUnknownId_IsReported()
+        {
+            Fill(_audio, "voiceClips", "clip", Track(AudioClip.Create("scream", 100, 1, 44100, false)), "scream");
+
+            var issues = Find("voice thunder");
+
+            Assert.That(Where(issues, ScriptIssueKind.MissingContent), Is.EqualTo(new[] { "line 1: voice 'thunder'" }));
+        }
+
+        [Test]
+        public void LineWithAnId_ButNoVoiceClip_Warns()
+        {
+            Fill(_audio, "voiceClips", "clip", Track(AudioClip.Create("v", 100, 1, 44100, false)), "line1");
+
+            var issues = Find("> Привет @line1\nvera: Эй @line2");
+
+            Assert.That(Where(issues, ScriptIssueKind.UnvoicedLine), Is.EqualTo(new[] { "line 2: line @line2 has no voice clip" }));
+            Assert.That(issues.First(i => i.Kind == ScriptIssueKind.UnvoicedLine).IsError, Is.False);
+        }
+
+        [Test]
+        public void UnvoicedLine_WithoutAnyVoiceClips_NotReported()
+        {
+            var issues = Find("> Привет @line1");
+
+            Assert.That(Where(issues, ScriptIssueKind.UnvoicedLine), Is.Empty);
+        }
+
+        [Test]
+        public void UnvoicedLine_WithoutAnAudioLibrary_NotReported()
+        {
+            var issues = ScriptLineChecks.Find("> Привет @line1\n", null, null, null);
+
+            Assert.That(issues.Any(i => i.Kind == ScriptIssueKind.UnvoicedLine), Is.False);
+        }
+
+        [Test]
         public void NoFalsePositives()
         {
             var issues = Find(

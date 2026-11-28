@@ -10,6 +10,7 @@ namespace NovelForge.Editor
         LongLine,
         LongChoice,
         MissingContent,
+        UnvoicedLine,
         DeadEnd,
         Loop,
         UnstampedLine,
