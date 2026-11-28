@@ -242,6 +242,7 @@ namespace NovelForge.UI
                 _ = Settings;
             else
                 ApplySettings();
+            ApplyVoiceLibrary();
         }
 
         private void ResetStage()
@@ -369,6 +370,9 @@ namespace NovelForge.UI
 
         private void OnLanguageChanged()
         {
+            if (audio != null)
+                audio.StopVoice();
+            ApplyVoiceLibrary();
             if (Context == null)
                 return;
             Context.Localization = CurrentLocalization();
@@ -376,6 +380,28 @@ namespace NovelForge.UI
             {
                 PlaybackSnapshot snapshot = Playback.CreateSnapshot();
                 RestartAt(Playback.Script, snapshot.PointerIndex, snapshot.CallStack);
+            }
+        }
+
+        // The voice follows the language: the source language uses the presenter's own library, a
+        // translation its entry's; an entry without one is silence. With no languages configured
+        // the presenter is never touched.
+        private void ApplyVoiceLibrary()
+        {
+            if (audio == null || _languages == null || languages == null || languages.Length == 0)
+                return;
+            if (_languages.CurrentCode == sourceLanguageCode)
+            {
+                audio.ClearVoiceLibraryOverride();
+                return;
+            }
+            foreach (LanguageEntry entry in languages)
+            {
+                if (entry != null && entry.code == _languages.CurrentCode)
+                {
+                    audio.SetVoiceLibraryOverride(entry.voiceLibrary);
+                    return;
+                }
             }
         }
 

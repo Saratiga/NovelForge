@@ -11,6 +11,9 @@ namespace NovelForge.Runtime
         // In that language: "Русский". The settings panel shows it.
         public string name;
         public TextAsset file;
+        // This language's voice clips; null means the language has no voice (silence, not the
+        // source language's voice).
+        public AudioLibrary voiceLibrary;
     }
 
     public readonly struct LanguageOption
