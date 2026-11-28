@@ -58,11 +58,10 @@ namespace NovelForge.Runtime
             float voiceSeconds = 0f;
             if (context.Audio != null)
             {
-                // Skipping fires effects many times a second; silence beats a din.
+                // The previous line's voice ends with the advance; a 'voice' command's clip plays on.
+                context.Audio.StopLineVoice();
                 if (!string.IsNullOrEmpty(_lineId) && context.Reading?.Mode != ReadingMode.Skip)
                     voiceSeconds = context.Audio.PlayLineVoice(_lineId);
-                else
-                    context.Audio.StopLineVoice();
             }
             yield return context.Dialogue.ShowLine(_characterId, text, _emotion, _position, alreadyRead, voiceSeconds);
             // Recorded once the player moves on: a save points at the line on screen, which plays again after a

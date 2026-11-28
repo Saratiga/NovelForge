@@ -95,13 +95,14 @@ namespace NovelForge.Runtime
         private AudioLibrary ActiveVoiceLibrary =>
             _hasVoiceOverride ? _voiceOverride : (voiceLibrary != null ? voiceLibrary : library);
 
-        // A line's own voice: replaces whatever the channel plays and answers the clip's length,
-        // so auto mode can wait for it. No matching clip is silence, not an error — voice may be
-        // recorded for some lines only. The clip is looked up before the source is checked: a scene
-        // without a voice source (an older built scene) must not log an error per unvoiced line.
+        // A line's own voice. Only a clip actually replaces whatever plays: with no matching
+        // clip the channel is left alone, so a 'voice' command's clip plays on under an unvoiced
+        // line. Returns the clip's length so auto mode can wait for it; no clip is silence, not an
+        // error — voice may be recorded for some lines only. The clip is looked up before the
+        // source is checked: a scene without a voice source (an older built scene) must not log
+        // an error per unvoiced line.
         public float PlayLineVoice(string clipId)
         {
-            StopVoice();
             AudioLibrary active = ActiveVoiceLibrary;
             if (active == null || !active.TryGetVoiceClip(clipId, out AudioClip clip))
                 return 0f;
@@ -110,6 +111,7 @@ namespace NovelForge.Runtime
                 Debug.LogError("NovelForge: AudioPresenter is missing voiceSource — skipping voice.");
                 return 0f;
             }
+            StopVoice();
             _lineVoicePlaying = true;
             voiceSource.clip = clip;
             voiceSource.volume = _voiceVolume;

@@ -66,6 +66,15 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void PlayLineVoice_WithoutAClip_LeavesACommandVoicePlaying()
+        {
+            _presenter.PlayVoice("greeting");
+
+            Assert.That(_presenter.PlayLineVoice("nope"), Is.EqualTo(0f));
+            Assert.That(_presenter.voiceSource.clip, Is.Not.Null, "an unvoiced line must not cut a command voice");
+        }
+
+        [Test]
         public void PlayLineVoice_ReplacesThePlayingVoice()
         {
             _presenter.PlayLineVoice("greeting");
