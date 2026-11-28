@@ -713,7 +713,7 @@ namespace NovelForge.Editor.Tests
             Assert.That(Find(built, "TextSpeedRow").IsChildOf(scroll), Is.True);
             Assert.That(Find(built, "LanguageRow").IsChildOf(scroll), Is.True);
             LayoutProfile.AreaHeight area = built.Canvas.GetComponent<LayoutProfile>().heights.Single(h => h.element.transform == scroll);
-            Assert.That(area.normal, Is.EqualTo(7 * 84f + 6 * 18f));
+            Assert.That(area.normal, Is.EqualTo(720f), "eight rows overflow the scroll's height");
             Assert.That(area.compact, Is.EqualTo(720f));
         }
 

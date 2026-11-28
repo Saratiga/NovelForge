@@ -107,7 +107,7 @@ namespace NovelForge.Editor
             // A portrait novel has no full screen toggle: full screen on a wide monitor has no room for its layout.
             bool portrait = kit.Orientation == NovelOrientation.Portrait;
             int toggles = portrait ? 1 : 2;
-            int count = 4 + toggles + (withLanguages ? 1 : 0);
+            int count = 5 + toggles + (withLanguages ? 1 : 0);
             NovelLayoutMetrics metrics = kit.Metrics;
             // Toggles are one button tall; the others are as tall as the stacked row, or a button if rows are not stacked.
             float RowsHeight(float button) => (kit.StackedRowHeight > 0f ? (count - toggles) * kit.StackedRowHeight + toggles * button : count * button)
@@ -125,6 +125,7 @@ namespace NovelForge.Editor
             view.autoSpeed = kit.SettingsSlider("AutoSpeed", rows, kit.Caption(nameof(NovelCaptions.autoSpeed)));
             view.musicVolume = kit.SettingsSlider("Music", rows, kit.Caption(nameof(NovelCaptions.music)));
             view.sfxVolume = kit.SettingsSlider("Sfx", rows, kit.Caption(nameof(NovelCaptions.sfx)));
+            view.voiceVolume = kit.SettingsSlider("Voice", rows, kit.Caption(nameof(NovelCaptions.voice)));
             if (!portrait)
                 view.fullScreen = kit.SettingsToggle("FullScreenToggle", rows, kit.Caption(nameof(NovelCaptions.fullScreen)));
             view.skipUnread = kit.SettingsToggle("SkipUnreadToggle", rows, kit.Caption(nameof(NovelCaptions.skipUnread)));

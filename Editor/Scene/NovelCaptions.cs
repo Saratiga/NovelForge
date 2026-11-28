@@ -13,7 +13,7 @@ namespace NovelForge.Editor
         public string newGame, continueGame, loadGame, exit, endings, gallery, settings;
         public string menu, pauseHeading, save, load, toTitle, resume, back;
         public string saveLoadHeading, settingsHeading, endingsHeading, galleryHeading, historyHeading;
-        public string textSpeed, autoSpeed, music, sfx, fullScreen, skipUnread, language;
+        public string textSpeed, autoSpeed, music, sfx, voice, fullScreen, skipUnread, language;
         public string endingHidden, galleryLocked;
         public string auto, skip, history, quickSave, quickLoad, saved, option;
         public SaveLoadView.Texts saveLoad = SaveLoadView.Texts.English;
@@ -51,6 +51,7 @@ namespace NovelForge.Editor
             autoSpeed = "Скорость авточтения",
             music = "Музыка",
             sfx = "Звуки",
+            voice = "Голос",
             fullScreen = "Полный экран",
             skipUnread = "Пропускать непрочитанное",
             language = "Язык",
@@ -103,6 +104,7 @@ namespace NovelForge.Editor
             autoSpeed = "Auto speed",
             music = "Music",
             sfx = "Sounds",
+            voice = "Voice",
             fullScreen = "Full screen",
             skipUnread = "Skip unread text",
             language = "Language",

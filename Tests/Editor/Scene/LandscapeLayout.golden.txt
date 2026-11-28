@@ -1,6 +1,6 @@
 scaler|1920,1080|0.5
 profile|34,30,84|46,40,128
-area|SettingsScroll|696|720
+area|SettingsScroll|720|720
 /0:SafeArea|0,0|1,1|0.5,0.5|0,0|0,0
 /0:SafeArea/0:Gameplay|0,0|1,1|0.5,0.5|0,0|0,0
 /0:SafeArea/0:Gameplay/0:Story|0,0|1,1|0.5,0.5|0,0|0,0
@@ -133,7 +133,7 @@ area|SettingsScroll|696|720
 /2:Panels/2:Settings/0:Content|0,0|1,1|0.5,0.5|0,0|0,0
 /2:Panels/2:Settings/0:Content/0:Column|0.5,0.5|0.5,0.5|0.5,0.5|0,0|1400,0|gap=18
 /2:Panels/2:Settings/0:Content/0:Column/0:Heading|0.5,0.5|0.5,0.5|0.5,0.5|0,0|1000,80|h=80|font=56
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll|0.5,0.5|0.5,0.5|0.5,0.5|0,0|1000,696|h=696
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll|0.5,0.5|0.5,0.5|0.5,0.5|0,0|1000,720|h=720
 /2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport|0,0|1,1|0.5,0.5|0,0|0,0
 /2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows|0,1|1,1|0.5,1|0,0|0,0|gap=18
 /2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/0:TextSpeedRow|0.5,0.5|0.5,0.5|0.5,0.5|0,0|1000,84|h=84
@@ -168,16 +168,24 @@ area|SettingsScroll|696|720
 /2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/3:SfxRow/1:SfxSlider/1:Fill Area/0:Fill|0,0|0,1|0.5,0.5|0,0|10,0
 /2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/3:SfxRow/1:SfxSlider/2:Handle Slide Area|0,0.2|1,0.8|0.5,0.5|0,0|-20,0
 /2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/3:SfxRow/1:SfxSlider/2:Handle Slide Area/0:Handle|0,0|0,1|0.5,0.5|0,0|56,0
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:FullScreenToggle|0.5,0.5|0.5,0.5|0.5,0.5|0,0|640,84|h=84
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:FullScreenToggle/0:OnBar|0,0|1,0|0.5,0|0,6|-24,6
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:FullScreenToggle/1:Label|0,0|1,1|0.5,0.5|0,0|-16,0|font=32
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/5:SkipUnreadToggle|0.5,0.5|0.5,0.5|0.5,0.5|0,0|640,84|h=84
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/5:SkipUnreadToggle/0:OnBar|0,0|1,0|0.5,0|0,6|-24,6
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/5:SkipUnreadToggle/1:Label|0,0|1,1|0.5,0.5|0,0|-16,0|font=32
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/6:LanguageRow|0.5,0.5|0.5,0.5|0.5,0.5|0,0|1000,84|h=84
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/6:LanguageRow/0:Label|0,0|0.5,1|0.5,0.5|0,0|0,0|font=32
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/6:LanguageRow/1:LanguageButton|0.52,0.5|1,0.5|0.5,0.5|0,0|0,84|h=84
-/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/6:LanguageRow/1:LanguageButton/0:Label|0,0|1,1|0.5,0.5|0,0|-32,0|font=32
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:VoiceRow|0.5,0.5|0.5,0.5|0.5,0.5|0,0|1000,84|h=84
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:VoiceRow/0:Label|0,0|0.5,1|0.5,0.5|0,0|0,0|font=32
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:VoiceRow/1:VoiceSlider|0.52,0.5|1,0.5|0.5,0.5|0,0|0,84
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:VoiceRow/1:VoiceSlider/0:Background|0,0.42|1,0.58|0.5,0.5|0,0|0,0
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:VoiceRow/1:VoiceSlider/1:Fill Area|0,0.42|1,0.58|0.5,0.5|-5,0|-20,0
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:VoiceRow/1:VoiceSlider/1:Fill Area/0:Fill|0,0|0,1|0.5,0.5|0,0|10,0
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:VoiceRow/1:VoiceSlider/2:Handle Slide Area|0,0.2|1,0.8|0.5,0.5|0,0|-20,0
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/4:VoiceRow/1:VoiceSlider/2:Handle Slide Area/0:Handle|0,0|0,1|0.5,0.5|0,0|56,0
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/5:FullScreenToggle|0.5,0.5|0.5,0.5|0.5,0.5|0,0|640,84|h=84
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/5:FullScreenToggle/0:OnBar|0,0|1,0|0.5,0|0,6|-24,6
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/5:FullScreenToggle/1:Label|0,0|1,1|0.5,0.5|0,0|-16,0|font=32
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/6:SkipUnreadToggle|0.5,0.5|0.5,0.5|0.5,0.5|0,0|640,84|h=84
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/6:SkipUnreadToggle/0:OnBar|0,0|1,0|0.5,0|0,6|-24,6
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/6:SkipUnreadToggle/1:Label|0,0|1,1|0.5,0.5|0,0|-16,0|font=32
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/7:LanguageRow|0.5,0.5|0.5,0.5|0.5,0.5|0,0|1000,84|h=84
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/7:LanguageRow/0:Label|0,0|0.5,1|0.5,0.5|0,0|0,0|font=32
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/7:LanguageRow/1:LanguageButton|0.52,0.5|1,0.5|0.5,0.5|0,0|0,84|h=84
+/2:Panels/2:Settings/0:Content/0:Column/1:SettingsScroll/0:Viewport/0:SettingsRows/7:LanguageRow/1:LanguageButton/0:Label|0,0|1,1|0.5,0.5|0,0|-32,0|font=32
 /2:Panels/2:Settings/0:Content/0:Column/2:CloseButton|0.5,0.5|0.5,0.5|0.5,0.5|0,0|520,84|h=84
 /2:Panels/2:Settings/0:Content/0:Column/2:CloseButton/0:Label|0,0|1,1|0.5,0.5|0,0|-32,0|font=32
 /2:Panels/3:Gallery|0,0|1,1|0.5,0.5|0,0|0,0

@@ -76,6 +76,7 @@ namespace NovelForge.Editor
             audio.musicSourceA = Music("MusicA", audioRoot.transform);
             audio.musicSourceB = Music("MusicB", audioRoot.transform);
             audio.sfxVoiceParent = sfxVoices;
+            audio.voiceSource = Voice("Voice", audioRoot.transform);
 
             return new Result { Camera = camera, Backgrounds = backgrounds, Actors = actors, Audio = audio, Effects = effects };
         }
@@ -94,6 +95,14 @@ namespace NovelForge.Editor
             var source = new GameObject(name).AddComponent<AudioSource>();
             source.transform.SetParent(parent);
             source.loop = true;
+            source.playOnAwake = false;
+            return source;
+        }
+
+        private static AudioSource Voice(string name, Transform parent)
+        {
+            var source = new GameObject(name).AddComponent<AudioSource>();
+            source.transform.SetParent(parent);
             source.playOnAwake = false;
             return source;
         }

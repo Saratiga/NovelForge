@@ -366,7 +366,10 @@ namespace NovelForge.Editor.Tests
             LayoutElement[] elements = rows.Cast<Transform>().Select(row => row.GetComponent<LayoutElement>()).ToArray();
             float height = elements.Sum(element => element.preferredHeight) + (elements.Length - 1) * spacing;
 
-            Assert.That(rows.parent.parent.GetComponent<LayoutElement>().preferredHeight, Is.EqualTo(height).Within(0.5f));
+            // With enough rows the settings scroll caps at the portrait max height and the rows
+            // scroll; the panel is always as tall as its rows, bounded by what fits the screen.
+            float max = NovelLayoutMetrics.Portrait().SettingsMaxHeight;
+            Assert.That(rows.parent.parent.GetComponent<LayoutElement>().preferredHeight, Is.EqualTo(Mathf.Min(height, max)).Within(0.5f));
         }
 
         [Test]
