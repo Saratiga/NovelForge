@@ -36,7 +36,7 @@ namespace NovelForge.UI.Tests
 
         private static MemorySettingsStorage Stored() => new()
         {
-            Initial = new SettingsData { TextSpeed = 1f, AutoSpeed = 0f, SkipUnread = true, MusicVolume = 0.5f, SfxVolume = 0.2f },
+            Initial = new SettingsData { TextSpeed = 1f, AutoSpeed = 0f, SkipUnread = true, MusicVolume = 0.5f, SfxVolume = 0.2f, VoiceVolume = 0.4f },
         };
 
         [Test]
@@ -71,6 +71,7 @@ namespace NovelForge.UI.Tests
             Assert.That(runner.Reading.SkipUnread, Is.True);
             Assert.That(runner.audio.MusicVolume, Is.EqualTo(0.5f));
             Assert.That(runner.audio.SfxVolume, Is.EqualTo(0.2f));
+            Assert.That(runner.audio.VoiceVolume, Is.EqualTo(0.4f));
         }
 
         [Test]

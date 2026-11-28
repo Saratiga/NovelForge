@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace NovelForge.UI
 {
-    // A settings panel: text and auto speed, music and sound volume, full screen, skip unread, language. Every control is
+    // A settings panel: text and auto speed, music, sound and voice volume, full screen, skip unread, language. Every control is
     // optional; an unassigned one is simply not there. Changes apply at once (through NovelRunner.Settings) and are
     // written to disk when the panel closes or the application pauses, not on every slider step, and only if something
     // changed. The full screen toggle shows only in desktop builds; it shows the mode the window is in, so a change made
@@ -16,6 +16,7 @@ namespace NovelForge.UI
         [SerializeField] internal Slider autoSpeed;
         [SerializeField] internal Slider musicVolume;
         [SerializeField] internal Slider sfxVolume;
+        [SerializeField] internal Slider voiceVolume;
         [SerializeField] internal Toggle fullScreen;
         [SerializeField] internal Toggle skipUnread;
         [SerializeField] internal GameObject languageRow;
@@ -52,7 +53,7 @@ namespace NovelForge.UI
             if (fullScreen != null)
                 fullScreen.gameObject.SetActive(IsDesktop);
             // Settings are 0..1; a slider left at another range in the scene would write wrong values.
-            foreach (Slider slider in new[] { textSpeed, autoSpeed, musicVolume, sfxVolume })
+            foreach (Slider slider in new[] { textSpeed, autoSpeed, musicVolume, sfxVolume, voiceVolume })
             {
                 if (slider == null)
                     continue;
@@ -137,6 +138,7 @@ namespace NovelForge.UI
             if (autoSpeed != null) autoSpeed.SetValueWithoutNotify(_settings.AutoSpeed);
             if (musicVolume != null) musicVolume.SetValueWithoutNotify(_settings.MusicVolume);
             if (sfxVolume != null) sfxVolume.SetValueWithoutNotify(_settings.SfxVolume);
+            if (voiceVolume != null) voiceVolume.SetValueWithoutNotify(_settings.VoiceVolume);
             if (fullScreen != null) fullScreen.SetIsOnWithoutNotify(_settings.FullScreen);
             if (skipUnread != null) skipUnread.SetIsOnWithoutNotify(_settings.SkipUnread);
         }
@@ -150,6 +152,7 @@ namespace NovelForge.UI
             if (autoSpeed != null) autoSpeed.onValueChanged.AddListener(v => { if (_settings != null) _settings.AutoSpeed = v; });
             if (musicVolume != null) musicVolume.onValueChanged.AddListener(v => { if (_settings != null) _settings.MusicVolume = v; });
             if (sfxVolume != null) sfxVolume.onValueChanged.AddListener(v => { if (_settings != null) _settings.SfxVolume = v; });
+            if (voiceVolume != null) voiceVolume.onValueChanged.AddListener(v => { if (_settings != null) _settings.VoiceVolume = v; });
             if (skipUnread != null) skipUnread.onValueChanged.AddListener(v => { if (_settings != null) _settings.SkipUnread = v; });
             if (fullScreen != null) fullScreen.onValueChanged.AddListener(OnFullScreenChanged);
             if (languageButton != null) languageButton.onClick.AddListener(OnLanguageClicked);

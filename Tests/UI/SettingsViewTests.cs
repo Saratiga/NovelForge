@@ -19,7 +19,7 @@ namespace NovelForge.UI.Tests
         {
             _storage = new MemorySettingsStorage
             {
-                Initial = new SettingsData { TextSpeed = 0.25f, AutoSpeed = 0.75f, MusicVolume = 0.5f, SfxVolume = 0.4f, FullScreen = false, SkipUnread = true },
+                Initial = new SettingsData { TextSpeed = 0.25f, AutoSpeed = 0.75f, MusicVolume = 0.5f, SfxVolume = 0.4f, VoiceVolume = 0.35f, FullScreen = false, SkipUnread = true },
             };
             _settings = NovelSettings.Load(_storage);
             SettingsView.IsDesktopOverride = true;
@@ -121,6 +121,7 @@ namespace NovelForge.UI.Tests
             view.autoSpeed = Control<Slider>("AutoSpeed");
             view.musicVolume = Control<Slider>("Music");
             view.sfxVolume = Control<Slider>("Sfx");
+            view.voiceVolume = Control<Slider>("Voice");
             view.fullScreen = Control<Toggle>("FullScreen");
             view.skipUnread = Control<Toggle>("SkipUnread");
             return view;
@@ -137,6 +138,7 @@ namespace NovelForge.UI.Tests
             Assert.That(view.autoSpeed.value, Is.EqualTo(0.75f));
             Assert.That(view.musicVolume.value, Is.EqualTo(0.5f));
             Assert.That(view.sfxVolume.value, Is.EqualTo(0.4f));
+            Assert.That(view.voiceVolume.value, Is.EqualTo(0.35f));
             Assert.That(view.fullScreen.isOn, Is.False);
             Assert.That(view.skipUnread.isOn, Is.True);
         }
@@ -184,6 +186,25 @@ namespace NovelForge.UI.Tests
             Assert.That(_settings.AutoSpeed, Is.EqualTo(0.1f));
             Assert.That(_settings.MusicVolume, Is.EqualTo(0.2f));
             Assert.That(_settings.SfxVolume, Is.EqualTo(0.3f));
+        }
+
+        [Test]
+        public void VoiceVolumeSlider_WritesSettingAndShowsChangesElsewhere()
+        {
+            var go = new GameObject("Settings");
+            _spawned.Add(go);
+            var view = go.AddComponent<SettingsView>();
+            view.voiceVolume = Control<Slider>("Voice");
+            view.Bind(_settings);
+            Assert.That(view.voiceVolume.value, Is.EqualTo(0.35f));
+
+            view.voiceVolume.value = 0.6f;
+            Assert.That(_settings.VoiceVolume, Is.EqualTo(0.6f));
+
+            _settings.VoiceVolume = 0.8f;
+            view.OnEnable();
+
+            Assert.That(view.voiceVolume.value, Is.EqualTo(0.8f));
         }
 
         [Test]

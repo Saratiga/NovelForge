@@ -437,6 +437,7 @@ namespace NovelForge.UI
             {
                 audio.MusicVolume = settings.MusicVolume;
                 audio.SfxVolume = settings.SfxVolume;
+                audio.VoiceVolume = settings.VoiceVolume;
             }
             if (Context?.Reading != null)
                 Context.Reading.SkipUnread = settings.SkipUnread;

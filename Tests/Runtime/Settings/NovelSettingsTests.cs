@@ -129,6 +129,24 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void VoiceVolume_DefaultsToOne()
+        {
+            var settings = NovelSettings.Load(new MemorySettingsStorage());
+
+            Assert.That(settings.VoiceVolume, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void VoiceVolume_ClampsToUnitRange()
+        {
+            var settings = NovelSettings.Load(new MemorySettingsStorage());
+
+            settings.VoiceVolume = 2f;
+
+            Assert.That(settings.VoiceVolume, Is.EqualTo(1f));
+        }
+
+        [Test]
         public void Save_WritesThroughTheStorageItCameFrom()
         {
             var storage = new MemorySettingsStorage();

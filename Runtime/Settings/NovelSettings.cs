@@ -29,6 +29,7 @@ namespace NovelForge.Runtime
                 AutoSpeed = Clamp(stored?.AutoSpeed ?? defaults.AutoSpeed, defaults.AutoSpeed),
                 MusicVolume = Clamp(stored?.MusicVolume ?? defaults.MusicVolume, defaults.MusicVolume),
                 SfxVolume = Clamp(stored?.SfxVolume ?? defaults.SfxVolume, defaults.SfxVolume),
+                VoiceVolume = Clamp(stored?.VoiceVolume ?? defaults.VoiceVolume, defaults.VoiceVolume),
                 FullScreen = stored?.FullScreen ?? currentFullScreen,
                 SkipUnread = stored?.SkipUnread ?? defaults.SkipUnread,
                 Language = stored?.Language,
@@ -58,6 +59,12 @@ namespace NovelForge.Runtime
         {
             get => _data.SfxVolume;
             set => SetFloat(ref _data.SfxVolume, value);
+        }
+
+        public float VoiceVolume
+        {
+            get => _data.VoiceVolume;
+            set => SetFloat(ref _data.VoiceVolume, value);
         }
 
         public bool FullScreen
