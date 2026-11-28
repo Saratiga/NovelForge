@@ -67,5 +67,30 @@ namespace NovelForge.Runtime.Tests
             Assert.IsFalse(found);
             Assert.IsNull(result);
         }
+
+        [Test]
+        public void TryGetVoiceClip_FindsTheClip()
+        {
+            var library = ScriptableObject.CreateInstance<AudioLibrary>();
+            var clip = AudioClip.Create("line", 44100, 1, 44100, false);
+            library.voiceClips = new[] { new AudioLibrary.Entry { id = "line1", clip = clip } };
+
+            Assert.That(library.TryGetVoiceClip("line1", out AudioClip found), Is.True);
+            Assert.That(found, Is.SameAs(clip));
+
+            UnityEngine.Object.DestroyImmediate(library);
+            UnityEngine.Object.DestroyImmediate(clip);
+        }
+
+        [Test]
+        public void TryGetVoiceClip_UnknownId_Misses()
+        {
+            var library = ScriptableObject.CreateInstance<AudioLibrary>();
+
+            Assert.That(library.TryGetVoiceClip("nope", out AudioClip found), Is.False);
+            Assert.That(found, Is.Null);
+
+            UnityEngine.Object.DestroyImmediate(library);
+        }
     }
 }
