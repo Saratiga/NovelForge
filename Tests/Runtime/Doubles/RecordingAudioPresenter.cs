@@ -27,5 +27,21 @@ namespace NovelForge.Runtime.Tests
             SfxCalls.Add(clipId);
             yield break;
         }
+
+        public readonly List<string> LineVoiceCalls = new();
+        // What PlayLineVoice answers, so a test can make a clip of any length.
+        public float LineVoiceLength;
+        public readonly List<string> VoiceCalls = new();
+        public int StopLineVoiceCount;
+
+        public float PlayLineVoice(string clipId)
+        {
+            LineVoiceCalls.Add(clipId);
+            return LineVoiceLength;
+        }
+
+        public void PlayVoice(string clipId) => VoiceCalls.Add(clipId);
+
+        public void StopLineVoice() => StopLineVoiceCount++;
     }
 }

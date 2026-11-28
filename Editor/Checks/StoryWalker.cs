@@ -444,6 +444,9 @@ namespace NovelForge.Editor
             public IEnumerator PlayMusic(string trackId) { yield break; }
             public IEnumerator StopMusic() { yield break; }
             public IEnumerator PlaySfx(string clipId) { yield break; }
+            public float PlayLineVoice(string clipId) => 0f;
+            public void PlayVoice(string clipId) { }
+            public void StopLineVoice() { }
             public IEnumerator ShowBackground(string backgroundId) { yield break; }
             public IEnumerator ShowCg(string cgId) { yield break; }
             public IEnumerator HideCg() { yield break; }

@@ -44,6 +44,12 @@ namespace NovelForge.Runtime.Tests
             yield break;
         }
 
+        public float PlayLineVoice(string clipId) => 0f;
+
+        public void PlayVoice(string clipId) { }
+
+        public void StopLineVoice() { }
+
         public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead)
         {
             Log.Add($"line:{characterId}:{text}");
