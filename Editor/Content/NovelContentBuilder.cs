@@ -63,10 +63,40 @@ namespace NovelForge.Editor
                 (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
             setup.audio.sfxClips = Entries<AudioClip, AudioLibrary.Entry>(audioRoot + "/Sfx", AudioExtensions, setup.audio.sfxClips,
                 (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
+            setup.audio.voiceClips = Entries<AudioClip, AudioLibrary.Entry>(audioRoot + "/Voice", AudioExtensions, setup.audio.voiceClips,
+                (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
+            BuildVoiceLibraries(setup, audioRoot + "/Voice", output);
             EditorUtility.SetDirty(setup.audio);
 
             EditorUtility.SetDirty(setup);
             AssetDatabase.SaveAssets();
+        }
+
+        // Each subfolder of Voice is one language's voice: Content/VoiceLibrary_<code>.asset holding
+        // voice clips only, wired into the matching language entry of the setup.
+        private static void BuildVoiceLibraries(NovelSetup setup, string voiceRoot, string output)
+        {
+            if (!Directory.Exists(voiceRoot))
+                return;
+            foreach (string directory in Directory.GetDirectories(voiceRoot).OrderBy(d => d, System.StringComparer.Ordinal))
+            {
+                string code = Path.GetFileName(directory);
+                string folder = directory.Replace('\\', '/');
+                var library = LoadOrCreate<AudioLibrary>($"{output}/VoiceLibrary_{code}.asset", out _);
+                library.voiceClips = Entries<AudioClip, AudioLibrary.Entry>(folder, AudioExtensions, library.voiceClips,
+                    (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
+                EditorUtility.SetDirty(library);
+
+                LanguageEntry entry = (setup.languages ?? System.Array.Empty<LanguageEntry>())
+                    .FirstOrDefault(e => e != null && e.code == code);
+                if (entry == null)
+                {
+                    Debug.LogWarning($"NovelForge: the voice folder '{folder}' matches no language in the setup — add a language with code '{code}'.");
+                    continue;
+                }
+                if (entry.voiceLibrary == null)
+                    entry.voiceLibrary = library;
+            }
         }
 
         // A file Unity has not imported yet has no asset at its path; one it ignores (a dot file, a .meta) never will.

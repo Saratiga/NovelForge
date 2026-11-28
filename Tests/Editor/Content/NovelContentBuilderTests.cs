@@ -269,6 +269,50 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Rebuild_CollectsVoiceClips()
+        {
+            Wav(Audio + "/Voice/greeting.wav");
+            AssetDatabase.Refresh();
+
+            RebuildExpectingNewCharacter("vera");
+
+            Assert.That(_setup.audio.voiceClips.Length, Is.EqualTo(1));
+            Assert.That(_setup.audio.voiceClips[0].id, Is.EqualTo("greeting"));
+        }
+
+        [Test]
+        public void Rebuild_BuildsAVoiceLibraryPerLanguageFolderAndWiresIt()
+        {
+            Wav(Audio + "/Voice/ru/privet.wav");
+            _setup.languages = new[] { new LanguageEntry { code = "ru", name = "Русский" } };
+            AssetDatabase.Refresh();
+
+            RebuildExpectingNewCharacter("vera");
+
+            var library = AssetDatabase.LoadAssetAtPath<AudioLibrary>(Output + "/VoiceLibrary_ru.asset");
+            Assert.That(library, Is.Not.Null);
+            Assert.That(library.voiceClips.Length, Is.EqualTo(1));
+            Assert.That(library.voiceClips[0].id, Is.EqualTo("privet"));
+            Assert.That(_setup.languages[0].voiceLibrary, Is.SameAs(library));
+            // The language subfolder does not leak into the default voice list.
+            Assert.That(_setup.audio.voiceClips.Length, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Rebuild_VoiceFolderMatchingNoLanguage_Warns()
+        {
+            Wav(Audio + "/Voice/de/hallo.wav");
+            AssetDatabase.Refresh();
+            LogAssert.Expect(LogType.Warning, new Regex("new character 'vera'"));
+            LogAssert.Expect(LogType.Warning, new Regex("voice folder.*matches no language"));
+
+            NovelContentBuilder.Rebuild(_setup);
+
+            // The library is still built; only the wiring needs a language entry.
+            Assert.That(AssetDatabase.LoadAssetAtPath<AudioLibrary>(Output + "/VoiceLibrary_de.asset"), Is.Not.Null);
+        }
+
+        [Test]
         public void AudioFormats_AreTheOnesTheSpecNames()
         {
             Assert.That(NovelContentBuilder.AudioExtensions, Is.EquivalentTo(new[] { ".ogg", ".wav", ".mp3" }));
