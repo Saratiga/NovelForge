@@ -322,7 +322,10 @@ namespace NovelForge.UI
                 keepMusic = audio != null && audio.IsSteadyOn(Context.Scene.Music);
                 ResetStage();
                 if (keepMusic)
+                {
                     audio.StopSfx();
+                    audio.StopVoice();
+                }
                 else if (audio != null)
                     audio.ResetView();
             }

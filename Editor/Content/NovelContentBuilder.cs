@@ -63,9 +63,13 @@ namespace NovelForge.Editor
                 (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
             setup.audio.sfxClips = Entries<AudioClip, AudioLibrary.Entry>(audioRoot + "/Sfx", AudioExtensions, setup.audio.sfxClips,
                 (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
-            setup.audio.voiceClips = Entries<AudioClip, AudioLibrary.Entry>(audioRoot + "/Voice", AudioExtensions, setup.audio.voiceClips,
-                (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
-            BuildVoiceLibraries(setup, audioRoot + "/Voice", output);
+            string voiceRoot = audioRoot + "/Voice";
+            if (Directory.Exists(voiceRoot))
+            {
+                setup.audio.voiceClips = Entries<AudioClip, AudioLibrary.Entry>(voiceRoot, AudioExtensions, setup.audio.voiceClips,
+                    (id, clip) => new AudioLibrary.Entry { id = id, clip = clip });
+            }
+            BuildVoiceLibraries(setup, voiceRoot, output);
             EditorUtility.SetDirty(setup.audio);
 
             EditorUtility.SetDirty(setup);
