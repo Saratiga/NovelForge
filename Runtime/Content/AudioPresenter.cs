@@ -10,6 +10,10 @@ namespace NovelForge.Runtime
         [SerializeField] internal AudioSource musicSourceB;
         [SerializeField] internal float musicCrossfadeSeconds = 1f;
         [SerializeField] internal Transform sfxVoiceParent;
+        [SerializeField] internal AudioSource voiceSource;
+        // The source language's voice clips; null falls back to library. A language switch swaps
+        // the lookup through SetVoiceLibraryOverride instead.
+        [SerializeField] internal AudioLibrary voiceLibrary;
 
         private readonly System.Collections.Generic.List<AudioSource> _sfxPool = new();
         private readonly System.Collections.Generic.HashSet<AudioSource> _busySfxSources = new();
@@ -29,6 +33,11 @@ namespace NovelForge.Runtime
         private float _levelB = 1f;
         private float _musicVolume = 1f;
         private float _sfxVolume = 1f;
+        private float _voiceVolume = 1f;
+        // True while the channel plays a line's own voice; a 'voice' command's clip is not one.
+        private bool _lineVoicePlaying;
+        private AudioLibrary _voiceOverride;
+        private bool _hasVoiceOverride;
 
         // The player's music volume, 0..1. A change is heard at once, also in the middle of a fade.
         public float MusicVolume
@@ -55,6 +64,96 @@ namespace NovelForge.Runtime
                         voice.volume = _sfxVolume;
                 }
             }
+        }
+
+        // The player's voice volume, 0..1, heard at once, also mid-clip.
+        public float VoiceVolume
+        {
+            get => _voiceVolume;
+            set
+            {
+                _voiceVolume = Mathf.Clamp01(value);
+                if (voiceSource != null)
+                    voiceSource.volume = _voiceVolume;
+            }
+        }
+
+        // The current language's voice library; a null override is silence, ClearVoiceLibraryOverride
+        // brings back the source language's voice.
+        internal void SetVoiceLibraryOverride(AudioLibrary overrideLibrary)
+        {
+            _voiceOverride = overrideLibrary;
+            _hasVoiceOverride = true;
+        }
+
+        internal void ClearVoiceLibraryOverride()
+        {
+            _voiceOverride = null;
+            _hasVoiceOverride = false;
+        }
+
+        private AudioLibrary ActiveVoiceLibrary =>
+            _hasVoiceOverride ? _voiceOverride : (voiceLibrary != null ? voiceLibrary : library);
+
+        // A line's own voice: replaces whatever the channel plays and answers the clip's length,
+        // so auto mode can wait for it. No matching clip is silence, not an error — voice may be
+        // recorded for some lines only. The clip is looked up before the source is checked: a scene
+        // without a voice source (an older built scene) must not log an error per unvoiced line.
+        public float PlayLineVoice(string clipId)
+        {
+            StopVoice();
+            AudioLibrary active = ActiveVoiceLibrary;
+            if (active == null || !active.TryGetVoiceClip(clipId, out AudioClip clip))
+                return 0f;
+            if (voiceSource == null)
+            {
+                Debug.LogError("NovelForge: AudioPresenter is missing voiceSource — skipping voice.");
+                return 0f;
+            }
+            _lineVoicePlaying = true;
+            voiceSource.clip = clip;
+            voiceSource.volume = _voiceVolume;
+            voiceSource.Play();
+            return clip.length;
+        }
+
+        // A voice outside any line (the 'voice' command): plays until it ends, a line voice starts,
+        // or StopVoice; a line without its own voice lets it finish.
+        public void PlayVoice(string clipId)
+        {
+            AudioLibrary active = ActiveVoiceLibrary;
+            if (active == null || !active.TryGetVoiceClip(clipId, out AudioClip clip))
+            {
+                Debug.LogError($"NovelForge: no voice clip registered for id '{clipId}' — skipping.");
+                return;
+            }
+            if (voiceSource == null)
+            {
+                Debug.LogError("NovelForge: AudioPresenter is missing voiceSource — skipping voice.");
+                return;
+            }
+            StopVoice();
+            voiceSource.clip = clip;
+            voiceSource.volume = _voiceVolume;
+            voiceSource.Play();
+        }
+
+        // Every shown line calls this first: the previous line's voice ends with it, while a
+        // 'voice' command's clip plays on.
+        public void StopLineVoice()
+        {
+            if (_lineVoicePlaying)
+                StopVoice();
+        }
+
+        // Silences the voice channel (load, reload, a language switch, the presenter turning off).
+        public void StopVoice()
+        {
+            _lineVoicePlaying = false;
+            if (voiceSource == null)
+                return;
+            voiceSource.Stop();
+            voiceSource.clip = null;
         }
 
         // True when this track plays at full level with no fade under way, so it can be left alone.
@@ -195,6 +294,7 @@ namespace NovelForge.Runtime
                 source.clip = null;
                 SetLevel(source, 1f);
             }
+            StopVoice();
             StopSfx();
         }
 
@@ -249,6 +349,10 @@ namespace NovelForge.Runtime
             return voice;
         }
 
-        internal void OnDisable() => StopSfx();
+        internal void OnDisable()
+        {
+            StopSfx();
+            StopVoice();
+        }
     }
 }
