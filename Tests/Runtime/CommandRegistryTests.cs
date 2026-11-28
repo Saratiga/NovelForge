@@ -9,7 +9,7 @@ namespace NovelForge.Runtime.Tests
         {
             var registry = CommandRegistry.CreateDefault();
 
-            CollectionAssert.IsSubsetOf(new[] { "bg", "cg", "music", "sfx", "wait" }, registry.RegisteredNames);
+            CollectionAssert.IsSubsetOf(new[] { "bg", "cg", "music", "sfx", "voice", "wait" }, registry.RegisteredNames);
         }
 
         [Test]

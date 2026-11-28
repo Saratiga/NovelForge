@@ -53,6 +53,40 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void PlayVoice_DelegatesToAudioPresenter()
+        {
+            var audio = new RecordingAudioPresenter();
+            var context = new StoryContext { Audio = audio };
+            var command = new PlayVoiceCommand("scream");
+
+            CoroutineTestUtil.RunToCompletion(command.Execute(context, null));
+
+            Assert.That(audio.VoiceCalls, Is.EqualTo(new[] { "scream" }));
+        }
+
+        [Test]
+        public void PlayVoice_NullAudioPresenter_LogsErrorAndDoesNotThrow()
+        {
+            var command = new PlayVoiceCommand("scream");
+
+            LogAssert.Expect(LogType.Error, "NovelForge: no IAudioPresenter wired — skipping voice.");
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(command.Execute(new StoryContext(), null)));
+        }
+
+        [Test]
+        public void PlayVoice_InSkip_DoesNotPlay()
+        {
+            var audio = new RecordingAudioPresenter();
+            var reading = new ReadingState("story", null) { Mode = ReadingMode.Skip };
+            var context = new StoryContext { Audio = audio, Reading = reading };
+            var command = new PlayVoiceCommand("scream");
+
+            CoroutineTestUtil.RunToCompletion(command.Execute(context, null));
+
+            Assert.That(audio.VoiceCalls, Is.Empty);
+        }
+
+        [Test]
         public void ShowBackground_DelegatesToBackgroundPresenter()
         {
             var backgrounds = new RecordingBackgroundPresenter();
