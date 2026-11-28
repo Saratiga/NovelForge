@@ -414,7 +414,7 @@ namespace NovelForge.Editor
         {
             public int Words;
 
-            public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead)
+            public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead, float voiceSeconds)
             {
                 Words += string.IsNullOrWhiteSpace(text)
                     ? 0

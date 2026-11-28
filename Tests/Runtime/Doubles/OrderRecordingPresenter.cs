@@ -50,7 +50,7 @@ namespace NovelForge.Runtime.Tests
 
         public void StopLineVoice() { }
 
-        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead)
+        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead, float voiceSeconds)
         {
             Log.Add($"line:{characterId}:{text}");
             yield break;

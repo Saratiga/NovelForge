@@ -55,7 +55,16 @@ namespace NovelForge.Runtime
             }
 
             bool alreadyRead = context.Reading?.IsLineRead(_lineId) ?? false;
-            yield return context.Dialogue.ShowLine(_characterId, text, _emotion, _position, alreadyRead);
+            float voiceSeconds = 0f;
+            if (context.Audio != null)
+            {
+                // Skipping fires effects many times a second; silence beats a din.
+                if (!string.IsNullOrEmpty(_lineId) && context.Reading?.Mode != ReadingMode.Skip)
+                    voiceSeconds = context.Audio.PlayLineVoice(_lineId);
+                else
+                    context.Audio.StopLineVoice();
+            }
+            yield return context.Dialogue.ShowLine(_characterId, text, _emotion, _position, alreadyRead, voiceSeconds);
             // Recorded once the player moves on: a save points at the line on screen, which plays again after a
             // load, so recording at the start would list it twice.
             if (context.Reading != null)

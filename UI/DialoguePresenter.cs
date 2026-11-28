@@ -35,7 +35,7 @@ namespace NovelForge.UI
             }
         }
 
-        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead)
+        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead, float voiceSeconds)
         {
             if (dialogueBox == null)
             {
@@ -68,7 +68,7 @@ namespace NovelForge.UI
                     yield return ShowActorSprite(character, characterId, emotion, position);
             }
 
-            yield return dialogueBox.ShowText(displayName, nameColor, text, alreadyRead);
+            yield return dialogueBox.ShowText(displayName, nameColor, text, alreadyRead, voiceSeconds);
         }
 
         public IEnumerator ShowActor(string characterId, string emotion, string position)

@@ -172,6 +172,33 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void Auto_WaitsForTheVoiceToFinish()
+        {
+            var view = CreateView(0.1f);
+            _reading.Mode = ReadingMode.Auto;
+
+            // "Hi" types in 2 frames (0.2 s); the 2 s voice then has 1.8 s left, so the auto wait is
+            // 1 + 1.8 = 2.8 s instead of 1.08 s — the line must still be up at 2.5 s and gone by 3.5 s.
+            var routine = view.ShowText("Alice", Color.white, "Hi", voiceSeconds: 2f);
+
+            Assert.That(Step(routine, 25), Is.False, "the voice is still playing");
+            Assert.That(Step(routine, 10), Is.True, "the line moves on once the voice has ended");
+        }
+
+        [Test]
+        public void Auto_ShortVoice_DoesNotLengthenTheWait()
+        {
+            var view = CreateView(0.1f);
+            _reading.Mode = ReadingMode.Auto;
+
+            var routine = view.ShowText("Alice", Color.white, "Hi", voiceSeconds: 0.1f);
+
+            // The plain 1.08 s wait: done soon after frame 12, as in Auto_AdvancesAfterDelay.
+            Assert.That(Step(routine, 8), Is.False, "too early");
+            Assert.That(Step(routine, 8), Is.True, "a short clip must not slow auto down");
+        }
+
+        [Test]
         public void SkipStartedWhileWaiting_MovesOnFromReadLine()
         {
             var view = CreateView(0.01f);

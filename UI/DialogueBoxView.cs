@@ -44,7 +44,7 @@ namespace NovelForge.UI
                 bodyText.text = string.Empty;
         }
 
-        public IEnumerator ShowText(string speakerName, Color nameColor, string text, bool alreadyRead = false)
+        public IEnumerator ShowText(string speakerName, Color nameColor, string text, bool alreadyRead = false, float voiceSeconds = 0f)
         {
             if (nameText == null || bodyText == null)
             {
@@ -75,6 +75,8 @@ namespace NovelForge.UI
             if (Mode == ReadingMode.Skip && !MaySkip(alreadyRead))
                 Reading.Mode = ReadingMode.Normal;
 
+            // How long the line took to type; the voice started when the line did, so this much of it is over.
+            float typingSeconds = 0f;
             if (secondsPerCharacter <= 0f || Mode == ReadingMode.Skip)
             {
                 bodyText.text = text;
@@ -111,11 +113,13 @@ namespace NovelForge.UI
                     yield return null;
                 }
 
+                typingSeconds = t;
                 bodyText.text = text;
             }
 
             // The complete line waits for a click in Normal, for its reading time in Auto, for skipLineSeconds in
             // Skip. The mode may change while it waits (a toggle, Ctrl), so it is read every frame.
+            float voiceLeft = Mathf.Max(0f, voiceSeconds - typingSeconds);
             float waited = 0f;
             while (true)
             {
@@ -137,7 +141,7 @@ namespace NovelForge.UI
                     waited += TimeSource.DeltaTime;
                     float due = mode == ReadingMode.Skip
                         ? skipLineSeconds
-                        : autoDelaySeconds + autoSecondsPerCharacter * text.Length;
+                        : autoDelaySeconds + Mathf.Max(autoSecondsPerCharacter * text.Length, voiceLeft);
                     if (waited >= due)
                         yield break;
                 }
