@@ -21,6 +21,8 @@ namespace NovelForge.UI
         [SerializeField] internal ReadingControlsView readingControls;
         [SerializeField] internal HistoryView history;
         [SerializeField] internal ReadingKeyboardInput readingKeyboard;
+        // How many rest points 'back' can step through; the oldest records drop first.
+        [SerializeField] internal int rollbackCapacity = 100;
 
         /// <summary>
         /// The novel's languages, set from the player's pick, or from the system's language until there is one. A
@@ -163,6 +165,7 @@ namespace NovelForge.UI
         private IProgressStorage _progressStorage;
         private PlayerProgress _progress;
         private readonly ReadingDeltaTimeSource _fadeTime = new(new UnityDeltaTimeSource());
+        private RollbackBuffer _rollback;
 
         public void Prepare(NovelScriptAsset scriptToPlay = null)
         {
@@ -205,6 +208,9 @@ namespace NovelForge.UI
             _fadeTime.State = reading;
             ShareFadeTime();
 
+            // The records 'back' returns to: the story's rest points fill it through OnRestPoint.
+            _rollback = new RollbackBuffer { Capacity = rollbackCapacity };
+
             Context = new StoryContext
             {
                 Dialogue = dialogue,
@@ -219,6 +225,7 @@ namespace NovelForge.UI
                 Progress = Progress,
                 Functions = compiled.Functions,
                 OnBeforeChoice = RaiseBeforeChoice,
+                OnRestPoint = CaptureRestPoint,
             };
             if (dialogue != null)
             {
@@ -303,6 +310,8 @@ namespace NovelForge.UI
             }
 
             LoadedSource = source;
+            // The records point at the old compilation, so they cannot be replayed in the new one.
+            _rollback?.Clear();
             RestartAt(compiled, index, stack);
 
             int line = compiled.LineOf(index);
@@ -503,7 +512,64 @@ namespace NovelForge.UI
             IsRunning = false;
             // A shake cut off here would leave the camera where it was thrown.
             if (effects != null) effects.StopTransient();
+            _rollback?.Clear();
         }
+
+        /// <summary>True while <see cref="Rollback"/> would move the story: running and with a record to go back to.</summary>
+        public bool CanRollback => IsRunning && _rollback != null && _rollback.CanRollback(Playback.CurrentIndex);
+
+        /// <summary>
+        /// Steps the story back to the previous rest point (a line or a choice) and re-shows it:
+        /// variables, the scene, the gosub frames and the history return to the record; the read log,
+        /// the player progress and the settings do not. False when the story is not running or there is
+        /// nothing to go back to.
+        /// </summary>
+        public bool Rollback()
+        {
+            if (!IsRunning || _rollback == null)
+                return false;
+            if (!_rollback.TryRollback(Playback.CurrentIndex, out RollbackEntry entry))
+                return false;
+
+            StopAllCoroutines();
+            _fadeTime.Instant = false;
+            if (effects != null) effects.StopTransient();
+            if (Context.Reading != null && Context.Reading.Mode != ReadingMode.Normal)
+                Context.Reading.Mode = ReadingMode.Normal;
+
+            Context.Variables.Import(entry.Variables);
+            Context.Scene.CopyFrom(entry.Scene);
+            Context.Ending = entry.Ending;
+            Context.Reading?.RestoreHistory(entry.History);
+
+            // A track the record already has playing goes on; a different scene starts its audio afresh.
+            bool keepMusic = audio != null && audio.IsSteadyOn(entry.Scene.Music);
+            ResetStage();
+            if (audio != null)
+            {
+                if (keepMusic)
+                {
+                    audio.StopSfx();
+                    audio.StopVoice();
+                }
+                else
+                {
+                    audio.ResetView();
+                }
+            }
+            Playback.RestoreSnapshot(new PlaybackSnapshot
+            {
+                PointerIndex = entry.PointerIndex,
+                CallStack = entry.CallStack,
+                CallFrames = entry.CallFrames,
+            });
+            StartCoroutine(RunAndNotify(instantReplay: true, includeMusic: !keepMusic));
+            return true;
+        }
+
+        // The rest-point hook: the story is resting on the current command, so a record taken now is
+        // what a rollback needs to re-show this place.
+        private void CaptureRestPoint() => _rollback?.Capture(Playback.CreateSnapshot(), Context);
 
         // Android may kill a backgrounded game without another callback, so the read log is written on pause.
         internal void OnApplicationPause(bool paused)
