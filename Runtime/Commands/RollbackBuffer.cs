@@ -63,15 +63,14 @@ namespace NovelForge.Runtime
         public bool TryRollback(int currentPointerIndex, out RollbackEntry entry)
         {
             entry = default;
-            if (_entries.Count == 0)
+            // A no-op back — empty, or resting on the story's first line — leaves the anchor record in place.
+            if (!CanRollback(currentPointerIndex))
                 return false;
             RollbackEntry top = _entries[_entries.Count - 1];
             _entries.RemoveAt(_entries.Count - 1);
             // Resting on the top: the previous record is the answer and stays, so the next back goes further.
             if (top.PointerIndex == currentPointerIndex)
             {
-                if (_entries.Count == 0)
-                    return false;
                 entry = Copy(_entries[_entries.Count - 1]);
                 return true;
             }

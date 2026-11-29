@@ -74,7 +74,7 @@ namespace NovelForge.Runtime.Tests
             buffer.Capture(Snapshot(1), Context());
 
             Assert.That(buffer.TryRollback(1, out _), Is.False);
-            Assert.That(buffer.Count, Is.EqualTo(0));
+            Assert.That(buffer.Count, Is.EqualTo(1), "a no-op back loses nothing");
         }
 
         [Test]
