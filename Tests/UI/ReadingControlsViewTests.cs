@@ -120,6 +120,23 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
+        public void RollbackButton_InvokesTheDelegate()
+        {
+            var view = CreateView();
+            view.rollbackButton = Make<Button>("RollbackButton");
+            int called = 0;
+            view.BindRollback(() =>
+            {
+                called++;
+                return true;
+            });
+
+            view.rollbackButton.onClick.Invoke();
+
+            Assert.That(called, Is.EqualTo(1));
+        }
+
+        [Test]
         public void MissingControls_AreSkipped()
         {
             var view = Make<ReadingControlsView>("Controls");

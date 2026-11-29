@@ -111,7 +111,8 @@ namespace NovelForge.Editor
                 RowRight = 0f,
                 // Above the name plate, which stands on the box's top edge.
                 RowBottom = boxBottom + boxHeight - overlap + namePlateHeight + gap,
-                RowButtonWidth = 200f,
+                // Six buttons in the row: 6 * 160 + 5 * 8 = 1000 units, inside the 1080-wide canvas.
+                RowButtonWidth = 160f,
                 RowGap = 8f,
                 RowLabelMin = 28f,
                 TopMargin = 24f,

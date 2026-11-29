@@ -222,7 +222,7 @@ namespace NovelForge.Editor.Tests
         {
             BuiltScene built = Build();
 
-            foreach (string name in new[] { "AutoToggle", "SkipToggle", "HistoryButton", "QuickSaveButton", "QuickLoadButton", "TextSpeedSlider" })
+            foreach (string name in new[] { "RollbackButton", "AutoToggle", "SkipToggle", "HistoryButton", "QuickSaveButton", "QuickLoadButton", "TextSpeedSlider" })
                 Assert.That(Find(built, name).GetComponent<Selectable>().navigation.mode, Is.EqualTo(Navigation.Mode.None), name);
         }
 

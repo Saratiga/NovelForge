@@ -15,7 +15,7 @@ namespace NovelForge.Editor
         public string saveLoadHeading, settingsHeading, endingsHeading, galleryHeading, historyHeading;
         public string textSpeed, autoSpeed, music, sfx, voice, fullScreen, skipUnread, language;
         public string endingHidden, galleryLocked;
-        public string auto, skip, history, quickSave, quickLoad, saved, option;
+        public string auto, skip, history, quickSave, quickLoad, saved, option, rollback;
         public SaveLoadView.Texts saveLoad = SaveLoadView.Texts.English;
 
         // The names of the captions nobody filled in. The language row's caption shows only with translations.
@@ -64,6 +64,7 @@ namespace NovelForge.Editor
             quickLoad = "Быстр. загр.",
             saved = "Сохранено",
             option = "Вариант",
+            rollback = "Откат",
             saveLoad = new SaveLoadView.Texts
             {
                 empty = "Пусто",
@@ -117,6 +118,7 @@ namespace NovelForge.Editor
             quickLoad = "Quick load",
             saved = "Saved",
             option = "Option",
+            rollback = "Rollback",
             saveLoad = SaveLoadView.Texts.English,
         };
     }

@@ -36,6 +36,7 @@
   "ui.quickSave": "Быстр. сохр.",
   "ui.quickLoad": "Быстр. загр.",
   "ui.saved": "Сохранено",
+  "ui.rollback": "Откат",
   "ui.saveLoad.empty": "Пусто",
   "ui.saveLoad.occupied": "Занято",
   "ui.saveLoad.notFound": "В этом слоте нет сохранения.",

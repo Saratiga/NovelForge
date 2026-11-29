@@ -99,6 +99,7 @@ namespace NovelForge.Editor
             readingControls.autoToggle = row.Auto;
             readingControls.skipToggle = row.Skip;
             readingControls.historyButton = row.History;
+            readingControls.rollbackButton = row.Rollback;
             readingControls.history = history.View;
 
             Button reveal = kit.ClearArea("RevealArea", storyLayer);
@@ -158,7 +159,7 @@ namespace NovelForge.Editor
         {
             public RectTransform Rect;
             public Toggle Auto, Skip;
-            public Button History, QuickSave, QuickLoad;
+            public Button History, QuickSave, QuickLoad, Rollback;
         }
 
         // A chrome child after the choices, so the choice blocker does not cover it: history is most wanted at a
@@ -169,7 +170,7 @@ namespace NovelForge.Editor
             row.anchorMin = row.anchorMax = new Vector2(kit.Metrics.RowAnchorX, 0f);
             row.pivot = new Vector2(kit.Metrics.RowAnchorX, 0f);
             row.anchoredPosition = new Vector2(-kit.Metrics.RowRight, kit.Metrics.RowBottom);
-            row.sizeDelta = new Vector2(5 * kit.Metrics.RowButtonWidth + 4 * kit.Metrics.RowGap, kit.ButtonHeight);
+            row.sizeDelta = new Vector2(6 * kit.Metrics.RowButtonWidth + 5 * kit.Metrics.RowGap, kit.ButtonHeight);
             row.gameObject.AddComponent<LayoutElement>().preferredHeight = kit.ButtonHeight;
             var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             layout.spacing = kit.Metrics.RowGap;
@@ -180,6 +181,7 @@ namespace NovelForge.Editor
             return new ReadingRow
             {
                 Rect = row,
+                Rollback = kit.RowButton("RollbackButton", row, kit.Caption(nameof(NovelCaptions.rollback))),
                 Auto = kit.Toggle("AutoToggle", row, kit.Caption(nameof(NovelCaptions.auto))),
                 Skip = kit.Toggle("SkipToggle", row, kit.Caption(nameof(NovelCaptions.skip))),
                 History = kit.RowButton("HistoryButton", row, kit.Caption(nameof(NovelCaptions.history))),

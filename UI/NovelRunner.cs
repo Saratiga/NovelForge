@@ -238,7 +238,11 @@ namespace NovelForge.UI
                 history.Languages = Languages;
                 history.TextOf = HistoryText;
             }
-            if (readingControls != null) readingControls.Bind(reading);
+            if (readingControls != null)
+            {
+                readingControls.Bind(reading);
+                readingControls.BindRollback(Rollback);
+            }
             if (readingKeyboard != null) readingKeyboard.Bind(reading);
             Playback = new PlaybackController(compiled, Context);
             CurrentScript = target;
