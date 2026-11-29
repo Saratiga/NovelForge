@@ -119,32 +119,57 @@ namespace NovelForge.Runtime
         private static string TypeName(object v) => v == null ? "null" : v.GetType().Name;
 
         // A recursive copy of a script value: containers come out detached, scalars as they are.
-        // Scripts cannot build reference cycles, so no cycle guard is needed.
-        public static object DeepCopy(object value)
+        // Scripts can build reference cycles (set x = [1], then set x[0] = x), so the visited map
+        // makes the copy isomorphic: a cycle stays a cycle and shared containers stay shared.
+        public static object DeepCopy(object value) =>
+            DeepCopy(value, new Dictionary<object, object>(ReferenceComparer.Instance));
+
+        // Every value deep-copied — the variables of a rollback record.
+        public static Dictionary<string, object> DeepCopy(IReadOnlyDictionary<string, object> values)
+        {
+            var visited = new Dictionary<object, object>(ReferenceComparer.Instance);
+            var copy = new Dictionary<string, object>(values?.Count ?? 0);
+            if (values == null)
+                return copy;
+            visited[values] = copy;
+            foreach (var pair in values)
+                copy[pair.Key] = DeepCopy(pair.Value, visited);
+            return copy;
+        }
+
+        private static object DeepCopy(object value, Dictionary<object, object> visited)
         {
             switch (value)
             {
                 case List<object> list:
+                    if (visited.TryGetValue(list, out object copiedList))
+                        return copiedList;
                     var listCopy = new List<object>(list.Count);
+                    visited[list] = listCopy;
                     foreach (object item in list)
-                        listCopy.Add(DeepCopy(item));
+                        listCopy.Add(DeepCopy(item, visited));
                     return listCopy;
                 case Dictionary<string, object> map:
-                    return DeepCopy(map);
+                    if (visited.TryGetValue(map, out object copiedMap))
+                        return copiedMap;
+                    var mapCopy = new Dictionary<string, object>(map.Count);
+                    visited[map] = mapCopy;
+                    foreach (var pair in map)
+                        mapCopy[pair.Key] = DeepCopy(pair.Value, visited);
+                    return mapCopy;
                 default:
                     return value;
             }
         }
 
-        // Every value deep-copied — the variables of a rollback record.
-        public static Dictionary<string, object> DeepCopy(IReadOnlyDictionary<string, object> values)
+        private sealed class ReferenceComparer : IEqualityComparer<object>
         {
-            var copy = new Dictionary<string, object>(values?.Count ?? 0);
-            if (values == null)
-                return copy;
-            foreach (var pair in values)
-                copy[pair.Key] = DeepCopy(pair.Value);
-            return copy;
+            public static readonly ReferenceComparer Instance = new ReferenceComparer();
+
+            public bool Equals(object x, object y) => ReferenceEquals(x, y);
+
+            public int GetHashCode(object obj) =>
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
         }
     }
 }

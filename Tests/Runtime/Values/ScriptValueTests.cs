@@ -84,4 +84,28 @@ public class ScriptValueTests
         Assert.That(copy["a"], Is.EqualTo(1d));
         Assert.That((System.Collections.Generic.List<object>)copy["b"], Is.Empty);
     }
+
+    [Test]
+    public void DeepCopy_SharedContainer_StaysShared()
+    {
+        var shared = new System.Collections.Generic.List<object> { 1d };
+        var original = new System.Collections.Generic.Dictionary<string, object> { ["a"] = shared, ["b"] = shared };
+
+        var copy = ValueOps.DeepCopy(original);
+
+        Assert.That(copy["a"], Is.SameAs(copy["b"]));
+        Assert.That(copy["a"], Is.Not.SameAs(shared));
+    }
+
+    [Test]
+    public void DeepCopy_CyclicList_CopiesAsACycle()
+    {
+        var original = new System.Collections.Generic.List<object>();
+        original.Add(original);
+
+        var copy = (System.Collections.Generic.List<object>)ValueOps.DeepCopy(original);
+
+        Assert.That(copy, Is.Not.SameAs(original));
+        Assert.That(copy[0], Is.SameAs(copy));
+    }
 }
