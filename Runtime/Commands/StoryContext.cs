@@ -38,6 +38,10 @@ namespace NovelForge.Runtime
         // Called by 'choice' after skip stops and before the options show, while the pointer is still on the choice
         // (an autosave made here brings the player back to the same options).
         public System.Action OnBeforeChoice { get; set; }
+        // Invoked by the two commands the story rests on (a shown line, presented choices) while the
+        // pointer is still on the command. The runner captures a rollback record here; contexts built
+        // by the script checks and the story walker leave it null and capture nothing.
+        public System.Action OnRestPoint { get; set; }
         // The name 'end' gave the ending, or null while the story has not ended through 'end'.
         public string Ending { get; set; }
     }

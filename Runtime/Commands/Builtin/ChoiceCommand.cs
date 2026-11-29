@@ -92,6 +92,7 @@ namespace NovelForge.Runtime
             }
 
             int selected = -1;
+            context.OnRestPoint?.Invoke();
             yield return context.Choices.PresentChoices(texts, i => selected = i);
 
             if (selected < 0 || selected >= visible.Count)
