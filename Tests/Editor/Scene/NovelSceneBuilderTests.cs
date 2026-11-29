@@ -272,6 +272,7 @@ namespace NovelForge.Editor.Tests
             Assert.That(runner.effects.fitter != null, Is.True);
             Assert.That(runner.readingControls.history, Is.EqualTo(runner.history));
             Assert.That(runner.readingKeyboard.history, Is.EqualTo(runner.history));
+            Assert.That(runner.readingKeyboard.runner, Is.EqualTo(runner));
             Assert.That(runner.history.library, Is.EqualTo(_setup.characters));
         }
 

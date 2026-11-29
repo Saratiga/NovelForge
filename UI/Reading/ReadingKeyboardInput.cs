@@ -4,16 +4,19 @@ using UnityEngine;
 
 namespace NovelForge.UI
 {
-    // Desktop reading keys: Ctrl held skips, the wheel up opens history, Esc or the wheel down at its end closes it.
-    // Reads the Input Manager or the Input System package, whichever the project has on (see DesktopKeys); without them it does nothing.
+    // Desktop reading keys: Ctrl held skips, PageUp steps the story back, the wheel up opens history, Esc or the
+    // wheel down at its end closes it. Reads the Input Manager or the Input System package, whichever the project
+    // has on (see DesktopKeys); without them it does nothing.
     public class ReadingKeyboardInput : MonoBehaviour
     {
         [SerializeField] internal HistoryView history;
+        [SerializeField] internal NovelRunner runner;
         // Off when the game's own Back handling (Esc) already closes history, so one press does not do both.
         [SerializeField] internal bool escapeClosesHistory = true;
 
         internal Func<bool> CtrlHeld = DesktopKeys.CtrlHeld;
         internal Func<bool> EscapeDown = DesktopKeys.EscapeDown;
+        internal Func<bool> BackDown = DesktopKeys.PageUpDown;
         internal Func<float> Wheel = DesktopKeys.Wheel;
 
         private ReadingState _state;
@@ -36,6 +39,9 @@ namespace NovelForge.UI
             bool historyOpen = history != null && history.IsOpen;
             TickCtrl(historyOpen);
             TickHistory(historyOpen);
+            // Back works only over the live story: an open history owns the reading keys.
+            if (!historyOpen && BackDown())
+                runner?.Rollback();
             _wasAtBottom = history != null && history.IsOpen && history.AtBottom;
         }
 

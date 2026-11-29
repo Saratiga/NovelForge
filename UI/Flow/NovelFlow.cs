@@ -432,7 +432,7 @@ namespace NovelForge.UI
                 runner.Reading.Mode = ReadingMode.Normal;
         }
 
-        // Wheel, Ctrl, F5 and F9 act only on a story the player can see.
+        // Wheel, Ctrl, PageUp, F5 and F9 act only on a story the player can see.
         private void UpdateStoryKeys()
         {
             bool story = IsPlaying && !UiHidden;

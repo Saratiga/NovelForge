@@ -1,6 +1,9 @@
+using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using NovelForge.Runtime;
+using NovelForge.Runtime.Tests;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,8 +11,16 @@ namespace NovelForge.UI.Tests
 {
     public class ReadingKeyboardInputTests
     {
+        private const string RollbackStory =
+            "label start\n" +
+            "> one\n" +
+            "set x = 1\n" +
+            "> two\n" +
+            "> three\n" +
+            "end good\n";
+
         private readonly List<GameObject> _spawned = new();
-        private bool _ctrl, _escape;
+        private bool _ctrl, _escape, _back;
         private float _wheel;
         private ReadingState _state;
         private HistoryView _history;
@@ -20,6 +31,7 @@ namespace NovelForge.UI.Tests
         {
             _ctrl = false;
             _escape = false;
+            _back = false;
             _wheel = 0f;
         }
 
@@ -61,10 +73,68 @@ namespace NovelForge.UI.Tests
             input.CtrlHeld = () => _ctrl;
             input.EscapeDown = () => _escape;
             input.Wheel = () => _wheel;
+            input.BackDown = () => _back;
             _state = new ReadingState("s", null);
             _history.Bind(_state);
             input.Bind(_state);
             return input;
+        }
+
+        // A real runner driven by hand to the first line: EditMode's coroutine engine stops at the
+        // first frame wait, leaving the run live on "one" with its capture in the buffer.
+        private NovelRunner CreateRunner()
+        {
+            var go = new GameObject("NovelRunner");
+            _spawned.Add(go);
+            var runner = go.AddComponent<NovelRunner>();
+            runner.dialogue = go.AddComponent<DialoguePresenter>();
+            var box = go.AddComponent<DialogueBoxView>();
+            box.nameText = Node("Name", go.transform).AddComponent<TextMeshProUGUI>();
+            box.bodyText = Node("Body", go.transform).AddComponent<TextMeshProUGUI>();
+            box.AdvanceInput = new FakeAdvanceInputSource();
+            runner.dialogue.dialogueBox = box;
+            runner.ReadLogStorage = new MemoryReadLogStorage();
+            runner.SettingsStorage = new MemorySettingsStorage();
+            runner.ProgressStorage = new MemoryProgressStorage();
+            var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
+            asset.name = "story";
+            asset.Source = RollbackStory;
+            runner.script = asset;
+            runner.Prepare();
+            StepToTheFirstSuspension(runner.RunAndNotify());
+            return runner;
+        }
+
+        // Follows the yielded chain down to the first real frame wait, resuming a parent whose nested
+        // routine finishes — what Unity's coroutine engine does within one frame.
+        private static void StepToTheFirstSuspension(IEnumerator chain)
+        {
+            var stack = new Stack<IEnumerator>();
+            stack.Push(chain);
+            while (stack.Count > 0)
+            {
+                IEnumerator current = stack.Peek();
+                if (!current.MoveNext())
+                {
+                    stack.Pop();
+                    continue;
+                }
+                if (current.Current is IEnumerator nested)
+                {
+                    stack.Push(nested);
+                    continue;
+                }
+                // A real wait (the line on screen): the frame ends with the chain suspended here.
+                return;
+            }
+        }
+
+        // Moves the run to another command and captures it, standing in for the steps EditMode
+        // coroutines do not take.
+        private static void RestAt(NovelRunner runner, int pointerIndex)
+        {
+            runner.Playback.RestoreSnapshot(new PlaybackSnapshot { PointerIndex = pointerIndex, CallStack = new int[0] });
+            runner.Context.OnRestPoint?.Invoke();
         }
 
         [Test]
@@ -185,6 +255,48 @@ namespace NovelForge.UI.Tests
             input.Tick();
 
             Assert.That(_history.IsOpen, Is.True);
+        }
+
+        [Test]
+        public void BackKey_RollsTheStoryBack()
+        {
+            NovelRunner runner = CreateRunner();
+            int firstLine = runner.Playback.CurrentIndex;
+            RestAt(runner, firstLine + 3);
+            Assert.That(runner.CanRollback, Is.True, "test setup: a record to go back to");
+            var input = CreateInput();
+            input.runner = runner;
+
+            _back = true;
+            input.Tick();
+
+            Assert.That(runner.Playback.CurrentIndex, Is.EqualTo(firstLine), "the previous line shows again");
+        }
+
+        [Test]
+        public void BackKey_WithHistoryOpen_DoesNotRollBack()
+        {
+            NovelRunner runner = CreateRunner();
+            int secondLine = runner.Playback.CurrentIndex + 3;
+            RestAt(runner, secondLine);
+            var input = CreateInput();
+            input.runner = runner;
+            _history.Open();
+
+            _back = true;
+            input.Tick();
+
+            Assert.That(runner.Playback.CurrentIndex, Is.EqualTo(secondLine), "an open history owns the keys");
+        }
+
+        [Test]
+        public void BackKey_WithoutARunner_DoesNotThrow()
+        {
+            var input = CreateInput();
+
+            _back = true;
+
+            Assert.DoesNotThrow(() => input.Tick());
         }
     }
 }

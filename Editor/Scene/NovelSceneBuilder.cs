@@ -232,6 +232,7 @@ namespace NovelForge.Editor
             runner.history = dialogue.History;
             var keyboard = game.AddComponent<ReadingKeyboardInput>();
             keyboard.history = dialogue.History;
+            keyboard.runner = runner;
             keyboard.escapeClosesHistory = false;
             runner.readingKeyboard = keyboard;
             var autoSave = game.AddComponent<AutoSave>();
