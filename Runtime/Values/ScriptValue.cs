@@ -117,5 +117,34 @@ namespace NovelForge.Runtime
         }
 
         private static string TypeName(object v) => v == null ? "null" : v.GetType().Name;
+
+        // A recursive copy of a script value: containers come out detached, scalars as they are.
+        // Scripts cannot build reference cycles, so no cycle guard is needed.
+        public static object DeepCopy(object value)
+        {
+            switch (value)
+            {
+                case List<object> list:
+                    var listCopy = new List<object>(list.Count);
+                    foreach (object item in list)
+                        listCopy.Add(DeepCopy(item));
+                    return listCopy;
+                case Dictionary<string, object> map:
+                    return DeepCopy(map);
+                default:
+                    return value;
+            }
+        }
+
+        // Every value deep-copied — the variables of a rollback record.
+        public static Dictionary<string, object> DeepCopy(IReadOnlyDictionary<string, object> values)
+        {
+            var copy = new Dictionary<string, object>(values?.Count ?? 0);
+            if (values == null)
+                return copy;
+            foreach (var pair in values)
+                copy[pair.Key] = DeepCopy(pair.Value);
+            return copy;
+        }
     }
 }
