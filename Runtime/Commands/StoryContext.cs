@@ -25,6 +25,8 @@ namespace NovelForge.Runtime
 
         public SceneState Scene { get; } = new SceneState();
         public IDialoguePresenter Dialogue { get; set; }
+        // Optional: without it the actor commands and a line's actor tags do nothing, as in the script checks.
+        public IActorPresenter Actors { get; set; }
         public IChoicePresenter Choices { get; set; }
         public IAudioPresenter Audio { get; set; }
         public IBackgroundPresenter Backgrounds { get; set; }
