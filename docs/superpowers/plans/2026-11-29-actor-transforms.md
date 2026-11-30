@@ -2640,7 +2640,7 @@ namespace NovelForge.PlayMode.Tests
         {
             _script.Source =
                 "label start\n" +
-                "Alice #happy: Hi at 0.25 @one\n" +
+                "Alice: Hi #happy at 0.25 @one\n" +
                 "move Alice to 0.75 in 0.2\n" +
                 "Alice: There @two\n" +
                 "end good\n";
@@ -2665,7 +2665,7 @@ namespace NovelForge.PlayMode.Tests
         {
             _script.Source =
                 "label start\n" +
-                "Alice #happy: Hi at 0.25 @one\n" +
+                "Alice: Hi #happy at 0.25 @one\n" +
                 "move Alice to 0.75 in 5 nowait\n" +
                 "Alice: There @two\n" +
                 "end good\n";

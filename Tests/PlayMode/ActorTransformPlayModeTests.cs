@@ -151,6 +151,7 @@ namespace NovelForge.PlayMode.Tests
             yield return WaitUntilOrTimeout(() => _dialogueBox.bodyText.text == "Hi");
             _advance.Pending = true;
             yield return WaitUntilOrTimeout(() => _dialogueBox.bodyText.text == "There");
+            Assert.AreEqual("There", _dialogueBox.bodyText.text, "the story went on during the move");
 
             Assert.Less(AliceX, 3.9f, "the five-second move still runs while the story went on");
         }
