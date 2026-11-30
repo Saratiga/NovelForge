@@ -187,6 +187,18 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void ParseDialogueRest_StripsTransformTags()
+        {
+            var (text, emotion, placement, id) = ScriptCompiler.ParseDialogueRest("Hi there #happy @l1 at 0.3 scale 2");
+
+            Assert.AreEqual("Hi there", text);
+            Assert.AreEqual("happy", emotion);
+            Assert.AreEqual("l1", id);
+            Assert.AreEqual(0.3f, placement.X.Value, 0.0001f);
+            Assert.AreEqual(2f, placement.Scale.Value, 0.0001f);
+        }
+
+        [Test]
         public void Narration_WithoutText_Throws()
         {
             var ex = Assert.Throws<ParseException>(() => Compile("label a\n>   \n"));

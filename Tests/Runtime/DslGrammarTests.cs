@@ -88,6 +88,16 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void TrailingTagsStart_CoversTransformPairsAndPosition()
+        {
+            Assert.AreEqual(2, DslGrammar.TrailingTagsStart("Hi at 0.5"));
+            Assert.AreEqual(2, DslGrammar.TrailingTagsStart("Hi left"));
+            Assert.AreEqual(2, DslGrammar.TrailingTagsStart("Hi scale 2 left"));
+            Assert.AreEqual(2, DslGrammar.TrailingTagsStart("Hi"));
+            Assert.AreEqual("Hi 5".Length, DslGrammar.TrailingTagsStart("Hi 5"));
+        }
+
+        [Test]
         public void ChoiceOption_ParsesTextIdAndTarget()
         {
             var choice = (ChoiceStatement)new DslParser().Parse("choice\n\"Go\" @go_id -> forest").Statements[0];

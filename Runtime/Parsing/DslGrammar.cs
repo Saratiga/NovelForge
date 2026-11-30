@@ -21,6 +21,9 @@ namespace NovelForge.Runtime
 
         public static readonly Regex TrailingPosition = new(@"\b(left|right|center)\b$", RegexOptions.Compiled);
 
+        // One trailing transform tag: 'at 0.35', 'y 0.1', 'scale 1.2', 'z 5'. Numbers may be negative.
+        public static readonly Regex TransformTag = new(@"(?<=^|\s)(at|y|scale|z)\s+(-?\d+(?:\.\d+)?)$", RegexOptions.Compiled);
+
         private static readonly Regex IdentifierOnly = new($"^{Identifier}$", RegexOptions.Compiled);
 
         public static readonly IReadOnlyList<string> Keywords = Array.AsReadOnly(new[]
@@ -64,6 +67,27 @@ namespace NovelForge.Runtime
             }
             target = trimmedLine.Substring(isGosub ? "gosub ".Length : "jump ".Length).Trim();
             return true;
+        }
+
+        // Where the trailing transform tags and the position word begin (the whitespace before them
+        // included), or text.Length when there are none: the place an '@id' tag goes.
+        public static int TrailingTagsStart(string text)
+        {
+            int end = text.Length;
+            for (;;)
+            {
+                Match tag = TransformTag.Match(text.Substring(0, end));
+                if (!tag.Success)
+                {
+                    tag = TrailingPosition.Match(text.Substring(0, end));
+                    // A position word glued to what precedes it ("turn-left", "#left") is text, not a tag.
+                    if (!tag.Success || (tag.Index > 0 && !char.IsWhiteSpace(text[tag.Index - 1])))
+                        return end;
+                }
+                end = tag.Index;
+                while (end > 0 && char.IsWhiteSpace(text[end - 1]))
+                    end--;
+            }
         }
     }
 }

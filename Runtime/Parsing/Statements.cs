@@ -153,15 +153,16 @@ namespace NovelForge.Runtime
         public string CharacterId { get; }
         public TextTemplate Text { get; }
         public string Emotion { get; }
-        public string Position { get; }
+        // The trailing transform tags (a preset word counts as one), null when the line has none.
+        public ActorPlacement Placement { get; }
         public string LineId { get; }
 
-        public SayStatement(string characterId, TextTemplate text, string emotion, string position, string lineId)
+        public SayStatement(string characterId, TextTemplate text, string emotion, ActorPlacement placement, string lineId)
         {
             CharacterId = characterId;
             Text = text;
             Emotion = emotion;
-            Position = position;
+            Placement = placement;
             LineId = lineId;
         }
     }

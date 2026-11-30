@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace NovelForge.Runtime
@@ -788,7 +789,7 @@ namespace NovelForge.Runtime
 
             TextTemplate text = BuildProseTemplate(prose.TextTokens, line);
             index++;
-            return Located(new SayStatement(characterId, text, prose.Emotion, prose.Position, prose.Id), line);
+            return Located(new SayStatement(characterId, text, prose.Emotion, prose.Placement, prose.Id), line);
         }
 
         private Statement ParseNarration(Line line, ref int index)
@@ -808,13 +809,14 @@ namespace NovelForge.Runtime
         {
             public List<Token> TextTokens;
             public string Emotion;
-            public string Position;
+            public ActorPlacement Placement;
             public string Id;
         }
 
-        // Strips trailing tags from the prose. Ruling: '#emotion' and 'left/right/center' are
-        // recognised only as trailing whitespace-delimited tokens; an escaped token ('\#', '\left')
-        // stays literal text. Narration accepts only an '@id' tag.
+        // Strips trailing tags from the prose. Ruling: '#emotion', the position word 'left/right/center'
+        // and the transform pairs 'at/y/scale/z <number>' are recognised only as trailing
+        // whitespace-delimited tokens; an escaped token ('\#', '\left', '\at') stays literal text.
+        // Narration accepts only an '@id' tag.
         private static ProseText AnalyzeProse(List<Token> tokens, bool allowEmotion, bool allowPosition)
         {
             var result = new ProseText { TextTokens = new List<Token>(tokens) };
@@ -831,6 +833,32 @@ namespace NovelForge.Runtime
                     result.Id = result.TextTokens[last - 1].Text;
                     result.TextTokens.RemoveRange(last - 1, 2);
                     continue;
+                }
+
+                // A transform pair '<at|y|scale|z> <number>', consumed from the end; the rightmost
+                // tag for a field wins, an earlier duplicate stays text.
+                if (allowPosition && token.Kind == TokenKind.Number && last >= 1
+                    && result.TextTokens[last - 1].Kind == TokenKind.Identifier && !result.TextTokens[last - 1].Escaped)
+                {
+                    string keyword = result.TextTokens[last - 1].Text;
+                    if (keyword == "at" || keyword == "y" || keyword == "scale" || keyword == "z")
+                    {
+                        float value = float.Parse(token.Text, NumberStyles.Float, CultureInfo.InvariantCulture);
+                        result.Placement ??= new ActorPlacement();
+                        bool consumed = true;
+                        switch (keyword)
+                        {
+                            case "at" when result.Placement.X == null: result.Placement.X = value; break;
+                            case "y" when result.Placement.Y == null: result.Placement.Y = value; break;
+                            case "scale" when result.Placement.Scale == null: result.Placement.Scale = value; break;
+                            case "z" when result.Placement.Z == null: result.Placement.Z = (int)Math.Round(value); break;
+                            default: consumed = false; break;
+                        }
+                        if (!consumed)
+                            break;
+                        result.TextTokens.RemoveRange(last - 1, 2);
+                        continue;
+                    }
                 }
 
                 if (token.Kind != TokenKind.Identifier || token.Escaped)
@@ -853,9 +881,10 @@ namespace NovelForge.Runtime
                     continue;
                 }
 
-                if (allowPosition && result.Position == null && IsPosition(text))
+                if (allowPosition && IsPosition(text) && (result.Placement == null || result.Placement.X == null))
                 {
-                    result.Position = text;
+                    result.Placement ??= new ActorPlacement();
+                    result.Placement.X = ActorPlacement.PresetX(text);
                     result.TextTokens.RemoveAt(last);
                     continue;
                 }
@@ -978,8 +1007,9 @@ namespace NovelForge.Runtime
             }
         }
 
-        // Resolves the escapes the lexer marks: \#, \@, \{ and \left, \right, \center. Unknown
-        // escapes keep their backslash, matching the expression parser's string rule.
+        // Resolves the escapes the lexer marks: \#, \@, \{, \left, \right, \center and the transform
+        // keywords \at, \y, \scale, \z. Unknown escapes keep their backslash, matching the
+        // expression parser's string rule.
         private static string UnescapeToken(Token token)
         {
             string text = token.Text;
@@ -1009,6 +1039,30 @@ namespace NovelForge.Runtime
                     {
                         result.Append("center");
                         i += 7;
+                        continue;
+                    }
+                    if (MatchesAt(text, i + 1, "scale"))
+                    {
+                        result.Append("scale");
+                        i += 6;
+                        continue;
+                    }
+                    if (MatchesAt(text, i + 1, "at"))
+                    {
+                        result.Append("at");
+                        i += 3;
+                        continue;
+                    }
+                    if (MatchesAt(text, i + 1, "y"))
+                    {
+                        result.Append("y");
+                        i += 2;
+                        continue;
+                    }
+                    if (MatchesAt(text, i + 1, "z"))
+                    {
+                        result.Append("z");
+                        i += 2;
                         continue;
                     }
 

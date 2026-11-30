@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace NovelForge.Runtime
 {
@@ -75,10 +77,9 @@ namespace NovelForge.Runtime
             return (rest.Remove(idMatch.Index, idMatch.Length).Trim(), idMatch.Groups[1].Value);
         }
 
-        internal static (string text, string emotion, string position, string id) ParseDialogueRest(string rest)
+        internal static (string text, string emotion, ActorPlacement placement, string id) ParseDialogueRest(string rest)
         {
             string emotion = null;
-            string position = null;
             string id = null;
             string text = rest;
 
@@ -96,17 +97,42 @@ namespace NovelForge.Runtime
                 text = text.Remove(idMatch.Index, idMatch.Length).TrimEnd();
             }
 
-            // Known limitation: dialogue that legitimately ends in the literal word
-            // "left"/"right"/"center" will be misread as a position tag. Acceptable
-            // for this DSL's scope — rephrase the line if that ever comes up.
-            var posMatch = DslGrammar.TrailingPosition.Match(text);
-            if (posMatch.Success)
+            // Known limitation, as with the position word: a line that legitimately ends in
+            // 'at/y/scale/z <number>' is read as a tag — escape it ('\at') or rephrase.
+            var placement = new ActorPlacement();
+            for (;;)
             {
-                position = posMatch.Groups[1].Value;
-                text = text.Remove(posMatch.Index).TrimEnd();
+                Match tag = DslGrammar.TransformTag.Match(text);
+                if (tag.Success)
+                {
+                    string field = tag.Groups[1].Value;
+                    bool taken = field == "at" && placement.X != null
+                              || field == "y" && placement.Y != null
+                              || field == "scale" && placement.Scale != null
+                              || field == "z" && placement.Z != null;
+                    if (taken)
+                        break;
+                    float value = float.Parse(tag.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                    switch (field)
+                    {
+                        case "at": placement.X = value; break;
+                        case "y": placement.Y = value; break;
+                        case "scale": placement.Scale = value; break;
+                        case "z": placement.Z = (int)Math.Round(value); break;
+                    }
+                    text = text.Remove(tag.Index).TrimEnd();
+                    continue;
+                }
+                Match position = DslGrammar.TrailingPosition.Match(text);
+                if (position.Success)
+                {
+                    placement.X ??= ActorPlacement.PresetX(position.Groups[1].Value);
+                    text = text.Remove(position.Index).TrimEnd();
+                    continue;
+                }
+                break;
             }
-
-            return (text.Trim(), emotion, position, id);
+            return (text.Trim(), emotion, placement.IsEmpty ? null : placement, id);
         }
 
         internal static bool TryParseLiteral(string token, out object value)
@@ -425,7 +451,7 @@ namespace NovelForge.Runtime
                 int lineNumber = say.Source.Line;
                 string lineId = AllocateId(say.LineId, say.Source);
                 _ids?.Add(new LineIdEntry(lineNumber, lineId, say.LineId != null, say.Text.SourceText, say.Source.File));
-                Emit(new SayLineCommand(say.CharacterId, say.Text, say.Emotion, ActorPlacement.ForPosition(say.Position), lineId), say.Source);
+                Emit(new SayLineCommand(say.CharacterId, say.Text, say.Emotion, say.Placement, lineId), say.Source);
             }
 
             private void LowerChoice(ChoiceStatement choice)

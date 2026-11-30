@@ -263,7 +263,7 @@ public class DslParserSmokeTests
         var say = (SayStatement)Parse("alice: Hi #happy left").Statements[0];
 
         Assert.That(say.Emotion, Is.EqualTo("happy"));
-        Assert.That(say.Position, Is.EqualTo("left"));
+        Assert.That(say.Placement.X, Is.EqualTo(0.22f).Within(0.0001f));
         Assert.That(say.Text.Parts.Count, Is.EqualTo(1));
         Assert.That(say.Text.Parts[0], Is.EqualTo("Hi"));
     }
@@ -274,9 +274,64 @@ public class DslParserSmokeTests
         var say = (SayStatement)Parse("alice: Hi \\#happy \\left").Statements[0];
 
         Assert.That(say.Emotion, Is.Null);
-        Assert.That(say.Position, Is.Null);
+        Assert.That(say.Placement, Is.Null);
         Assert.That(say.Text.Parts.Count, Is.EqualTo(1));
         Assert.That(say.Text.Parts[0], Is.EqualTo("Hi #happy left"));
+    }
+
+    [Test]
+    public void Dialogue_TrailingTransformTags_BecomePlacement()
+    {
+        var say = (SayStatement)Parse("alice: Hi #happy at 0.35 y 0.1 scale 1.2 z 5").Statements[0];
+
+        Assert.That(say.Text.SourceText, Is.EqualTo("Hi"));
+        Assert.That(say.Emotion, Is.EqualTo("happy"));
+        Assert.That(say.Placement.X, Is.EqualTo(0.35f).Within(0.0001f));
+        Assert.That(say.Placement.Y, Is.EqualTo(0.1f).Within(0.0001f));
+        Assert.That(say.Placement.Scale, Is.EqualTo(1.2f).Within(0.0001f));
+        Assert.That(say.Placement.Z, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void Dialogue_PresetBeforePairs_Combines()
+    {
+        var say = (SayStatement)Parse("alice: Hi left scale 1.2").Statements[0];
+
+        Assert.That(say.Placement.X, Is.EqualTo(0.22f).Within(0.0001f));
+        Assert.That(say.Placement.Scale, Is.EqualTo(1.2f).Within(0.0001f));
+    }
+
+    [Test]
+    public void Dialogue_NoTags_HasNoPlacement()
+    {
+        Assert.IsNull(((SayStatement)Parse("alice: Hi").Statements[0]).Placement);
+    }
+
+    [Test]
+    public void Dialogue_TrailingNumberWithoutAKeyword_StaysText()
+    {
+        var say = (SayStatement)Parse("alice: score 5").Statements[0];
+
+        Assert.That(say.Text.SourceText, Is.EqualTo("score 5"));
+        Assert.IsNull(say.Placement);
+    }
+
+    [Test]
+    public void Dialogue_EscapedTagWord_StaysText()
+    {
+        var say = (SayStatement)Parse(@"alice: stand \at 5").Statements[0];
+
+        Assert.That(say.Text.SourceText, Is.EqualTo("stand at 5"));
+        Assert.IsNull(say.Placement);
+    }
+
+    [Test]
+    public void Narration_KeepsTransformWordsAsText()
+    {
+        var say = (SayStatement)Parse("> at 5 scale 2").Statements[0];
+
+        Assert.That(say.Text.SourceText, Is.EqualTo("at 5 scale 2"));
+        Assert.IsNull(say.Placement);
     }
 
     // --- Error paths -----------------------------------------------------------------------

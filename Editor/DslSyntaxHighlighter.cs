@@ -97,7 +97,16 @@ namespace NovelForge.Editor
 
             if (allowPosition)
             {
-                var posMatch = DslGrammar.TrailingPosition.Match(text);
+                int end = text.Length;
+                for (;;)
+                {
+                    Match tag = DslGrammar.TransformTag.Match(text.Substring(0, end));
+                    if (!tag.Success)
+                        break;
+                    spans.Add((offset + tag.Index, tag.Length, KeywordColor));
+                    end = tag.Index;
+                }
+                var posMatch = DslGrammar.TrailingPosition.Match(text.Substring(0, end));
                 if (posMatch.Success)
                     spans.Add((offset + posMatch.Index, posMatch.Length, KeywordColor));
             }
@@ -430,7 +439,7 @@ namespace NovelForge.Editor
             return -1;
         }
 
-        // A known escape: \#, \@, \{ or one of \left, \right, \center.
+        // A known escape: \#, \@, \{, \left, \right, \center or a transform keyword (\at, \y, \scale, \z).
         private static bool TryMatchEscape(string text, int index, out int length)
         {
             length = 0;
@@ -457,6 +466,26 @@ namespace NovelForge.Editor
             if (MatchesAt(text, index + 1, "center"))
             {
                 length = 7;
+                return true;
+            }
+            if (MatchesAt(text, index + 1, "scale"))
+            {
+                length = 6;
+                return true;
+            }
+            if (MatchesAt(text, index + 1, "at"))
+            {
+                length = 3;
+                return true;
+            }
+            if (MatchesAt(text, index + 1, "y"))
+            {
+                length = 2;
+                return true;
+            }
+            if (MatchesAt(text, index + 1, "z"))
+            {
+                length = 2;
                 return true;
             }
 

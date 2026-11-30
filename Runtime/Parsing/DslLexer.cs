@@ -19,7 +19,8 @@ namespace NovelForge.Runtime
     ///    (InterpolationStart / InterpolationEnd). "\{" is a literal brace.
     ///  - Numbers: 123, 1.5, .5, 1e3.
     ///  - Strings: "..." with the escapes \" \\ \n \t; the raw text including quotes is kept.
-    ///  - Escapes \#, \@, \{ and \left, \right, \center set Token.Escaped and keep the raw text.
+    ///  - Escapes \#, \@, \{, \left, \right, \center and the transform keywords \at, \y, \scale, \z
+    ///    set Token.Escaped and keep the raw text.
     ///  - Token.Text is always the raw source slice; unescaping is the parser's job.
     /// </summary>
     public class DslLexer
@@ -370,7 +371,8 @@ namespace NovelForge.Runtime
             return true;
         }
 
-        // A known escape begins at index: \#, \@, \{ or one of \left, \right, \center.
+        // A known escape begins at index: \#, \@, \{, \left, \right, \center or a transform keyword
+        // (\at, \y, \scale, \z).
         private bool TryMatchEscape(int index, out int length)
         {
             length = 0;
@@ -397,6 +399,26 @@ namespace NovelForge.Runtime
             if (MatchesAt(index + 1, "center"))
             {
                 length = 7;
+                return true;
+            }
+            if (MatchesAt(index + 1, "scale"))
+            {
+                length = 6;
+                return true;
+            }
+            if (MatchesAt(index + 1, "at"))
+            {
+                length = 3;
+                return true;
+            }
+            if (MatchesAt(index + 1, "y"))
+            {
+                length = 2;
+                return true;
+            }
+            if (MatchesAt(index + 1, "z"))
+            {
+                length = 2;
                 return true;
             }
             return false;
