@@ -103,6 +103,18 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Validate_EmotionUsedOnlyByShow_AppearsInNeitherList()
+        {
+            var character = CreateCharacter("alice", ("happy", CreateSprite()));
+            var script = CreateScript(new ShowActorCommand("alice #happy"));
+
+            CharacterUsageValidator.Result result = CharacterUsageValidator.Validate(character, new[] { script });
+
+            Assert.IsEmpty(result.UsedButNotDefined);
+            Assert.IsEmpty(result.DefinedButUnused);
+        }
+
+        [Test]
         public void Validate_NoScripts_ReturnsAllDefinedPosesAsUnused()
         {
             var character = CreateCharacter("alice", ("happy", CreateSprite()));

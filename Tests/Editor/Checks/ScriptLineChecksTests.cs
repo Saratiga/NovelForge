@@ -173,6 +173,30 @@ endif";
         }
 
         [Test]
+        public void Show_UnknownCharacter_IsMissingContent() =>
+            Assert.That(Where(Find("show bob #happy"), ScriptIssueKind.MissingContent),
+                Is.EqualTo(new[] { "line 1: show 'bob'" }));
+
+        [Test]
+        public void Move_UnknownCharacter_IsMissingContent() =>
+            Assert.That(Where(Find("move bob to left in 1"), ScriptIssueKind.MissingContent),
+                Is.EqualTo(new[] { "line 1: move 'bob'" }));
+
+        [Test]
+        public void Dialogue_AtOutsideTheStage_IsOffStage() =>
+            Assert.That(Where(Find("vera: Hi #neutral at 1.4"), ScriptIssueKind.OffStage),
+                Has.Length.EqualTo(1));
+
+        [Test]
+        public void Move_ToNegativeX_IsOffStage() =>
+            Assert.That(Where(Find("vera: Hi #neutral\nmove vera to -0.2 in 1"), ScriptIssueKind.OffStage),
+                Has.Length.EqualTo(1));
+
+        [Test]
+        public void Dialogue_AtInsideRange_NoIssue() =>
+            Assert.That(Where(Find("vera: Hi #neutral at 0.3"), ScriptIssueKind.OffStage), Is.Empty);
+
+        [Test]
         public void VoiceCommand_WithAnUnknownId_IsReported()
         {
             Fill(_audio, "voiceClips", "clip", Track(AudioClip.Create("scream", 100, 1, 44100, false)), "scream");

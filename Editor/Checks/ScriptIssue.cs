@@ -19,6 +19,9 @@ namespace NovelForge.Editor
         ReturnOutsideFunction,
         UnknownFunction,
         GosubArgumentCount,
+        // A transform tag puts an actor beyond the visible width (x outside 0..1). Legal — walking
+        // off stage needs it — but worth a note.
+        OffStage,
     }
 
     // One problem a script check found, at a 1-based source line (0 when it has none).

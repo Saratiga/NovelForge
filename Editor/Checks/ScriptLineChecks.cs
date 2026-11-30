@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NovelForge.Runtime;
@@ -345,11 +346,14 @@ namespace NovelForge.Editor
         {
             if (text.StartsWith(">") || text.StartsWith("\""))
                 return;
+            CheckStageX(number, text, issues, file);
             int space = text.IndexOf(' ');
             string word = space < 0 ? text : text.Substring(0, space);
             // The id is everything after the command word, as the compiler hands it over, so "bg office night" or a
-            // bare "bg" is reported instead of skipped.
+            // bare "bg" is reported instead of skipped. show/move take further tags after the id, so only their first
+            // token names the character.
             string id = space < 0 ? string.Empty : text.Substring(space + 1).Trim();
+            string contentId = word is "show" or "move" ? FirstToken(id) : id;
             bool? found = word switch
             {
                 "bg" when backgrounds != null => id.Length > 0 && backgrounds.TryGetBackgroundSprite(id, out _),
@@ -357,11 +361,12 @@ namespace NovelForge.Editor
                 "music" when audio != null => id == "stop" || (id.Length > 0 && audio.TryGetMusicClip(id, out _)),
                 "sfx" when audio != null => id.Length > 0 && audio.TryGetSfxClip(id, out _),
                 "voice" when audio != null => id.Length > 0 && audio.TryGetVoiceClip(id, out _),
+                "show" or "move" when characters != null => contentId.Length > 0 && characters.TryGetCharacter(contentId, out _),
                 _ => null,
             };
             if (found == false)
             {
-                issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"{word} '{id}'", file));
+                issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"{word} '{contentId}'", file));
                 return;
             }
             if (found != null || characters == null)
@@ -379,6 +384,67 @@ namespace NovelForge.Editor
             string emotion = ScriptCompiler.ParseDialogueRest(dialogue.Groups[2].Value).emotion;
             if (!string.IsNullOrEmpty(emotion) && !character.TryGetSprite(emotion, out _))
                 issues.Add(new ScriptIssue(number, ScriptIssueKind.MissingContent, $"emotion '{characterId} #{emotion}'", file));
+        }
+
+        private static string FirstToken(string args)
+        {
+            int space = args.IndexOf(' ');
+            return space < 0 ? args : args.Substring(0, space);
+        }
+
+        // The x an 'at'/'to' tag asks for, when it leaves the stage: legal (walking off stage), but a note.
+        private static void CheckStageX(int number, string text, List<ScriptIssue> issues, string file)
+        {
+            float? x = null;
+            int space = text.IndexOf(' ');
+            string word = space < 0 ? text : text.Substring(0, space);
+            string rest = space < 0 ? string.Empty : text.Substring(space + 1).Trim();
+
+            Match dialogue = DslLinePatterns.DialogueLine.Match(text);
+            if (dialogue.Success)
+                x = ScriptCompiler.ParseDialogueRest(dialogue.Groups[2].Value).placement?.X;
+            else if (word == "show")
+                x = TrailingPlacementX(rest);
+            else if (word == "move")
+            {
+                Match to = Regex.Match(rest, @"\bto\s+(-?\d+(?:\.\d+)?)");
+                if (to.Success)
+                    x = float.Parse(to.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+            }
+
+            if (x is < 0f or > 1f)
+            {
+                string xTagText = x.Value.ToString(CultureInfo.InvariantCulture);
+                issues.Add(new ScriptIssue(number, ScriptIssueKind.OffStage,
+                    $"x {xTagText} is outside the stage width 0..1", file));
+            }
+        }
+
+        // The x of a 'show' line's trailing tags: the last 'at <n>' or preset in the trailing run.
+        private static float? TrailingPlacementX(string args)
+        {
+            string first = FirstToken(args);
+            string rest = first.Length == args.Length ? string.Empty : args.Substring(first.Length).Trim();
+            float? x = null;
+            for (;;)
+            {
+                Match tag = DslGrammar.TransformTag.Match(rest);
+                if (tag.Success)
+                {
+                    if (tag.Groups[1].Value == "at" && x == null)
+                        x = float.Parse(tag.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                    rest = rest.Remove(tag.Index).TrimEnd();
+                    continue;
+                }
+                Match preset = DslGrammar.TrailingPosition.Match(rest);
+                if (preset.Success)
+                {
+                    x ??= ActorPlacement.PresetX(preset.Groups[1].Value);
+                    rest = rest.Remove(preset.Index).TrimEnd();
+                    continue;
+                }
+                return x;
+            }
         }
 
         private static IEnumerable<(string File, int Number, string Text)> Lines(string source) =>

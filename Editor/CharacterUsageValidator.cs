@@ -28,6 +28,8 @@ namespace NovelForge.Editor
                 {
                     if (command is SayLineCommand say && say.CharacterId == character.Id && say.Emotion != null)
                         usedEmotions.Add(say.Emotion);
+                    else if (command is ShowActorCommand show && show.CharacterId == character.Id && show.Emotion != null)
+                        usedEmotions.Add(show.Emotion);
                 }
             }
 
