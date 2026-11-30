@@ -8,6 +8,24 @@ namespace NovelForge.Runtime
     {
         public string CharacterId;
         public string Emotion;
+        // Fraction of the visible stage width; the classic slots were 0.22/0.5/0.78.
+        public float X = ActorPlacement.CenterX;
+        // Floor offset as a fraction of the stage height.
+        public float Y;
+        // Multiplier over the auto-fit scale.
+        public float Scale = 1f;
+        // Sorting order offset between actors.
+        public int Z;
+
+        public ActorState Clone() => new()
+        {
+            CharacterId = CharacterId,
+            Emotion = Emotion,
+            X = X,
+            Y = Y,
+            Scale = Scale,
+            Z = Z,
+        };
     }
 
     // What the script has put on screen so far. Written by content commands, saved with
@@ -76,7 +94,7 @@ namespace NovelForge.Runtime
             foreach (var pair in other.Actors)
             {
                 if (pair.Value != null)
-                    Actors[pair.Key] = new ActorState { CharacterId = pair.Value.CharacterId, Emotion = pair.Value.Emotion };
+                    Actors[pair.Key] = pair.Value.Clone();
             }
         }
     }

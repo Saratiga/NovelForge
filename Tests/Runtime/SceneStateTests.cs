@@ -243,5 +243,21 @@ namespace NovelForge.Runtime.Tests
 
             CollectionAssert.AreEquivalent(new[] { "left" }, scene.Actors.Keys);
         }
+
+        [Test]
+        public void CopyFrom_CopiesActorTransformsDetached()
+        {
+            var source = new SceneState();
+            source.Actors["alice"] = new ActorState { CharacterId = "alice", Emotion = "happy", X = 0.3f, Y = 0.1f, Scale = 1.5f, Z = 2 };
+
+            var copy = new SceneState();
+            copy.CopyFrom(source);
+            source.Actors["alice"].X = 0.9f;
+
+            Assert.AreEqual(0.3f, copy.Actors["alice"].X, 0.0001f);
+            Assert.AreEqual(0.1f, copy.Actors["alice"].Y, 0.0001f);
+            Assert.AreEqual(1.5f, copy.Actors["alice"].Scale, 0.0001f);
+            Assert.AreEqual(2, copy.Actors["alice"].Z);
+        }
     }
 }
