@@ -60,6 +60,9 @@ namespace NovelForge.Runtime
                 return null;
             foreach (var pair in context.Scene.Actors)
             {
+                // A null entry (SceneState.CopyFrom, a hand-edited save) must not turn a preset hide into an NRE.
+                if (pair.Value == null)
+                    continue;
                 if (Math.Abs(pair.Value.X - presetX.Value) < 0.001f)
                     return pair.Key;
             }

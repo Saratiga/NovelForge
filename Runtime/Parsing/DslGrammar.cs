@@ -21,8 +21,9 @@ namespace NovelForge.Runtime
 
         public static readonly Regex TrailingPosition = new(@"\b(left|right|center)\b$", RegexOptions.Compiled);
 
-        // One trailing transform tag: 'at 0.35', 'y 0.1', 'scale 1.2', 'z 5'. Numbers may be negative.
-        public static readonly Regex TransformTag = new(@"(?<=^|\s)(at|y|scale|z)\s+(-?\d+(?:\.\d+)?)$", RegexOptions.Compiled);
+        // One trailing transform tag: 'at 0.35', 'y 0.1', 'scale 1.2', 'z 5'. The number is any form the
+        // lexer and float.Parse accept: a sign, a leading dot ('.5', '-.5') and an exponent ('1e3', '-1e3').
+        public static readonly Regex TransformTag = new(@"(?<=^|\s)(at|y|scale|z)\s+(-?\d*\.?\d+(?:[eE][+-]?\d+)?)$", RegexOptions.Compiled);
 
         private static readonly Regex IdentifierOnly = new($"^{Identifier}$", RegexOptions.Compiled);
 

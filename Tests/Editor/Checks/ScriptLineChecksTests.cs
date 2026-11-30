@@ -193,6 +193,20 @@ endif";
                 Has.Length.EqualTo(1));
 
         [Test]
+        public void Move_ToNegativeLeadingDotX_IsOffStage() =>
+            Assert.That(Where(Find("vera: Hi #neutral\nmove vera to -.5 in 1"), ScriptIssueKind.OffStage),
+                Has.Length.EqualTo(1));
+
+        // The visible text is the 180 letters: the leading-dot tag is a tag, not three shown words.
+        [Test]
+        public void LongLine_TransformTagWithLeadingDotDoesNotCount()
+        {
+            string fits = new string('а', 180);
+
+            Assert.That(Where(Find($"vera: {fits} at .5"), ScriptIssueKind.LongLine), Is.Empty);
+        }
+
+        [Test]
         public void Dialogue_AtInsideRange_NoIssue() =>
             Assert.That(Where(Find("vera: Hi #neutral at 0.3"), ScriptIssueKind.OffStage), Is.Empty);
 

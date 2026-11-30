@@ -199,6 +199,16 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void ParseDialogueRest_StripsLeadingDotAndExponentTags()
+        {
+            var (text, _, placement, _) = ScriptCompiler.ParseDialogueRest("Hi at .5 y 1e1");
+
+            Assert.AreEqual("Hi", text);
+            Assert.AreEqual(0.5f, placement.X.Value, 0.0001f);
+            Assert.AreEqual(10f, placement.Y.Value, 0.0001f);
+        }
+
+        [Test]
         public void Narration_WithoutText_Throws()
         {
             var ex = Assert.Throws<ParseException>(() => Compile("label a\n>   \n"));

@@ -170,6 +170,19 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
+        public void Hide_ByPreset_SkipsNullSceneEntries()
+        {
+            var actors = new RecordingActorPresenter();
+            var context = ContextWith(actors);
+            context.Scene.Actors["ghost"] = null;
+
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(
+                new HideActorCommand("left").Execute(context, new StoryPointer())));
+
+            Assert.IsEmpty(actors.HideCalls);
+        }
+
+        [Test]
         public void SayLine_WithTransformTags_UpsertsAndShows()
         {
             var actors = new RecordingActorPresenter();

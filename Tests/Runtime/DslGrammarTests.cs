@@ -97,6 +97,27 @@ namespace NovelForge.Runtime.Tests
             Assert.AreEqual("Hi 5".Length, DslGrammar.TrailingTagsStart("Hi 5"));
         }
 
+        [TestCase("Hi at .5", ".5")]
+        [TestCase("Hi at 1e3", "1e3")]
+        [TestCase("Hi at -1e3", "-1e3")]
+        [TestCase("Hi at -.5", "-.5")]
+        [TestCase("Hi at -0.3", "-0.3")]
+        public void TransformTag_AcceptsEveryNumberFormTheLexerDoes(string text, string number)
+        {
+            var match = DslGrammar.TransformTag.Match(text);
+
+            Assert.IsTrue(match.Success);
+            Assert.AreEqual(number, match.Groups[2].Value);
+        }
+
+        [TestCase("Hi at abc")]
+        [TestCase("Hi at 1.2.3")]
+        [TestCase("Hi at .")]
+        public void TransformTag_RejectsNonNumbers(string text)
+        {
+            Assert.IsFalse(DslGrammar.TransformTag.IsMatch(text));
+        }
+
         [Test]
         public void ChoiceOption_ParsesTextIdAndTarget()
         {

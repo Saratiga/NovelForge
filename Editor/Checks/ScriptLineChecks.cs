@@ -407,7 +407,7 @@ namespace NovelForge.Editor
                 x = TrailingPlacementX(rest);
             else if (word == "move")
             {
-                Match to = Regex.Match(rest, @"\bto\s+(-?\d+(?:\.\d+)?)");
+                Match to = Regex.Match(rest, @"\bto\s+(-?\d*\.?\d+(?:[eE][+-]?\d+)?)");
                 if (to.Success)
                     x = float.Parse(to.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
             }
