@@ -13,7 +13,7 @@ namespace NovelForge.Runtime
         internal static int ScanCountForTesting;
         internal static int ValidationCountForTesting;
 
-        private static readonly string[] BuiltinNames = { "bg", "cg", "music", "sfx", "voice", "wait", "hide", "fade", "flash", "shake" };
+        private static readonly string[] BuiltinNames = { "bg", "cg", "music", "sfx", "voice", "wait", "hide", "show", "move", "fade", "flash", "shake" };
 
         private static readonly HashSet<string> ReservedKeywords = new(DslGrammar.Keywords);
 
@@ -51,6 +51,8 @@ namespace NovelForge.Runtime
             registry.Register("voice", args => new PlayVoiceCommand(args.Trim()));
             registry.Register("wait", args => new WaitCommand(float.Parse(args.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture)));
             registry.Register("hide", args => new HideActorCommand(args));
+            registry.Register("show", args => new ShowActorCommand(args));
+            registry.Register("move", args => new MoveActorCommand(args));
             registry.Register("fade", args => new FadeCommand(args));
             registry.Register("flash", args => new FlashCommand(args));
             registry.Register("shake", args => new ShakeCommand(args));
