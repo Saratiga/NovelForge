@@ -261,7 +261,7 @@ namespace NovelForge.Editor.Tests
             Assert.That(runner.dialogue != null, Is.True);
             Assert.That(runner.dialogue.library, Is.EqualTo(_setup.characters));
             Assert.That(runner.dialogue.dialogueBox.advanceButton != null, Is.True);
-            Assert.That(runner.dialogue.positionSlots.Select(s => s.position), Is.EqualTo(new[] { "left", "center", "right" }));
+            Assert.IsNotNull(runner.actors, "the runner gets the actor presenter");
             Assert.That(runner.choices.optionButtons.Length, Is.EqualTo(4));
             Assert.That(runner.choices.blocker != null, Is.True);
             Assert.That(runner.choices.blocker.activeSelf, Is.False);

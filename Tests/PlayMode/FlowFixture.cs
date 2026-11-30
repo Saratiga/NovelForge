@@ -112,7 +112,6 @@ namespace NovelForge.PlayMode.Tests
             box.AdvanceInput = Advance;
             var dialogue = root.AddComponent<DialoguePresenter>();
             dialogue.dialogueBox = box;
-            dialogue.positionSlots = new DialoguePresenter.PositionSlot[0];
 
             var choices = root.AddComponent<ChoiceView>();
             Options = new[] { Button(Chrome.transform, true), Button(Chrome.transform, true) };

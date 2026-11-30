@@ -223,6 +223,7 @@ namespace NovelForge.Editor
             runner.choices = dialogue.Choices;
             runner.audio = stage.Audio;
             runner.backgrounds = stage.Backgrounds;
+            runner.actors = stage.Actors;
             runner.effects = stage.Effects;
             runner.sourceLanguageCode = setup.sourceLanguageCode;
             runner.sourceLanguageName = setup.sourceLanguageName;

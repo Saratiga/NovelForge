@@ -7,14 +7,11 @@ namespace NovelForge.Editor
     // The world-space stage behind the overlay UI: camera, backgrounds, CG, actors, effect renderers, audio.
     internal static class StageBuilder
     {
-        public static readonly string[] Positions = { "left", "center", "right" };
-        private static readonly float[] Fractions = { 0.22f, 0.5f, 0.78f };
-
         public class Result
         {
             public Camera Camera;
             public BackgroundPresenter Backgrounds;
-            public ActorView[] Actors;
+            public ActorPresenter Actors;
             public AudioPresenter Audio;
             public ScreenEffectsPresenter Effects;
         }
@@ -44,21 +41,14 @@ namespace NovelForge.Editor
 
             var actorsRoot = new GameObject("Actors").transform;
             actorsRoot.SetParent(stage.transform);
-            var slots = new Transform[Positions.Length];
-            var actors = new ActorView[Positions.Length];
-            for (int i = 0; i < Positions.Length; i++)
-            {
-                SpriteRenderer renderer = Renderer(Positions[i], actorsRoot, 10);
-                actors[i] = renderer.gameObject.AddComponent<ActorView>();
-                actors[i].spriteRenderer = renderer;
-                slots[i] = renderer.transform;
-            }
+            var actors = stage.AddComponent<ActorPresenter>();
+            actors.library = setup.characters;
+            actors.actorsRoot = actorsRoot;
 
             var fitter = stage.AddComponent<StageFitter>();
             fitter.stageCamera = camera;
             fitter.coverRenderers = new[] { backgroundA, backgroundB, cg, fade, flash };
-            fitter.actorSlots = slots;
-            fitter.actorFractions = Fractions;
+            fitter.actors = actors;
             fitter.referenceHeightUnits = setup.stageHeightUnits;
             fitter.backgroundWidthUnits = setup.backgroundWidthUnits;
 

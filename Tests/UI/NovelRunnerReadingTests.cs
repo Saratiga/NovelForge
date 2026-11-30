@@ -8,7 +8,8 @@ namespace NovelForge.UI.Tests
     public class NovelRunnerReadingTests
     {
         private GameObject _go;
-        private GameObject _actor;
+        private ActorPresenter _actors;
+        private Transform _actorsRoot;
         private MemoryReadLogStorage _storage;
 
         [TearDown]
@@ -16,8 +17,6 @@ namespace NovelForge.UI.Tests
         {
             if (_go != null)
                 Object.DestroyImmediate(_go);
-            if (_actor != null)
-                Object.DestroyImmediate(_actor);
         }
 
         private NovelRunner CreateRunner()
@@ -28,9 +27,14 @@ namespace NovelForge.UI.Tests
             runner.choices = _go.AddComponent<ChoiceView>();
             runner.audio = _go.AddComponent<AudioPresenter>();
             runner.backgrounds = _go.AddComponent<BackgroundPresenter>();
-            _actor = new GameObject("Actor");
-            var view = _actor.AddComponent<ActorView>();
-            runner.dialogue.positionSlots = new[] { new DialoguePresenter.PositionSlot { position = "left", view = view } };
+            var characters = CreateCharacters();
+            runner.dialogue.library = characters;
+            _actorsRoot = new GameObject("Actors").transform;
+            _actorsRoot.SetParent(runner.transform);
+            _actors = runner.gameObject.AddComponent<ActorPresenter>();
+            _actors.library = characters;
+            _actors.actorsRoot = _actorsRoot;
+            runner.actors = _actors;
             _storage = new MemoryReadLogStorage();
             runner.ReadLogStorage = _storage;
             var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
@@ -38,6 +42,18 @@ namespace NovelForge.UI.Tests
             asset.Source = "label start\n> Hi @hi\nend done\n";
             runner.script = asset;
             return runner;
+        }
+
+        private static CharacterLibrary CreateCharacters()
+        {
+            var texture = new Texture2D(4, 4);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, 4, 4), Vector2.zero);
+            var alice = ScriptableObject.CreateInstance<CharacterDefinition>();
+            alice.id = "alice";
+            alice.poses = new[] { new CharacterDefinition.Pose { emotion = "happy", sprite = sprite } };
+            var library = ScriptableObject.CreateInstance<CharacterLibrary>();
+            library.characters = new[] { alice };
+            return library;
         }
 
         [Test]
@@ -82,7 +98,10 @@ namespace NovelForge.UI.Tests
             Assert.That(shared, Is.Not.Null);
             Assert.That(shared.State, Is.SameAs(runner.Reading));
             Assert.That(runner.audio.TimeSource, Is.SameAs(shared));
-            Assert.That(runner.dialogue.positionSlots[0].view.TimeSource, Is.SameAs(shared));
+
+            var state = runner.Context.Scene.UpsertActor("alice", "happy", null);
+            _actors.ShowActor(state).MoveNext();
+            Assert.That(_actorsRoot.Find("alice").GetComponent<ActorView>().TimeSource, Is.SameAs(shared));
         }
 
         [Test]

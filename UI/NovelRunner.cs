@@ -9,6 +9,8 @@ namespace NovelForge.UI
     {
         [SerializeField] internal NovelScriptAsset script;
         [SerializeField] internal DialoguePresenter dialogue;
+        // Optional: without it the actor commands and a line's actor tags do nothing, as in the script checks.
+        [SerializeField] internal ActorPresenter actors;
         [SerializeField] internal ChoiceView choices;
         [SerializeField] internal AudioPresenter audio;
         [SerializeField] internal BackgroundPresenter backgrounds;
@@ -214,10 +216,11 @@ namespace NovelForge.UI
             Context = new StoryContext
             {
                 Dialogue = dialogue,
+                // The explicit checks: an unassigned field is a fake null, which an interface would read as a presenter.
+                Actors = actors != null ? actors : null,
                 Choices = choices,
                 Audio = audio,
                 Backgrounds = backgrounds,
-                // The explicit check: an unassigned field is a fake null, which an interface would read as a presenter.
                 Effects = effects != null ? effects : null,
                 Timing = Timing,
                 Localization = CurrentLocalization(),
@@ -262,6 +265,7 @@ namespace NovelForge.UI
             if (dialogue != null) dialogue.ResetView();
             if (backgrounds != null) backgrounds.ResetView();
             if (effects != null) effects.ResetView();
+            if (actors != null) actors.ResetView();
         }
 
         /// <summary>
@@ -598,13 +602,7 @@ namespace NovelForge.UI
             if (audio != null) audio.TimeSource = _fadeTime;
             if (backgrounds != null) backgrounds.TimeSource = _fadeTime;
             if (effects != null) effects.TimeSource = _fadeTime;
-            if (dialogue == null)
-                return;
-            foreach (var slot in dialogue.positionSlots)
-            {
-                if (slot.view != null)
-                    slot.view.TimeSource = _fadeTime;
-            }
+            if (actors != null) actors.TimeSource = _fadeTime;
         }
 
         internal IEnumerator RunAndNotify(bool instantReplay = false, bool includeMusic = true)

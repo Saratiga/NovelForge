@@ -42,7 +42,8 @@ namespace NovelForge.PlayMode.Tests
         private NovelRunner _runner;
         private ManualAdvance _advance;
         private DialogueBoxView _dialogueBox;
-        private ActorView _actor;
+        private ActorPresenter _actors;
+        private Transform _actorsRoot;
         private BackgroundPresenter _backgrounds;
         private AudioPresenter _audio;
         private Sprite _roomSprite;
@@ -79,15 +80,16 @@ namespace NovelForge.PlayMode.Tests
             _advance = new ManualAdvance();
             _dialogueBox.AdvanceInput = _advance;
 
-            GameObject actorObject = Track(new GameObject("ActorLeft"));
-            _actor = actorObject.AddComponent<ActorView>();
-            _actor.spriteRenderer = actorObject.AddComponent<SpriteRenderer>();
-            _actor.fadeSeconds = 0.05f;
+            _actorsRoot = Track(new GameObject("Actors")).transform;
+            _actorsRoot.SetParent(root.transform);
+            _actors = root.AddComponent<ActorPresenter>();
+            _actors.library = characters;
+            _actors.actorsRoot = _actorsRoot;
+            _actors.ApplyLayout(new ActorLayout { LeftEdge = -8f, FloorY = 0f, VisibleWidth = 16f, VisibleHeight = 9f, BaseScale = 1f });
 
             var dialogue = root.AddComponent<DialoguePresenter>();
             dialogue.library = characters;
             dialogue.dialogueBox = _dialogueBox;
-            dialogue.positionSlots = new[] { new DialoguePresenter.PositionSlot { position = "left", view = _actor } };
 
             _backgrounds = root.AddComponent<BackgroundPresenter>();
             _backgrounds.library = backgroundLibrary;
@@ -107,6 +109,7 @@ namespace NovelForge.PlayMode.Tests
             _runner.choices = root.AddComponent<ChoiceView>();
             _runner.audio = _audio;
             _runner.backgrounds = _backgrounds;
+            _runner.actors = _actors;
             // Its own read log: the default file under persistentDataPath would leak read lines into other tests.
             _runner.ReadLogStorage = new JsonReadLogStorage(_saveDirectory);
             var asset = ScriptableObject.CreateInstance<NovelScriptAsset>();
@@ -168,8 +171,8 @@ namespace NovelForge.PlayMode.Tests
             _runner.Play();
             yield return WaitUntilOrTimeout(() => _dialogueBox.bodyText.text == "Hi");
             Assert.AreEqual("Hi", _dialogueBox.bodyText.text, "first line");
-            yield return WaitUntilOrTimeout(() => SpriteShown(_actor.spriteRenderer, _aliceHappy));
-            Assert.IsTrue(SpriteShown(_actor.spriteRenderer, _aliceHappy), "actor fade-in");
+            yield return WaitUntilOrTimeout(() => SpriteShown(_actorsRoot.Find("Alice").GetComponent<ActorView>().spriteRenderer, _aliceHappy));
+            Assert.IsTrue(SpriteShown(_actorsRoot.Find("Alice").GetComponent<ActorView>().spriteRenderer, _aliceHappy), "actor fade-in");
             Assert.IsTrue(BackgroundShows(_roomSprite), "background shown while playing");
             Assert.IsTrue(MusicPlays(_theme), "music playing while playing");
 
@@ -184,7 +187,7 @@ namespace NovelForge.PlayMode.Tests
 
             Assert.IsTrue(_advance.Pending, "a stopped run must not consume advance input");
             Assert.AreEqual(string.Empty, _dialogueBox.bodyText.text, "dialogue text cleared");
-            Assert.IsNull(_actor.spriteRenderer.sprite, "actor cleared");
+            Assert.IsNull(_actorsRoot.Find("Alice").GetComponent<ActorView>().spriteRenderer.sprite, "actor cleared");
             Assert.IsFalse(BackgroundShows(_roomSprite), "background cleared");
             Assert.IsFalse(MusicPlays(_theme), "music stopped");
 
@@ -199,7 +202,7 @@ namespace NovelForge.PlayMode.Tests
             yield return WaitUntilOrTimeout(() => BackgroundShows(_roomSprite));
             Assert.IsTrue(BackgroundShows(_roomSprite), "background replayed after load");
             Assert.IsTrue(MusicPlays(_theme), "music replayed after load");
-            Assert.IsTrue(SpriteShown(_actor.spriteRenderer, _aliceHappy), "actor replayed after load");
+            Assert.IsTrue(SpriteShown(_actorsRoot.Find("Alice").GetComponent<ActorView>().spriteRenderer, _aliceHappy), "actor replayed after load");
 
             bool finished = false;
             _runner.OnFinished += () => finished = true;

@@ -1,33 +1,30 @@
+using NovelForge.Runtime;
 using UnityEngine;
 
 namespace NovelForge.UI
 {
     // Fits the world-space stage to any aspect ratio: the camera zooms so backgrounds cover the screen,
-    // cover renderers (backgrounds, CG, effects) scale to fill it, and actor slots sit at fractions of the visible width.
-    // Refits when the screen size changes or a cover renderer gets a new sprite.
+    // cover renderers (backgrounds, CG, effects) scale to fill it, and the actor presenter re-places its
+    // actors against the new frame. Refits when the screen size changes or a cover renderer gets a new sprite.
     public class StageFitter : MonoBehaviour
     {
         [SerializeField] internal Camera stageCamera;
         [SerializeField] internal SpriteRenderer[] coverRenderers = new SpriteRenderer[0];
-        [SerializeField] internal Transform[] actorSlots = new Transform[0];
-        [SerializeField] internal float[] actorFractions = new float[0];
+        [SerializeField] internal ActorPresenter actors;
         [SerializeField] internal float referenceHeightUnits = 10.8f;
         [SerializeField] internal float backgroundWidthUnits = 19.2f;
 
         private float _lastAspect;
         private Sprite[] _lastSprites = new Sprite[0];
 
-        public void Configure(Camera camera, SpriteRenderer[] covers, Transform[] slots, float[] fractions,
+        public void Configure(Camera camera, SpriteRenderer[] covers, ActorPresenter actors,
             float referenceHeightUnits = 10.8f, float backgroundWidthUnits = 19.2f)
         {
             stageCamera = camera;
             coverRenderers = covers ?? new SpriteRenderer[0];
-            actorSlots = slots ?? new Transform[0];
-            actorFractions = fractions ?? new float[0];
+            this.actors = actors;
             this.referenceHeightUnits = referenceHeightUnits;
             this.backgroundWidthUnits = backgroundWidthUnits;
-            if (actorFractions.Length != actorSlots.Length)
-                Debug.LogWarning($"NovelForge: StageFitter has {actorSlots.Length} slots but {actorFractions.Length} fractions.");
             _lastAspect = float.NaN;
         }
 
@@ -69,15 +66,16 @@ namespace NovelForge.UI
                 cover.transform.position = new Vector3(center.x, center.y, cover.transform.position.z);
             }
 
-            float actorScale = visibleHeight / referenceHeightUnits;
-            for (int i = 0; i < actorSlots.Length && i < actorFractions.Length; i++)
+            if (actors != null)
             {
-                Transform slot = actorSlots[i];
-                if (slot == null)
-                    continue;
-                float x = center.x + StageLayout.SlotX(actorFractions[i], ortho, aspect);
-                slot.position = new Vector3(x, center.y - ortho, slot.position.z);
-                slot.localScale = new Vector3(actorScale, actorScale, 1f);
+                actors.ApplyLayout(new ActorLayout
+                {
+                    LeftEdge = center.x - visibleWidth / 2f,
+                    FloorY = center.y - ortho,
+                    VisibleWidth = visibleWidth,
+                    VisibleHeight = visibleHeight,
+                    BaseScale = visibleHeight / referenceHeightUnits,
+                });
             }
 
             _lastAspect = aspect;

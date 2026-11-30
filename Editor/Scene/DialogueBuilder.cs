@@ -74,9 +74,6 @@ namespace NovelForge.Editor
             var dialogue = new GameObject("Dialogue").AddComponent<DialoguePresenter>();
             dialogue.library = setup.characters;
             dialogue.dialogueBox = dialogueBox;
-            dialogue.positionSlots = new DialoguePresenter.PositionSlot[StageBuilder.Positions.Length];
-            for (int i = 0; i < StageBuilder.Positions.Length; i++)
-                dialogue.positionSlots[i] = new DialoguePresenter.PositionSlot { position = StageBuilder.Positions[i], view = stage.Actors[i] };
 
             ChoiceView choices = BuildChoices(kit, chrome, captions);
             ReadingRow row = BuildReadingRow(kit, chrome, captions);

@@ -114,7 +114,7 @@ namespace NovelForge.UI.Tests
         public void Shake_WindowResized_ZoomsFromTheNewSize()
         {
             var fitter = _root.AddComponent<StageFitter>();
-            fitter.Configure(_camera, null, null, null);
+            fitter.Configure(_camera, null, null);
             _effects.fitter = fitter;
             _camera.aspect = 21f / 9;
             fitter.Refit();
@@ -278,7 +278,7 @@ namespace NovelForge.UI.Tests
         public void Shake_End_RefitsWhenThereIsAFitter()
         {
             var fitter = _root.AddComponent<StageFitter>();
-            fitter.Configure(_camera, null, null, null, 10.8f, 19.2f);
+            fitter.Configure(_camera, null, null, 10.8f, 19.2f);
             _effects.fitter = fitter;
 
             Finish(_effects.Shake(0.1f, 0.5f));

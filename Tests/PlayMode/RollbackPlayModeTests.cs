@@ -34,7 +34,7 @@ namespace NovelForge.PlayMode.Tests
         private NovelRunner _runner;
         private ManualAdvance _advance;
         private DialogueBoxView _dialogueBox;
-        private ActorView _actor;
+        private ActorPresenter _actors;
         private BackgroundPresenter _backgrounds;
         private AudioPresenter _audio;
         private ChoiceView _choices;
@@ -82,15 +82,16 @@ namespace NovelForge.PlayMode.Tests
             _advance = new ManualAdvance();
             _dialogueBox.AdvanceInput = _advance;
 
-            GameObject actorObject = Track(new GameObject("ActorLeft"));
-            _actor = actorObject.AddComponent<ActorView>();
-            _actor.spriteRenderer = actorObject.AddComponent<SpriteRenderer>();
-            _actor.fadeSeconds = 0.05f;
+            var actorsRoot = Track(new GameObject("Actors")).transform;
+            actorsRoot.SetParent(root.transform);
+            _actors = root.AddComponent<ActorPresenter>();
+            _actors.library = characters;
+            _actors.actorsRoot = actorsRoot;
+            _actors.ApplyLayout(new ActorLayout { LeftEdge = -8f, FloorY = 0f, VisibleWidth = 16f, VisibleHeight = 9f, BaseScale = 1f });
 
             var dialogue = root.AddComponent<DialoguePresenter>();
             dialogue.library = characters;
             dialogue.dialogueBox = _dialogueBox;
-            dialogue.positionSlots = new[] { new DialoguePresenter.PositionSlot { position = "left", view = _actor } };
 
             _backgrounds = root.AddComponent<BackgroundPresenter>();
             _backgrounds.library = backgroundLibrary;
@@ -114,6 +115,7 @@ namespace NovelForge.PlayMode.Tests
             _runner.choices = _choices;
             _runner.audio = _audio;
             _runner.backgrounds = _backgrounds;
+            _runner.actors = _actors;
             // Memory storages: the player's real files stay out of the run.
             PlayModeStorages.UseMemory(_runner);
             _script = ScriptableObject.CreateInstance<NovelScriptAsset>();

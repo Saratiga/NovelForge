@@ -37,7 +37,7 @@ namespace NovelForge.PlayMode.Tests
                 fade.color = new Color(1f, 1f, 1f, 0f);
                 flash.color = new Color(1f, 1f, 1f, 0f);
                 _fitter = stage.AddComponent<StageFitter>();
-                _fitter.Configure(_camera, new[] { fade, flash }, null, null, 10.8f, 19.2f);
+                _fitter.Configure(_camera, new[] { fade, flash }, null, 10.8f, 19.2f);
                 _effects = stage.AddComponent<ScreenEffectsPresenter>();
                 _effects.fadeRenderer = fade;
                 _effects.flashRenderer = flash;
