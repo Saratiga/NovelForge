@@ -29,6 +29,16 @@ public class DslLexerTests
     public void EscapedHash_IsText() =>
         Assert.That(Texts(new DslLexer("> call \\#42").Tokenize()), Is.EqualTo(new[] { ">", "call", "\\#42" }));
 
+    [TestCase("-5")]
+    [TestCase("-0.5")]
+    public void SignedNumber_InProse_LexesAsNumber(string word) =>
+        Assert.That(new DslLexer($"> {word}").Tokenize().Single(t => t.Kind == TokenKind.Number).Text, Is.EqualTo(word));
+
+    [TestCase("-")]
+    [TestCase("-abc")]
+    public void LoneMinusOrSignedWord_InProse_StaysText(string word) =>
+        Assert.That(new DslLexer($"> {word}").Tokenize().Any(t => t.Kind == TokenKind.Number), Is.False);
+
     [Test]
     public void String_Escapes_AreKept() =>
         Assert.That(new DslLexer("\"a\\\"b\"").Tokenize().First(t => t.Kind == TokenKind.String).Text, Is.EqualTo("\"a\\\"b\""));

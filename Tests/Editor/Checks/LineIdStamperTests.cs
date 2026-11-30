@@ -84,6 +84,15 @@ namespace NovelForge.Editor.Tests
         }
 
         [Test]
+        public void Stamp_PutsTheIdBeforeANegativeTransformTag()
+        {
+            string stamped = LineIdStamper.Stamp("label start\nvera: Hi. #neutral at -0.3\n");
+
+            StringAssert.Contains("vera: Hi. #neutral @start_1 at -0.3", stamped);
+            Assert.That(new RecordingLines(stamped).Lines, Is.EqualTo(new List<string> { "vera|Hi." }));
+        }
+
+        [Test]
         public void Stamp_LeavesExistingIdAlone()
         {
             Assert.That(LineIdStamper.Stamp("label a\n> one @mine\n"), Is.EqualTo("label a\n> one @mine\n"));

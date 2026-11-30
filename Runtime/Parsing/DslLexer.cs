@@ -17,7 +17,8 @@ namespace NovelForge.Runtime
     ///    "https://..." is not cut.
     ///  - In prose '{' opens an interpolation; its body is lexed as code up to the matching '}'
     ///    (InterpolationStart / InterpolationEnd). "\{" is a literal brace.
-    ///  - Numbers: 123, 1.5, .5, 1e3.
+    ///  - Numbers: 123, 1.5, .5, 1e3; in prose a whitespace-delimited word may be signed ("-5",
+    ///    "-0.5"), because a tag's value there is one word. In code '-' stays a symbol (unary minus).
     ///  - Strings: "..." with the escapes \" \\ \n \t; the raw text including quotes is kept.
     ///  - Escapes \#, \@, \{, \left, \right, \center and the transform keywords \at, \y, \scale, \z
     ///    set Token.Escaped and keep the raw text.
@@ -435,6 +436,12 @@ namespace NovelForge.Runtime
         {
             int i = 0;
             bool digits = false;
+
+            // Prose words are whitespace-delimited, so a sign is part of the word: "-5" and "-0.5"
+            // are numbers, while a lone "-" or "-abc" is text. Code lexing keeps '-' a symbol
+            // (ScanNumber never sees it), so unary minus in expressions still parses.
+            if (i < text.Length && text[i] == '-')
+                i++;
 
             if (i < text.Length && text[i] == '.')
                 i++;

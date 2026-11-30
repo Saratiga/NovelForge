@@ -293,6 +293,25 @@ public class DslParserSmokeTests
     }
 
     [Test]
+    public void Dialogue_NegativeTransformNumber_IsATag()
+    {
+        var say = (SayStatement)Parse("alice: Hi at -5").Statements[0];
+
+        Assert.That(say.Text.SourceText, Is.EqualTo("Hi"));
+        Assert.That(say.Placement.X, Is.EqualTo(-5f).Within(0.0001f));
+    }
+
+    [Test]
+    public void Dialogue_NegativeYTransformNumber_IsATag()
+    {
+        var say = (SayStatement)Parse("alice: Hi at 0.3 y -0.2").Statements[0];
+
+        Assert.That(say.Text.SourceText, Is.EqualTo("Hi"));
+        Assert.That(say.Placement.X, Is.EqualTo(0.3f).Within(0.0001f));
+        Assert.That(say.Placement.Y, Is.EqualTo(-0.2f).Within(0.0001f));
+    }
+
+    [Test]
     public void Dialogue_PresetBeforePairs_Combines()
     {
         var say = (SayStatement)Parse("alice: Hi left scale 1.2").Statements[0];
