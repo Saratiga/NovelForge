@@ -425,7 +425,7 @@ namespace NovelForge.Runtime
                 int lineNumber = say.Source.Line;
                 string lineId = AllocateId(say.LineId, say.Source);
                 _ids?.Add(new LineIdEntry(lineNumber, lineId, say.LineId != null, say.Text.SourceText, say.Source.File));
-                Emit(new SayLineCommand(say.CharacterId, say.Text, say.Emotion, say.Position, lineId), say.Source);
+                Emit(new SayLineCommand(say.CharacterId, say.Text, say.Emotion, ActorPlacement.ForPosition(say.Position), lineId), say.Source);
             }
 
             private void LowerChoice(ChoiceStatement choice)

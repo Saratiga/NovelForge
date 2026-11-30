@@ -10,19 +10,19 @@ namespace NovelForge.Runtime.Tests
         public void SayLine_DelegatesToDialoguePresenter()
         {
             var dialogue = new RecordingDialoguePresenter();
-            var context = new StoryContext { Dialogue = dialogue };
-            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", "left", "line_1");
+            var context = new StoryContext { Dialogue = dialogue, Actors = new RecordingActorPresenter() };
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", ActorPlacement.ForPosition("left"), "line_1");
 
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));
 
             Assert.AreEqual(1, dialogue.Calls.Count);
-            Assert.AreEqual(("Alice", "Привет!", "happy", "left", false), dialogue.Calls[0]);
+            Assert.AreEqual(("Alice", "Привет!", false), dialogue.Calls[0]);
         }
 
         [Test]
         public void SayLine_ExposesCharacterIdAndEmotionAsProperties()
         {
-            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", "left", "line_1");
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", ActorPlacement.ForPosition("left"), "line_1");
 
             Assert.AreEqual("Alice", command.CharacterId);
             Assert.AreEqual("happy", command.Emotion);
@@ -146,36 +146,37 @@ namespace NovelForge.Runtime.Tests
         }
 
         [Test]
-        public void Hide_DelegatesPositionToDialoguePresenter()
+        public void Hide_NobodyThere_IsASilentNoOp()
         {
-            var dialogue = new RecordingDialoguePresenter();
-            var context = new StoryContext { Dialogue = dialogue };
+            var actors = new RecordingActorPresenter();
+            var context = new StoryContext { Actors = actors };
 
             CoroutineTestUtil.RunToCompletion(new HideActorCommand("left").Execute(context, new StoryPointer()));
 
-            CollectionAssert.AreEqual(new[] { "left" }, dialogue.HideCalls);
-            Assert.AreEqual(0, dialogue.HideAllCount);
+            Assert.IsEmpty(actors.HideCalls);
+            Assert.AreEqual(0, actors.HideAllCount);
         }
 
         [Test]
-        public void HideAll_DelegatesToDialoguePresenterHideAll()
+        public void HideAll_DelegatesToActorPresenterHideAll()
         {
-            var dialogue = new RecordingDialoguePresenter();
-            var context = new StoryContext { Dialogue = dialogue };
+            var actors = new RecordingActorPresenter();
+            var context = new StoryContext { Actors = actors };
+            context.Scene.UpsertActor("alice", "happy", null);
 
             CoroutineTestUtil.RunToCompletion(new HideActorCommand("all").Execute(context, new StoryPointer()));
 
-            Assert.AreEqual(1, dialogue.HideAllCount);
-            CollectionAssert.IsEmpty(dialogue.HideCalls);
+            Assert.AreEqual(1, actors.HideAllCount);
+            Assert.IsEmpty(actors.HideCalls);
         }
 
         [Test]
-        public void Hide_NullDialoguePresenter_LogsErrorStillUpdatesSceneAndDoesNotThrow()
+        public void Hide_NullActorPresenter_LogsErrorStillUpdatesSceneAndDoesNotThrow()
         {
             var context = new StoryContext();
-            context.Scene.Actors["left"] = new ActorState { CharacterId = "Alice", Emotion = "happy" };
+            context.Scene.UpsertActor("alice", "happy", ActorPlacement.ForPosition("left"));
 
-            LogAssert.Expect(LogType.Error, "NovelForge: no IDialoguePresenter wired — skipping hide.");
+            LogAssert.Expect(LogType.Error, "NovelForge: no IActorPresenter wired — skipping hide.");
             Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(new HideActorCommand("left").Execute(context, new StoryPointer())));
             CollectionAssert.IsEmpty(context.Scene.Actors);
         }
@@ -183,8 +184,8 @@ namespace NovelForge.Runtime.Tests
         [Test]
         public void SayLine_NullDialoguePresenter_LogsErrorAndDoesNotThrow()
         {
-            var context = new StoryContext();
-            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", "left", "line_1");
+            var context = new StoryContext { Actors = new RecordingActorPresenter() };
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Привет!"), "happy", ActorPlacement.ForPosition("left"), "line_1");
 
             LogAssert.Expect(LogType.Error, "NovelForge: no IDialoguePresenter wired — skipping dialogue line.");
             Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer())));
@@ -245,8 +246,8 @@ namespace NovelForge.Runtime.Tests
         {
             var dialogue = new RecordingDialoguePresenter();
             var localization = LocalizationTable.FromJson("{\"greet_1\": \"Привет!\"}");
-            var context = new StoryContext { Dialogue = dialogue, Localization = localization };
-            var command = new SayLineCommand("Alice", TestTemplates.Literal("Hello!"), "happy", "left", "greet_1");
+            var context = new StoryContext { Dialogue = dialogue, Actors = new RecordingActorPresenter(), Localization = localization };
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Hello!"), "happy", ActorPlacement.ForPosition("left"), "greet_1");
 
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));
 
@@ -258,8 +259,8 @@ namespace NovelForge.Runtime.Tests
         {
             var dialogue = new RecordingDialoguePresenter();
             var localization = LocalizationTable.FromJson("{}");
-            var context = new StoryContext { Dialogue = dialogue, Localization = localization };
-            var command = new SayLineCommand("Alice", TestTemplates.Literal("Hello!"), "happy", "left", "greet_1");
+            var context = new StoryContext { Dialogue = dialogue, Actors = new RecordingActorPresenter(), Localization = localization };
+            var command = new SayLineCommand("Alice", TestTemplates.Literal("Hello!"), "happy", ActorPlacement.ForPosition("left"), "greet_1");
 
             LogAssert.Expect(LogType.Warning, "NovelForge: no translation for 'greet_1' — falling back to source text.");
             CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));

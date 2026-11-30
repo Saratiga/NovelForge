@@ -209,14 +209,19 @@ namespace NovelForge.Runtime.Tests
         {
             var script = new ScriptCompiler().Compile("Alice: Привет! #happy @greet left\n");
             var dialogue = new RecordingDialoguePresenter();
-            var context = new StoryContext { Dialogue = dialogue, Localization = LocalizationTable.FromJson("{\"greet\": \"Hi!\"}") };
+            var context = new StoryContext
+            {
+                Dialogue = dialogue,
+                Actors = new RecordingActorPresenter(),
+                Localization = LocalizationTable.FromJson("{\"greet\": \"Hi!\"}"),
+            };
 
             CoroutineTestUtil.RunToCompletion(script.Commands[0].Execute(context, new StoryPointer()));
 
             var recorded = dialogue.Calls[0];
             Assert.AreEqual("Hi!", recorded.text);
-            Assert.AreEqual("happy", recorded.emotion);
-            Assert.AreEqual("left", recorded.position);
+            Assert.AreEqual("happy", context.Scene.Actors["Alice"].Emotion);
+            Assert.AreEqual(0.22f, context.Scene.Actors["Alice"].X, 0.0001f);
         }
 
         [Test]

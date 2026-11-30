@@ -11,7 +11,7 @@ namespace NovelForge.Runtime
         private readonly string _characterId;
         private readonly TextTemplate _template;
         private readonly string _emotion;
-        private readonly string _position;
+        private readonly ActorPlacement _placement;
         private readonly string _lineId;
 
         // The localized text is itself a template (spec §3.7): a translation may move or add
@@ -19,12 +19,12 @@ namespace NovelForge.Runtime
         private TextTemplate _translatedTemplate;
         private string _translatedText;
 
-        public SayLineCommand(string characterId, TextTemplate template, string emotion, string position, string lineId)
+        public SayLineCommand(string characterId, TextTemplate template, string emotion, ActorPlacement placement, string lineId)
         {
             _characterId = characterId;
             _template = template ?? throw new ArgumentNullException(nameof(template));
             _emotion = emotion;
-            _position = position;
+            _placement = placement;
             _lineId = lineId;
         }
 
@@ -35,8 +35,17 @@ namespace NovelForge.Runtime
 
         public override IEnumerator Execute(StoryContext context, IStoryPointer pointer)
         {
-            if (!string.IsNullOrEmpty(_emotion))
-                context.Scene.Actors[_position ?? ""] = new ActorState { CharacterId = _characterId, Emotion = _emotion };
+            // Actor tags upsert the actor: the emotion picks the sprite, the placement the transform.
+            // A placement without an emotion only moves an actor already on screen — a new one has no
+            // sprite to show, so the tags are ignored (a lone position word used to be a no-op too).
+            if (_characterId != null && (_emotion != null || (_placement != null && context.Scene.Actors.ContainsKey(_characterId))))
+            {
+                ActorState state = context.Scene.UpsertActor(_characterId, _emotion, _placement);
+                if (context.Actors == null)
+                    Debug.LogError("NovelForge: no IActorPresenter wired — skipping actor.");
+                else
+                    yield return context.Actors.ShowActor(state);
+            }
             if (context.Dialogue == null)
             {
                 Debug.LogError("NovelForge: no IDialoguePresenter wired — skipping dialogue line.");
@@ -64,7 +73,7 @@ namespace NovelForge.Runtime
                     voiceSeconds = context.Audio.PlayLineVoice(_lineId);
             }
             context.OnRestPoint?.Invoke();
-            yield return context.Dialogue.ShowLine(_characterId, text, _emotion, _position, alreadyRead, voiceSeconds);
+            yield return context.Dialogue.ShowLine(_characterId, text, alreadyRead, voiceSeconds);
             // Recorded once the player moves on: a save points at the line on screen, which plays again after a
             // load, so recording at the start would list it twice.
             if (context.Reading != null)

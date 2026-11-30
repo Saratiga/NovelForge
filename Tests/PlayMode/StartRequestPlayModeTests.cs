@@ -15,16 +15,12 @@ namespace NovelForge.PlayMode.Tests
         {
             public readonly List<string> Lines = new();
 
-            public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead, float voiceSeconds)
+            public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
             {
                 Lines.Add(text);
                 while (true)
                     yield return null;
             }
-
-            public IEnumerator ShowActor(string characterId, string emotion, string position) { yield break; }
-            public IEnumerator HideActor(string position) { yield break; }
-            public IEnumerator HideAllActors() { yield break; }
         }
 
         private class Backgrounds : IBackgroundPresenter

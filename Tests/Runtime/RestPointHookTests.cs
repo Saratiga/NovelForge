@@ -11,11 +11,11 @@ namespace NovelForge.Runtime.Tests
             var order = new List<string>();
             var dialogue = new RecordingDialoguePresenter();
             dialogue.OnShowLine = () => order.Add("show");
-            var context = new StoryContext { Dialogue = dialogue };
+            var context = new StoryContext { Dialogue = dialogue, Actors = new RecordingActorPresenter() };
             context.OnRestPoint = () =>
             {
                 order.Add("rest");
-                Assert.That(context.Scene.Actors[""].Emotion, Is.EqualTo("happy"),
+                Assert.That(context.Scene.Actors["alice"].Emotion, Is.EqualTo("happy"),
                     "the line's actor pose is part of the record");
             };
             var line = new SayLineCommand("alice", TextTemplate.Parse("Hi"), "happy", null, null);

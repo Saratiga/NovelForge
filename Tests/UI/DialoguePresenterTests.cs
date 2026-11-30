@@ -82,20 +82,19 @@ namespace NovelForge.UI.Tests
         }
 
         [Test]
-        public void ShowLine_AllResolve_ShowsActorSpriteThenText()
+        public void ShowLine_AllResolve_ShowsNameAndText()
         {
             var library = CreateLibrary();
             var dialogueBox = CreateDialogueBox();
             var actorView = CreateActorView();
             var presenter = CreatePresenter(library, dialogueBox, actorView);
 
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hello!", "happy", "left", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hello!", false, 0f));
 
-            Assert.IsNotNull(actorView.spriteRenderer.sprite);
-            Assert.AreEqual(1f, actorView.spriteRenderer.color.a, 0.001f);
             Assert.AreEqual("Alice", dialogueBox.nameText.text);
             Assert.AreEqual(Color.red, dialogueBox.nameText.color);
             Assert.AreEqual("Hello!", dialogueBox.bodyText.text);
+            Assert.IsNull(actorView.spriteRenderer.sprite, "a line no longer drives the actor sprite");
         }
 
         [Test]
@@ -133,72 +132,10 @@ namespace NovelForge.UI.Tests
             var presenter = CreatePresenter(library, dialogueBox, null);
 
             LogAssert.Expect(LogType.Error, "NovelForge: no character registered for id 'bob' — showing text without actor.");
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("bob", "Hi.", "happy", "left", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("bob", "Hi.", false, 0f));
 
             Assert.AreEqual("bob", dialogueBox.nameText.text);
             Assert.AreEqual("Hi.", dialogueBox.bodyText.text);
-        }
-
-        [Test]
-        public void ShowLine_UnknownEmotion_LogsErrorAndShowsCorrectName()
-        {
-            var library = CreateLibrary();
-            var dialogueBox = CreateDialogueBox();
-            var actorView = CreateActorView();
-            var presenter = CreatePresenter(library, dialogueBox, actorView);
-
-            LogAssert.Expect(LogType.Error, "NovelForge: character 'alice' has no sprite for emotion 'angry' — leaving actor unchanged.");
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "angry", "left", false, 0f));
-
-            Assert.AreEqual("Alice", dialogueBox.nameText.text);
-            Assert.IsNull(actorView.spriteRenderer.sprite);
-        }
-
-        // The position is optional in the script: a line with an emotion and no position stands in the centre.
-        [TestCase(null)]
-        [TestCase("")]
-        public void ShowLine_NoPosition_UsesTheCentreSlot(string position)
-        {
-            var actorView = CreateActorView();
-            var presenter = CreatePresenter(CreateLibrary(), CreateDialogueBox(), actorView);
-            presenter.positionSlots = new[] { new DialoguePresenter.PositionSlot { position = "center", view = actorView } };
-
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "happy", position, false, 0f));
-
-            Assert.IsNotNull(actorView.spriteRenderer.sprite);
-        }
-
-        [Test]
-        public void ShowLine_NoPositionAndASlotWithoutAName_KeepsThatSlot()
-        {
-            var unnamed = CreateActorView();
-            var centre = CreateActorView();
-            var presenter = CreatePresenter(CreateLibrary(), CreateDialogueBox(), unnamed);
-            presenter.positionSlots = new[]
-            {
-                new DialoguePresenter.PositionSlot { position = "center", view = centre },
-                new DialoguePresenter.PositionSlot { position = null, view = unnamed },
-            };
-
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "happy", null, false, 0f));
-
-            Assert.IsNotNull(unnamed.spriteRenderer.sprite);
-            Assert.IsNull(centre.spriteRenderer.sprite);
-        }
-
-        [Test]
-        public void ShowLine_UnknownPosition_LogsErrorAndSkipsActor()
-        {
-            var library = CreateLibrary();
-            var dialogueBox = CreateDialogueBox();
-            var actorView = CreateActorView();
-            var presenter = CreatePresenter(library, dialogueBox, actorView);
-
-            LogAssert.Expect(LogType.Error, "NovelForge: no position slot registered for 'center' — skipping actor display.");
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "happy", "center", false, 0f));
-
-            Assert.AreEqual("Alice", dialogueBox.nameText.text);
-            Assert.IsNull(actorView.spriteRenderer.sprite);
         }
 
         [Test]
@@ -207,7 +144,7 @@ namespace NovelForge.UI.Tests
             var presenter = CreatePresenter(CreateLibrary(), null, null);
 
             LogAssert.Expect(LogType.Error, "NovelForge: DialoguePresenter is missing dialogueBox — skipping line.");
-            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "happy", "left", false, 0f)));
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", false, 0f)));
         }
 
         [Test]
@@ -217,53 +154,10 @@ namespace NovelForge.UI.Tests
             var presenter = CreatePresenter(null, dialogueBox, null);
 
             LogAssert.Expect(LogType.Error, "NovelForge: DialoguePresenter is missing library — showing text without actor.");
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("bob", "Hi.", "happy", "left", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("bob", "Hi.", false, 0f));
 
             Assert.AreEqual("bob", dialogueBox.nameText.text);
             Assert.AreEqual("Hi.", dialogueBox.bodyText.text);
-        }
-
-        [Test]
-        public void ShowLine_PositionSlotWithNoActorViewAssigned_LogsDistinctError()
-        {
-            var library = CreateLibrary();
-            var dialogueBox = CreateDialogueBox();
-            var presenter = CreatePresenter(library, dialogueBox, null);
-            presenter.positionSlots = new[] { new DialoguePresenter.PositionSlot { position = "left", view = null } };
-
-            LogAssert.Expect(LogType.Error, "NovelForge: position slot 'left' has no ActorView assigned — skipping actor display.");
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "happy", "left", false, 0f));
-
-            Assert.AreEqual("Alice", dialogueBox.nameText.text);
-        }
-
-        [Test]
-        public void ShowLine_NullEmotion_DoesNotLogAndLeavesActorUntouched()
-        {
-            var library = CreateLibrary();
-            var dialogueBox = CreateDialogueBox();
-            var actorView = CreateActorView();
-            var presenter = CreatePresenter(library, dialogueBox, actorView);
-
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", null, "left", false, 0f));
-
-            Assert.AreEqual("Alice", dialogueBox.nameText.text);
-            Assert.AreEqual("Hi.", dialogueBox.bodyText.text);
-            Assert.IsNull(actorView.spriteRenderer.sprite);
-        }
-
-        [Test]
-        public void ShowLine_EmptyEmotion_DoesNotLogAndLeavesActorUntouched()
-        {
-            var library = CreateLibrary();
-            var dialogueBox = CreateDialogueBox();
-            var actorView = CreateActorView();
-            var presenter = CreatePresenter(library, dialogueBox, actorView);
-
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", "", "left", false, 0f));
-
-            Assert.AreEqual("Alice", dialogueBox.nameText.text);
-            Assert.IsNull(actorView.spriteRenderer.sprite);
         }
 
         [Test]
@@ -288,7 +182,7 @@ namespace NovelForge.UI.Tests
             var dialogueBox = CreateDialogueBox();
             var actorView = CreateActorView();
             var presenter = CreatePresenter(CreateLibrary(), dialogueBox, actorView);
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hello!", "happy", "left", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowActor("alice", "happy", "left"));
 
             presenter.ResetView();
 
@@ -355,7 +249,7 @@ namespace NovelForge.UI.Tests
             var left = CreateActorView();
             var presenter = CreatePresenter(CreateLibrary(), dialogueBox, left);
 
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine(null, "Rain.", null, null, false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine(null, "Rain.", false, 0f));
 
             Assert.AreEqual(string.Empty, dialogueBox.nameText.text);
             Assert.AreEqual("Rain.", dialogueBox.bodyText.text);

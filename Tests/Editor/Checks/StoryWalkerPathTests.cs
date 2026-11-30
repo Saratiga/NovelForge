@@ -49,7 +49,7 @@ namespace NovelForge.Editor.Tests
 
             Assert.AreEqual("room", path.Scene.Background);
             Assert.AreEqual("rain", path.Scene.Music);
-            Assert.AreEqual("alice", path.Scene.Actors["left"].CharacterId);
+            Assert.AreEqual("alice", path.Scene.Actors["alice"].CharacterId);
         }
 
         [Test]
@@ -60,7 +60,7 @@ namespace NovelForge.Editor.Tests
             StoryPath path = StoryWalker.FindPath(script, "target");
             Assert.AreEqual("room", path.Scene.Background);
             Assert.AreEqual("rain", path.Scene.Music);
-            Assert.AreEqual("alice", path.Scene.Actors["left"].CharacterId);
+            Assert.AreEqual("alice", path.Scene.Actors["alice"].CharacterId);
 
             Assert.AreEqual("street", StoryWalker.FindPath(script, "later").Scene.Background);
         }

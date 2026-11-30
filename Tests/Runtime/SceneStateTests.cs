@@ -9,6 +9,7 @@ namespace NovelForge.Runtime.Tests
             var context = new StoryContext
             {
                 Dialogue = new RecordingDialoguePresenter(),
+                Actors = new RecordingActorPresenter(),
                 Backgrounds = new RecordingBackgroundPresenter(),
                 Audio = new RecordingAudioPresenter(),
             };
@@ -77,27 +78,25 @@ namespace NovelForge.Runtime.Tests
         [Test]
         public void SayLine_WithEmotion_SetsActorAtPosition()
         {
-            ActorState actor = Run("Alice: hi #happy left\n").Scene.Actors["left"];
+            ActorState actor = Run("Alice: hi #happy left\n").Scene.Actors["Alice"];
 
             Assert.AreEqual("Alice", actor.CharacterId);
             Assert.AreEqual("happy", actor.Emotion);
+            Assert.AreEqual(0.22f, actor.X, 0.0001f);
         }
 
         [Test]
-        public void SayLine_WithoutPosition_UsesEmptyKey()
+        public void SayLine_WithoutPosition_StandsAtCenter()
         {
-            ActorState actor = Run("Alice: hi #happy\n").Scene.Actors[""];
-
-            Assert.AreEqual("Alice", actor.CharacterId);
-            Assert.AreEqual("happy", actor.Emotion);
+            Assert.AreEqual(0.5f, Run("Alice: hi #happy\n").Scene.Actors["Alice"].X, 0.0001f);
         }
 
         [Test]
-        public void Hide_RemovesOnlyActorAtThatPosition()
+        public void Hide_RemovesOnlyTheActorAtThatPreset()
         {
             SceneState scene = Run("Alice: hi #happy left\nBob: yo #sad right\nhide left\n").Scene;
 
-            CollectionAssert.AreEquivalent(new[] { "right" }, scene.Actors.Keys);
+            CollectionAssert.AreEquivalent(new[] { "Bob" }, scene.Actors.Keys);
         }
 
         [Test]
@@ -113,12 +112,12 @@ namespace NovelForge.Runtime.Tests
         {
             StoryContext played = Run("Alice: hi #happy left\nBob: yo #sad right\nhide left\n");
             var recorder = new OrderRecordingPresenter();
-            var context = new StoryContext { Dialogue = recorder };
+            var context = new StoryContext { Actors = recorder };
             context.Scene.CopyFrom(played.Scene);
 
             CoroutineTestUtil.RunToCompletion(context.Scene.Replay(context));
 
-            CollectionAssert.AreEqual(new[] { "actor:Bob:sad:right" }, recorder.Log);
+            CollectionAssert.AreEqual(new[] { "actor:Bob:sad" }, recorder.Log);
         }
 
         [Test]
@@ -146,17 +145,18 @@ namespace NovelForge.Runtime.Tests
         public void Replay_CallsPresentersInOrder_BgThenCgThenMusicThenActors()
         {
             var recorder = new OrderRecordingPresenter();
-            var context = new StoryContext { Backgrounds = recorder, Audio = recorder, Dialogue = recorder };
+            var context = new StoryContext { Backgrounds = recorder, Audio = recorder, Actors = recorder };
             context.Scene.Background = "room";
             context.Scene.Cg = "sunset";
             context.Scene.Music = "theme";
-            context.Scene.Actors["left"] = new ActorState { CharacterId = "Alice", Emotion = "happy" };
-            context.Scene.Actors[""] = new ActorState { CharacterId = "Bob", Emotion = "sad" };
+            context.Scene.Actors["Alice"] = new ActorState { CharacterId = "Alice", Emotion = "happy", X = 0.22f };
+            context.Scene.Actors["Bob"] = new ActorState { CharacterId = "Bob", Emotion = "sad" };
 
             CoroutineTestUtil.RunToCompletion(context.Scene.Replay(context));
 
+            // Equal Z: the character id breaks the tie, so the replay order is stable.
             CollectionAssert.AreEqual(
-                new[] { "bg:room", "cg:sunset", "music:theme", "actor:Bob:sad:null", "actor:Alice:happy:left" },
+                new[] { "bg:room", "cg:sunset", "music:theme", "actor:Alice:happy", "actor:Bob:sad" },
                 recorder.Log);
         }
 
@@ -164,15 +164,15 @@ namespace NovelForge.Runtime.Tests
         public void Replay_WithDetachedRunner_HandsMusicOffInsteadOfWaiting()
         {
             var recorder = new OrderRecordingPresenter();
-            var context = new StoryContext { Backgrounds = recorder, Audio = recorder, Dialogue = recorder };
+            var context = new StoryContext { Backgrounds = recorder, Audio = recorder, Actors = recorder };
             context.Scene.Background = "room";
             context.Scene.Music = "theme";
-            context.Scene.Actors["left"] = new ActorState { CharacterId = "Alice", Emotion = "happy" };
+            context.Scene.Actors["Alice"] = new ActorState { CharacterId = "Alice", Emotion = "happy" };
             var detached = new System.Collections.Generic.List<System.Collections.IEnumerator>();
 
             CoroutineTestUtil.RunToCompletion(context.Scene.Replay(context, detached.Add));
 
-            CollectionAssert.AreEqual(new[] { "bg:room", "actor:Alice:happy:left" }, recorder.Log);
+            CollectionAssert.AreEqual(new[] { "bg:room", "actor:Alice:happy" }, recorder.Log);
             Assert.AreEqual(1, detached.Count);
             CoroutineTestUtil.RunToCompletion(detached[0]);
             Assert.AreEqual("music:theme", recorder.Log[2]);
@@ -241,7 +241,7 @@ namespace NovelForge.Runtime.Tests
         {
             SceneState scene = Run("Alice: hi #happy left\n> Silence.\n").Scene;
 
-            CollectionAssert.AreEquivalent(new[] { "left" }, scene.Actors.Keys);
+            CollectionAssert.AreEquivalent(new[] { "Alice" }, scene.Actors.Keys);
         }
 
         [Test]

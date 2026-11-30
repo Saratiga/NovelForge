@@ -59,14 +59,18 @@ namespace NovelForge.Runtime.Tests
 
             Assert.IsInstanceOf<SayLineCommand>(script.Commands[0]);
             var say = script.Commands[0] as SayLineCommand;
-            var context = new StoryContext { Dialogue = new RecordingDialoguePresenter() };
+            var context = new StoryContext
+            {
+                Dialogue = new RecordingDialoguePresenter(),
+                Actors = new RecordingActorPresenter(),
+            };
             CoroutineTestUtil.RunToCompletion(say.Execute(context, new StoryPointer()));
             var recorded = ((RecordingDialoguePresenter)context.Dialogue).Calls[0];
 
             Assert.AreEqual("Alice", recorded.characterId);
             Assert.AreEqual("Привет!", recorded.text);
-            Assert.AreEqual("happy", recorded.emotion);
-            Assert.AreEqual("left", recorded.position);
+            Assert.AreEqual("happy", say.Emotion);
+            Assert.AreEqual(0.22f, context.Scene.Actors["Alice"].X, 0.0001f);
         }
 
         [Test]
@@ -81,8 +85,8 @@ namespace NovelForge.Runtime.Tests
             var recorded = ((RecordingDialoguePresenter)context.Dialogue).Calls[0];
 
             Assert.AreEqual("Как дела?", recorded.text);
-            Assert.IsNull(recorded.emotion);
-            Assert.IsNull(recorded.position);
+            Assert.IsNull(say.Emotion);
+            CollectionAssert.IsEmpty(context.Scene.Actors);
         }
 
         [Test]
@@ -99,7 +103,7 @@ namespace NovelForge.Runtime.Tests
 
             var hide = script.Commands[0] as HideActorCommand;
             Assert.IsNotNull(hide);
-            Assert.AreEqual("left", hide.Position);
+            Assert.AreEqual("left", hide.Target);
             Assert.IsFalse(hide.HidesAll);
         }
 
@@ -167,7 +171,7 @@ namespace NovelForge.Runtime.Tests
 
             CoroutineTestUtil.RunToCompletion(script.Commands[0].Execute(new StoryContext { Dialogue = dialogue }, new StoryPointer()));
 
-            Assert.AreEqual(((string)null, "Room #3 was on the left", (string)null, (string)null, false), dialogue.Calls[0]);
+            Assert.AreEqual(((string)null, "Room #3 was on the left", false), dialogue.Calls[0]);
         }
 
         [Test]

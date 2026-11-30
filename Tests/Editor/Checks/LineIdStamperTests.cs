@@ -285,14 +285,18 @@ namespace NovelForge.Editor.Tests
             public RecordingLines(string source)
             {
                 var dialogue = new NovelForge.Runtime.Tests.RecordingDialoguePresenter();
-                var context = new StoryContext { Dialogue = dialogue };
+                var context = new StoryContext
+                {
+                    Dialogue = dialogue,
+                    Actors = new NovelForge.Runtime.Tests.RecordingActorPresenter(),
+                };
                 foreach (Command command in new NovelForge.Runtime.ScriptCompiler().Compile(source).Commands)
                 {
                     if (command is SayLineCommand)
                         NovelForge.Runtime.Tests.CoroutineTestUtil.RunToCompletion(command.Execute(context, new StoryPointer()));
                 }
                 foreach (var call in dialogue.Calls)
-                    Lines.Add($"{call.characterId}|{call.text}|{call.emotion}|{call.position}");
+                    Lines.Add($"{call.characterId}|{call.text}");
             }
         }
     }

@@ -102,6 +102,7 @@ label the_end
                 Choices = choices,
                 Audio = audio,
                 Backgrounds = backgrounds,
+                Actors = new RecordingActorPresenter(),
             };
             var controller = new PlaybackController(script, context);
 

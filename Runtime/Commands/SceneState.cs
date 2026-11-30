@@ -37,8 +37,25 @@ namespace NovelForge.Runtime
         public string Music;
         // The colour 'fade out' covered the stage with, #RRGGBB; null when it is not faded. Saves made before 0.6.0 have none.
         public string Fade;
-        // Keyed by position; a line without a position uses "".
+        // Keyed by character id.
         public Dictionary<string, ActorState> Actors = new();
+
+        // Returns the character's state, creating it with the defaults when missing; the emotion and
+        // the placement's set fields go over it. The state lives in Actors, so saves and rollback
+        // records see the change at once.
+        public ActorState UpsertActor(string characterId, string emotion, ActorPlacement placement)
+        {
+            Actors ??= new Dictionary<string, ActorState>();
+            if (!Actors.TryGetValue(characterId, out ActorState state) || state == null)
+            {
+                state = new ActorState { CharacterId = characterId };
+                Actors[characterId] = state;
+            }
+            if (!string.IsNullOrEmpty(emotion))
+                state.Emotion = emotion;
+            placement?.ApplyTo(state);
+            return state;
+        }
 
         // includeMusic false leaves the audio as it is: a live reload keeps a track that is already playing.
         public IEnumerator Replay(StoryContext context, Action<IEnumerator> runDetached = null, bool includeMusic = true)
@@ -59,15 +76,13 @@ namespace NovelForge.Runtime
                 else
                     yield return music;
             }
-            if (context.Dialogue == null)
-                yield break;
-
-            var positions = new List<string>(Actors.Keys);
-            positions.Sort(string.CompareOrdinal);
-            foreach (string position in positions)
+            if (context.Actors != null)
             {
-                ActorState actor = Actors[position];
-                yield return context.Dialogue.ShowActor(actor.CharacterId, actor.Emotion, position.Length == 0 ? null : position);
+                // Z first so a replay stacks the actors as saved; the id keeps the order stable.
+                var actors = new List<ActorState>(Actors.Values);
+                actors.Sort((a, b) => a.Z != b.Z ? a.Z.CompareTo(b.Z) : string.CompareOrdinal(a.CharacterId, b.CharacterId));
+                foreach (ActorState actor in actors)
+                    yield return context.Actors.ShowActor(actor);
             }
         }
 

@@ -50,6 +50,7 @@ namespace NovelForge.Runtime.Tests
             public readonly RecordingAudioPresenter Audio = new();
             public readonly RecordingBackgroundPresenter Backgrounds = new();
             public readonly RecordingTimingPresenter Timing = new();
+            public readonly RecordingActorPresenter Actors = new();
             public readonly StoryContext Context;
             public readonly NovelScript Script;
             public readonly PlaybackController Controller;
@@ -64,6 +65,7 @@ namespace NovelForge.Runtime.Tests
                     Audio = Audio,
                     Backgrounds = Backgrounds,
                     Timing = Timing,
+                    Actors = Actors,
                 };
                 Script = new ScriptCompiler().Compile(source);
                 Controller = new PlaybackController(Script, Context);
@@ -89,8 +91,8 @@ namespace NovelForge.Runtime.Tests
                 "After the gosub.",
             }));
             // '#emotion left' still selects the pose and the position.
-            Assert.That(played.Dialogue.Calls[1].emotion, Is.EqualTo("happy"));
-            Assert.That(played.Dialogue.Calls[1].position, Is.EqualTo("left"));
+            Assert.That(played.Context.Scene.Actors["alice"].Emotion, Is.EqualTo("happy"));
+            Assert.That(played.Context.Scene.Actors["alice"].X, Is.EqualTo(ActorPlacement.LeftX));
             // The gosub returned to the line after the call, and the story ran to its 'end'.
             Assert.That(played.Controller.IsFinished, Is.True);
             Assert.That(played.Context.Variables.TryGet("x", out object x), Is.True);

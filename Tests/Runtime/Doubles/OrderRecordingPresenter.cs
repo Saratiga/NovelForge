@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace NovelForge.Runtime.Tests
 {
     // One shared log across presenter kinds, for asserting cross-presenter call order.
-    public class OrderRecordingPresenter : IBackgroundPresenter, IAudioPresenter, IDialoguePresenter
+    public class OrderRecordingPresenter : IBackgroundPresenter, IAudioPresenter, IDialoguePresenter, IActorPresenter
     {
         public readonly List<string> Log = new();
 
@@ -50,21 +50,28 @@ namespace NovelForge.Runtime.Tests
 
         public void StopLineVoice() { }
 
-        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead, float voiceSeconds)
+        public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
         {
             Log.Add($"line:{characterId}:{text}");
             yield break;
         }
 
-        public IEnumerator ShowActor(string characterId, string emotion, string position)
+        public IEnumerator ShowActor(ActorState state)
         {
-            Log.Add($"actor:{characterId}:{emotion}:{position ?? "null"}");
+            Log.Add($"actor:{state.CharacterId}:{state.Emotion}");
             yield break;
         }
 
-        public IEnumerator HideActor(string position)
+        public IEnumerator MoveActor(string characterId, ActorState target, float seconds)
         {
-            Log.Add($"hide:{position}");
+            yield break;
+        }
+
+        public void BeginMove(string characterId, ActorState target, float seconds) { }
+
+        public IEnumerator HideActor(string characterId)
+        {
+            Log.Add($"hide:{characterId}");
             yield break;
         }
 
@@ -73,5 +80,7 @@ namespace NovelForge.Runtime.Tests
             Log.Add("hide:all");
             yield break;
         }
+
+        public void ResetView() { }
     }
 }

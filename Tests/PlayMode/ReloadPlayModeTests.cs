@@ -18,17 +18,13 @@ namespace NovelForge.PlayMode.Tests
             public readonly List<string> Lines = new();
             public bool Release;
 
-            public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead, float voiceSeconds)
+            public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
             {
                 Lines.Add(text);
                 while (!Release)
                     yield return null;
                 Release = false;
             }
-
-            public IEnumerator ShowActor(string characterId, string emotion, string position) { yield break; }
-            public IEnumerator HideActor(string position) { yield break; }
-            public IEnumerator HideAllActors() { yield break; }
         }
 
         // A slow replay, so a second reload can arrive in the middle of it.

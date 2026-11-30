@@ -414,17 +414,13 @@ namespace NovelForge.Editor
         {
             public int Words;
 
-            public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead, float voiceSeconds)
+            public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
             {
                 Words += string.IsNullOrWhiteSpace(text)
                     ? 0
                     : text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length;
                 yield break;
             }
-
-            public IEnumerator ShowActor(string characterId, string emotion, string position) { yield break; }
-            public IEnumerator HideActor(string position) { yield break; }
-            public IEnumerator HideAllActors() { yield break; }
         }
 
         private sealed class PolicyChoices : IChoicePresenter

@@ -35,7 +35,7 @@ namespace NovelForge.UI
             }
         }
 
-        public IEnumerator ShowLine(string characterId, string text, string emotion, string position, bool alreadyRead, float voiceSeconds)
+        public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
         {
             if (dialogueBox == null)
             {
@@ -63,9 +63,6 @@ namespace NovelForge.UI
             {
                 displayName = Languages != null ? Languages.Text("name." + characterId, character.DisplayName) : character.DisplayName;
                 nameColor = character.NameColor;
-
-                if (!string.IsNullOrEmpty(emotion))
-                    yield return ShowActorSprite(character, characterId, emotion, position);
             }
 
             yield return dialogueBox.ShowText(displayName, nameColor, text, alreadyRead, voiceSeconds);
