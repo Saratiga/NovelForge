@@ -42,8 +42,8 @@ namespace NovelForge.Runtime.Tests
             SaveLoadResult result = new JsonSaveStorage(_directory).Load("slot");
 
             Assert.That(result.Status, Is.EqualTo(SaveLoadStatus.Success));
-            // Read as v3 from now on, so a re-save keeps the migrated shape.
-            Assert.That(result.Data.SchemaVersion, Is.EqualTo(3));
+            // Read as the current version from now on, so a re-save keeps the migrated shape.
+            Assert.That(result.Data.SchemaVersion, Is.EqualTo(JsonSaveStorage.CurrentSchemaVersion));
             Assert.That(result.Data.Variables["x"], Is.InstanceOf<double>());
             Assert.That(result.Data.Variables["x"], Is.EqualTo(5d));
             Assert.That(result.Data.Variables["ratio"], Is.EqualTo(1.5d));

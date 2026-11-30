@@ -8,7 +8,7 @@ namespace NovelForge.Runtime
 {
     public class JsonSaveStorage : ISaveStorage
     {
-        public const int CurrentSchemaVersion = 3;
+        public const int CurrentSchemaVersion = 4;
 
         // The value model is double/bool/string/null plus List<object> and Dictionary<string,object>;
         // without the converter Newtonsoft reads them back as JArray/JObject/long.
@@ -72,6 +72,11 @@ namespace NovelForge.Runtime
                 if (schemaVersion == 2)
                 {
                     MigrateFromV2(root);
+                    schemaVersion = 3;
+                }
+                if (schemaVersion == 3)
+                {
+                    MigrateFromV3(root);
                     schemaVersion = CurrentSchemaVersion;
                 }
                 if (schemaVersion != CurrentSchemaVersion)
@@ -125,6 +130,32 @@ namespace NovelForge.Runtime
                 }
             }
             root["CallStack"] = frames;
+            root["SchemaVersion"] = 3;
+        }
+
+        // v3 keyed actors by the slot they stood in and stored no transform. v4 keys them by the
+        // character id (a character in two slots keeps the later entry) and fills the transform
+        // with the slot's x and the defaults.
+        private static void MigrateFromV3(JObject root)
+        {
+            if (root["Scene"] is JObject scene && scene["Actors"] is JObject actors)
+            {
+                var moved = new JObject();
+                foreach (var property in actors.Properties())
+                {
+                    if (property.Value is not JObject actor)
+                        continue;
+                    string characterId = actor.Value<string>("CharacterId");
+                    if (string.IsNullOrEmpty(characterId))
+                        continue;
+                    actor["X"] = ActorPlacement.PresetX(property.Name) ?? ActorPlacement.CenterX;
+                    actor["Y"] = 0f;
+                    actor["Scale"] = 1f;
+                    actor["Z"] = 0;
+                    moved[characterId] = actor;
+                }
+                scene["Actors"] = moved;
+            }
             root["SchemaVersion"] = CurrentSchemaVersion;
         }
 
