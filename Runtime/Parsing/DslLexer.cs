@@ -17,6 +17,8 @@ namespace NovelForge.Runtime
     ///    "https://..." is not cut.
     ///  - In prose '{' opens an interpolation; its body is lexed as code up to the matching '}'
     ///    (InterpolationStart / InterpolationEnd). "\{" is a literal brace.
+    ///  - In prose '[name]' and '[/name]' are text-effect markers (EffectStart / EffectEnd); a
+    ///    marker also ends the word before it, so "[wave]Hi[/wave]" is marker, word, marker.
     ///  - Numbers: 123, 1.5, .5, 1e3; in prose a whitespace-delimited word may be signed ("-5",
     ///    "-0.5"), because a tag's value there is one word. In code '-' stays a symbol (unary minus).
     ///  - Strings: "..." with the escapes \" \\ \n \t; the raw text including quotes is kept.
@@ -228,6 +230,13 @@ namespace NovelForge.Runtime
                 return;
             }
 
+            if (c == '[' && TextEffectSyntax.TryParseMarker(_source, _pos, out int markerLength, out _, out bool isOpen))
+            {
+                Emit(isOpen ? TokenKind.EffectStart : TokenKind.EffectEnd, _pos, markerLength);
+                _pos += markerLength;
+                return;
+            }
+
             ScanProseWord();
         }
 
@@ -309,6 +318,8 @@ namespace NovelForge.Runtime
                 char c = _source[_pos];
                 if (IsHorizontalSpace(c) || c == '\n' || c == '{' || c == '}')
                     break;
+                if (c == '[' && TextEffectSyntax.TryParseMarker(_source, _pos, out _, out _, out _))
+                    break;               // the marker itself is emitted by ScanProseToken
                 if (c == '\\' && TryMatchEscape(_pos, out int escapeLength))
                 {
                     escaped = true;

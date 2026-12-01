@@ -932,6 +932,17 @@ namespace NovelForge.Runtime
                     continue;
                 }
 
+                if (token.Kind == TokenKind.EffectStart || token.Kind == TokenKind.EffectEnd)
+                {
+                    FlushLiteral(parts, literal);
+                    bool isOpen = token.Kind == TokenKind.EffectStart;
+                    parts.Add(new TextEffectMarker(TextEffectSyntax.MarkerName(token.Text), isOpen));
+                    source.Append(token.Text);
+                    previous = token;
+                    hasPrevious = true;
+                    continue;
+                }
+
                 string text = UnescapeToken(token);
                 literal.Append(text);
                 source.Append(text);

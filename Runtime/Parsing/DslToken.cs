@@ -9,7 +9,9 @@ namespace NovelForge.Runtime
         String,
         Symbol,
         InterpolationStart,
-        InterpolationEnd
+        InterpolationEnd,
+        EffectStart,
+        EffectEnd
     }
 
     // A lexical token. Text is the raw source slice: strings keep their quotes, escapes keep
