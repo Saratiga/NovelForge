@@ -4,9 +4,10 @@ using System.Text;
 
 namespace NovelForge.Runtime
 {
-    // A piece of display text: literal strings and '{expr}' interpolations, in source order.
-    // The parser decides which source constructs produce a template (dialogue, narration,
-    // choice options); the interpreter renders it with Resolve.
+    // A piece of display text: literal strings, '{expr}' interpolations and inline effect
+    // markers, in source order. The parser decides which source constructs produce a template
+    // (dialogue, narration, choice options); ResolveText renders it as visible text plus the
+    // effect ranges, while Resolve renders it with the markers left in place as plain text.
     public sealed class TextTemplate
     {
         public IReadOnlyList<object> Parts { get; }
@@ -48,6 +49,14 @@ namespace NovelForge.Runtime
                     continue;
                 }
 
+                if (c == '[' && TextEffectSyntax.TryParseMarker(text, i, out int len, out string name, out bool isOpen))
+                {
+                    FlushLiteral(parts, literal);
+                    parts.Add(new TextEffectMarker(name, isOpen));
+                    i += len;
+                    continue;
+                }
+
                 if (c == '{')
                 {
                     int close = FindClosingBrace(text, i);
@@ -77,10 +86,61 @@ namespace NovelForge.Runtime
             {
                 if (part is string literal)
                     text.Append(literal);
+                else if (part is TextEffectMarker marker)
+                    text.Append(marker.Text);
                 else
                     text.Append(ValueOps.ValueToString(((IExpression)part).Evaluate(ctx)));
             }
             return text.ToString();
+        }
+
+        // Resolves the visible characters and the effect ranges over them. Known effects become
+        // spans; an unknown effect, or a close marker without its open, stays literal text.
+        public ResolvedText ResolveText(EvalContext ctx)
+        {
+            var text = new StringBuilder();
+            var spans = new List<TextEffectSpan>();
+            var open = new List<(string Name, int Start)>();
+
+            foreach (object part in Parts)
+            {
+                switch (part)
+                {
+                    case string literal:
+                        text.Append(literal);
+                        break;
+                    case IExpression expression:
+                        text.Append(ValueOps.ValueToString(expression.Evaluate(ctx)));
+                        break;
+                    case TextEffectMarker marker:
+                        if (!TextEffectSyntax.IsKnownEffect(marker.Name))
+                        {
+                            text.Append(marker.Text);          // an unknown effect stays visible text
+                        }
+                        else if (marker.IsOpen)
+                        {
+                            open.Add((marker.Name, text.Length));
+                        }
+                        else
+                        {
+                            for (int i = open.Count - 1; i >= 0; i--)
+                            {
+                                if (open[i].Name == marker.Name)
+                                {
+                                    spans.Add(new TextEffectSpan(marker.Name, open[i].Start, text.Length - open[i].Start));
+                                    open.RemoveAt(i);
+                                    break;
+                                }
+                            }
+                        }
+                        break;
+                }
+            }
+
+            foreach (var (name, start) in open)
+                spans.Add(new TextEffectSpan(name, start, text.Length - start));   // unclosed runs to the end
+
+            return new ResolvedText(text.ToString(), spans);
         }
 
         // Finds the '}' matching the '{' at openIndex, skipping quoted strings and escaped
