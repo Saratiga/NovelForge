@@ -11,9 +11,9 @@ namespace NovelForge.Runtime.Tests
 
         public readonly List<float> VoiceSeconds = new();
 
-        public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
+        public IEnumerator ShowLine(string characterId, ResolvedText text, bool alreadyRead, float voiceSeconds)
         {
-            Calls.Add((characterId, text, alreadyRead));
+            Calls.Add((characterId, text.Text, alreadyRead));
             VoiceSeconds.Add(voiceSeconds);
             OnShowLine?.Invoke();
             yield break;

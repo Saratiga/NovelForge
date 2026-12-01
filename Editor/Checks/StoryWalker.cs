@@ -414,11 +414,11 @@ namespace NovelForge.Editor
         {
             public int Words;
 
-            public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
+            public IEnumerator ShowLine(string characterId, ResolvedText text, bool alreadyRead, float voiceSeconds)
             {
-                Words += string.IsNullOrWhiteSpace(text)
+                Words += string.IsNullOrWhiteSpace(text.Text)
                     ? 0
-                    : text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length;
+                    : text.Text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length;
                 yield break;
             }
         }

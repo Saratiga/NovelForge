@@ -23,7 +23,7 @@ namespace NovelForge.UI
             }
         }
 
-        public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
+        public IEnumerator ShowLine(string characterId, ResolvedText text, bool alreadyRead, float voiceSeconds)
         {
             if (dialogueBox == null)
             {

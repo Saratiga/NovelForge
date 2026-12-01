@@ -74,7 +74,7 @@ namespace NovelForge.UI.Tests
             var dialogueBox = CreateDialogueBox();
             var presenter = CreatePresenter(library, dialogueBox);
 
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hello!", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", new ResolvedText("Hello!", null), false, 0f));
 
             Assert.AreEqual("Alice", dialogueBox.nameText.text);
             Assert.AreEqual(Color.red, dialogueBox.nameText.color);
@@ -89,7 +89,7 @@ namespace NovelForge.UI.Tests
             var presenter = CreatePresenter(library, dialogueBox);
 
             LogAssert.Expect(LogType.Error, "NovelForge: no character registered for id 'bob' — showing text without actor.");
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("bob", "Hi.", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("bob", new ResolvedText("Hi.", null), false, 0f));
 
             Assert.AreEqual("bob", dialogueBox.nameText.text);
             Assert.AreEqual("Hi.", dialogueBox.bodyText.text);
@@ -101,7 +101,7 @@ namespace NovelForge.UI.Tests
             var presenter = CreatePresenter(CreateLibrary(), null);
 
             LogAssert.Expect(LogType.Error, "NovelForge: DialoguePresenter is missing dialogueBox — skipping line.");
-            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hi.", false, 0f)));
+            Assert.DoesNotThrow(() => CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", new ResolvedText("Hi.", null), false, 0f)));
         }
 
         [Test]
@@ -111,7 +111,7 @@ namespace NovelForge.UI.Tests
             var presenter = CreatePresenter(null, dialogueBox);
 
             LogAssert.Expect(LogType.Error, "NovelForge: DialoguePresenter is missing library — showing text without actor.");
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("bob", "Hi.", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("bob", new ResolvedText("Hi.", null), false, 0f));
 
             Assert.AreEqual("bob", dialogueBox.nameText.text);
             Assert.AreEqual("Hi.", dialogueBox.bodyText.text);
@@ -139,7 +139,7 @@ namespace NovelForge.UI.Tests
             var dialogueBox = CreateDialogueBox();
             var presenter = CreatePresenter(CreateLibrary(), dialogueBox);
 
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine(null, "Rain.", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine(null, new ResolvedText("Rain.", null), false, 0f));
 
             Assert.AreEqual(string.Empty, dialogueBox.nameText.text);
             Assert.AreEqual("Rain.", dialogueBox.bodyText.text);
@@ -150,7 +150,7 @@ namespace NovelForge.UI.Tests
         {
             var dialogueBox = CreateDialogueBox();
             var presenter = CreatePresenter(CreateLibrary(), dialogueBox);
-            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", "Hello!", false, 0f));
+            CoroutineTestUtil.RunToCompletion(presenter.ShowLine("alice", new ResolvedText("Hello!", null), false, 0f));
 
             presenter.ResetView();
 

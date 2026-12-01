@@ -52,7 +52,7 @@ namespace NovelForge.Runtime
                 yield break;
             }
 
-            string text;
+            ResolvedText text;
             try
             {
                 text = ResolveText(context);
@@ -78,20 +78,20 @@ namespace NovelForge.Runtime
             // load, so recording at the start would list it twice.
             if (context.Reading != null)
             {
-                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, CharacterId = _characterId, Text = text, LineId = _lineId });
+                context.Reading.AddHistory(new HistoryEntry { Kind = HistoryEntryKind.Line, CharacterId = _characterId, Text = text.Text, LineId = _lineId });
                 context.Reading.MarkLineRead(_lineId);
             }
         }
 
-        private string ResolveText(StoryContext context)
+        private ResolvedText ResolveText(StoryContext context)
         {
             if (context.Localization != null)
             {
                 if (context.Localization.TryGetText(_lineId, out string translated))
-                    return TranslationTemplate(translated).Resolve(ContextOf(context));
+                    return TranslationTemplate(translated).ResolveText(ContextOf(context));
                 context.Localization.WarnMissingOnce(_lineId);
             }
-            return _template.Resolve(ContextOf(context));
+            return _template.ResolveText(ContextOf(context));
         }
 
         private TextTemplate TranslationTemplate(string translated)

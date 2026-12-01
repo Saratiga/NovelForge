@@ -4,6 +4,6 @@ namespace NovelForge.Runtime
 {
     public interface IDialoguePresenter
     {
-        IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds);
+        IEnumerator ShowLine(string characterId, ResolvedText text, bool alreadyRead, float voiceSeconds);
     }
 }

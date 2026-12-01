@@ -154,6 +154,11 @@ namespace NovelForge.UI
             }
         }
 
+        public IEnumerator ShowText(string speakerName, Color nameColor, ResolvedText text, bool alreadyRead = false, float voiceSeconds = 0f)
+        {
+            yield return ShowText(speakerName, nameColor, text.Text, alreadyRead, voiceSeconds);
+        }
+
         private ReadingMode Mode => Reading?.Mode ?? ReadingMode.Normal;
 
         private bool MaySkip(bool alreadyRead) => alreadyRead || (Reading != null && Reading.SkipUnread);

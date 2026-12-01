@@ -18,9 +18,9 @@ namespace NovelForge.PlayMode.Tests
             public readonly List<string> Lines = new();
             public bool Release;
 
-            public IEnumerator ShowLine(string characterId, string text, bool alreadyRead, float voiceSeconds)
+            public IEnumerator ShowLine(string characterId, ResolvedText text, bool alreadyRead, float voiceSeconds)
             {
-                Lines.Add(text);
+                Lines.Add(text.Text);
                 while (!Release)
                     yield return null;
                 Release = false;
