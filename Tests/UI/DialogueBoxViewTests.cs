@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using NovelForge.Runtime;
 using NovelForge.Runtime.Tests;
 using TMPro;
 using UnityEngine;
@@ -37,6 +38,12 @@ namespace NovelForge.UI.Tests
             view.TimeSource = time;
             view.AdvanceInput = input;
             return view;
+        }
+
+        private static EvalContext Context()
+        {
+            var c = new StoryContext();
+            return new EvalContext(c.Variables, c.Scopes);
         }
 
         [Test]
@@ -192,6 +199,19 @@ namespace NovelForge.UI.Tests
             CoroutineTestUtil.RunToCompletion(view.ShowText("Alice", Color.red, "Hi"));
 
             Assert.IsTrue(view.namePlate.activeSelf);
+        }
+
+        [Test]
+        public void ShowText_WithEffects_TypesVisibleTextWithoutMarkers()
+        {
+            var input = new FakeAdvanceInputSource { Pending = true };
+            var view = CreateView(new FakeDeltaTimeSource { DeltaTime = 1f }, input);
+            view.secondsPerCharacter = 0f;
+            var resolved = TextTemplate.Parse("[wave]Hi[/wave]").ResolveText(Context());
+
+            CoroutineTestUtil.RunToCompletion(view.ShowText("Alice", Color.white, resolved));
+
+            Assert.AreEqual("Hi", view.bodyText.text);
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using NovelForge.Runtime;
 using TMPro;
 using UnityEngine;
@@ -22,6 +23,10 @@ namespace NovelForge.UI
         internal IAdvanceInputSource AdvanceInput;
         internal ReadingState Reading;
 
+        private IReadOnlyList<TextEffectSpan> _activeEffects;
+        private int _shownChars;
+        private float _effectTime;
+
         internal void Awake()
         {
             if (AdvanceInput == null && advanceButton != null)
@@ -42,15 +47,25 @@ namespace NovelForge.UI
                 nameText.text = string.Empty;
             if (bodyText != null)
                 bodyText.text = string.Empty;
+            _activeEffects = null;
+            _shownChars = 0;
+            _effectTime = 0f;
         }
 
         public IEnumerator ShowText(string speakerName, Color nameColor, string text, bool alreadyRead = false, float voiceSeconds = 0f)
+        {
+            return ShowText(speakerName, nameColor, new ResolvedText(text, System.Array.Empty<TextEffectSpan>()), alreadyRead, voiceSeconds);
+        }
+
+        public IEnumerator ShowText(string speakerName, Color nameColor, ResolvedText resolved, bool alreadyRead = false, float voiceSeconds = 0f)
         {
             if (nameText == null || bodyText == null)
             {
                 Debug.LogError("NovelForge: DialogueBoxView is missing nameText/bodyText — skipping.");
                 yield break;
             }
+
+            string visible = resolved.Text;
 
             nameText.text = speakerName;
             if (namePlate != null)
@@ -60,7 +75,9 @@ namespace NovelForge.UI
             if (AdvanceInput == null)
             {
                 Debug.LogError("NovelForge: DialogueBoxView has no advance input wired — showing full text without waiting.");
-                bodyText.text = text;
+                bodyText.text = visible;
+                _activeEffects = resolved.Effects;
+                _shownChars = visible.Length;
                 yield break;
             }
 
@@ -79,31 +96,39 @@ namespace NovelForge.UI
             float typingSeconds = 0f;
             if (secondsPerCharacter <= 0f || Mode == ReadingMode.Skip)
             {
-                bodyText.text = text;
+                bodyText.text = visible;
+                _activeEffects = resolved.Effects;
+                _shownChars = visible.Length;
             }
             else
             {
                 bodyText.text = string.Empty;
+                _activeEffects = resolved.Effects;
+                _shownChars = 0;
                 float t = 0f;
                 int shown = 0;
-                while (shown < text.Length)
+                while (shown < visible.Length)
                 {
                     t += TimeSource.DeltaTime;
-                    int target = Mathf.Min(text.Length, Mathf.FloorToInt(t / secondsPerCharacter));
+                    int target = Mathf.Min(visible.Length, Mathf.FloorToInt(t / secondsPerCharacter));
                     if (target > shown)
                     {
                         shown = target;
-                        bodyText.text = text.Substring(0, shown);
+                        bodyText.text = visible.Substring(0, shown);
+                        _activeEffects = resolved.Effects;
+                        _shownChars = shown;
                     }
 
-                    if (shown >= text.Length)
+                    if (shown >= visible.Length)
                         break;
 
                     if (AdvanceInput.ConsumeAdvanceRequest())
                     {
                         // A click while auto or skip runs stops the mode; either way it completes the line.
                         StopMode();
-                        bodyText.text = text;
+                        bodyText.text = visible;
+                        _activeEffects = resolved.Effects;
+                        _shownChars = visible.Length;
                         break;
                     }
 
@@ -114,7 +139,9 @@ namespace NovelForge.UI
                 }
 
                 typingSeconds = t;
-                bodyText.text = text;
+                bodyText.text = visible;
+                _activeEffects = resolved.Effects;
+                _shownChars = visible.Length;
             }
 
             // The complete line waits for a click in Normal, for its reading time in Auto, for skipLineSeconds in
@@ -141,7 +168,7 @@ namespace NovelForge.UI
                     waited += TimeSource.DeltaTime;
                     float due = mode == ReadingMode.Skip
                         ? skipLineSeconds
-                        : autoDelaySeconds + Mathf.Max(autoSecondsPerCharacter * text.Length, voiceLeft);
+                        : autoDelaySeconds + Mathf.Max(autoSecondsPerCharacter * visible.Length, voiceLeft);
                     if (waited >= due)
                         yield break;
                 }
@@ -154,9 +181,30 @@ namespace NovelForge.UI
             }
         }
 
-        public IEnumerator ShowText(string speakerName, Color nameColor, ResolvedText text, bool alreadyRead = false, float voiceSeconds = 0f)
+        private void LateUpdate()
         {
-            yield return ShowText(speakerName, nameColor, text.Text, alreadyRead, voiceSeconds);
+            if (bodyText == null || _activeEffects == null || _activeEffects.Count == 0 || _shownChars <= 0)
+                return;
+
+            bodyText.ForceMeshUpdate();
+            TMP_TextInfo info = bodyText.textInfo;
+            for (int i = 0; i < info.characterCount && i < _shownChars; i++)
+            {
+                if (!info.characterInfo[i].isVisible)
+                    continue;
+                Vector2 offset = Vector2.zero;
+                foreach (TextEffectSpan span in _activeEffects)
+                    if (i >= span.Start && i < span.Start + span.Length)
+                        offset += TextEffectAnimation.Sample(span.Name, i - span.Start, _effectTime, bodyText.fontSize);
+                if (offset == Vector2.zero)
+                    continue;
+                int vertex = info.characterInfo[i].vertexIndex;
+                int material = info.characterInfo[i].materialReferenceIndex;
+                for (int v = 0; v < 4; v++)
+                    info.meshInfo[material].vertices[vertex + v] += (Vector3)offset;
+            }
+            _effectTime += Time.deltaTime;
+            bodyText.UpdateVertexData(TMP_VertexDataUpdateFlags.Vertices);
         }
 
         private ReadingMode Mode => Reading?.Mode ?? ReadingMode.Normal;
