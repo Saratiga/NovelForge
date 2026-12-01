@@ -22,6 +22,11 @@ namespace NovelForge.Editor
         // A transform tag puts an actor beyond the visible width (x outside 0..1). Legal — walking
         // off stage needs it — but worth a note.
         OffStage,
+        // Text effect markers: an open without its close (or a close with no open), an effect
+        // opened inside another, and a name this build cannot animate. All notes, not errors.
+        UnbalancedTextEffect,
+        NestedTextEffect,
+        UnknownTextEffect,
     }
 
     // One problem a script check found, at a 1-based source line (0 when it has none).

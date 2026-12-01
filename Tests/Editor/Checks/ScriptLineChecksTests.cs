@@ -292,5 +292,47 @@ end good");
 
             Assert.That(issues.Select(i => i.Line), Is.Ordered);
         }
+
+        [Test]
+        public void TextEffect_UnclosedOpen_Warns()
+        {
+            var issues = ScriptLineChecks.Structural("alice: [wave]hi\n");
+            Assert.That(issues, Has.Some.Matches<ScriptIssue>(i => i.Kind == ScriptIssueKind.UnbalancedTextEffect));
+        }
+
+        [Test]
+        public void TextEffect_StrayClose_Warns()
+        {
+            var issues = ScriptLineChecks.Structural("alice: hi[/wave]\n");
+            Assert.That(issues, Has.Some.Matches<ScriptIssue>(i => i.Kind == ScriptIssueKind.UnbalancedTextEffect));
+        }
+
+        [Test]
+        public void TextEffect_MismatchedPair_Warns()
+        {
+            var issues = ScriptLineChecks.Structural("alice: [wave]hi[/shake]\n");
+            Assert.That(issues, Has.Some.Matches<ScriptIssue>(i => i.Kind == ScriptIssueKind.UnbalancedTextEffect));
+        }
+
+        [Test]
+        public void TextEffect_Nested_Warns()
+        {
+            var issues = ScriptLineChecks.Structural("alice: [wave][shake]hi[/shake][/wave]\n");
+            Assert.That(issues, Has.Some.Matches<ScriptIssue>(i => i.Kind == ScriptIssueKind.NestedTextEffect));
+        }
+
+        [Test]
+        public void TextEffect_UnknownName_Warns()
+        {
+            var issues = ScriptLineChecks.Structural("alice: [foo]hi[/foo]\n");
+            Assert.That(issues, Has.Some.Matches<ScriptIssue>(i => i.Kind == ScriptIssueKind.UnknownTextEffect));
+        }
+
+        [Test]
+        public void TextEffect_Balanced_DoesNotWarn()
+        {
+            var issues = ScriptLineChecks.Structural("alice: [wave]hi[/wave]\n");
+            Assert.That(issues, Is.Empty);
+        }
     }
 }

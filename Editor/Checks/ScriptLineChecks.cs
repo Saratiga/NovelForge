@@ -254,11 +254,52 @@ namespace NovelForge.Editor
             {
                 if (template == null)
                     return;
+                CheckTextEffects(template, line);
                 foreach (object part in template.Parts)
                 {
                     if (part is IExpression expression)
                         WalkExpression(expression, line);
                 }
+            }
+
+            // The '[...]' markers around a run of text: an unknown effect, an effect opened while
+            // another is still open, and an open/close pair that does not balance.
+            private void CheckTextEffects(TextTemplate template, int line)
+            {
+                var open = new List<string>();
+                var unknown = new HashSet<string>(StringComparer.Ordinal);
+
+                foreach (object part in template.Parts)
+                {
+                    if (!(part is TextEffectMarker marker))
+                        continue;
+
+                    if (!TextEffectSyntax.IsKnownEffect(marker.Name))
+                    {
+                        if (marker.IsOpen && unknown.Add(marker.Name))
+                            _issues.Add(new ScriptIssue(line, ScriptIssueKind.UnknownTextEffect,
+                                $"unknown text effect '{marker.Name}'"));
+                        continue;
+                    }
+
+                    if (marker.IsOpen)
+                    {
+                        if (open.Count > 0 && open[open.Count - 1] != marker.Name)
+                            _issues.Add(new ScriptIssue(line, ScriptIssueKind.NestedTextEffect,
+                                $"text effect '{marker.Name}' is nested inside '{open[open.Count - 1]}'"));
+                        open.Add(marker.Name);
+                        continue;
+                    }
+
+                    if (open.Count == 0 || open[open.Count - 1] != marker.Name)
+                        _issues.Add(new ScriptIssue(line, ScriptIssueKind.UnbalancedTextEffect,
+                            $"'{marker.Name}' is closed without a matching open"));
+                    else
+                        open.RemoveAt(open.Count - 1);
+                }
+
+                if (open.Count > 0)
+                    _issues.Add(new ScriptIssue(line, ScriptIssueKind.UnbalancedTextEffect, $"'{open[open.Count - 1]}' is not closed"));
             }
 
             private void WalkExpression(IExpression expression, int line)
