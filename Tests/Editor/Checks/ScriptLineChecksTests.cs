@@ -135,6 +135,20 @@ endif";
         }
 
         [Test]
+        public void LongLine_EffectMarkersDoNotCount()
+        {
+            string fits = new string('а', 6);
+            string tooLong = new string('а', 7);
+
+            // [wave]...[/wave] pushes the raw text over the limit, but the visible text fits.
+            var fitsIssues = ScriptLineChecks.Find($"vera: [wave]{fits}[/wave]", _characters, _backgrounds, _audio, maxLineLength: 6);
+            var tooLongIssues = ScriptLineChecks.Find($"vera: [wave]{tooLong}[/wave]", _characters, _backgrounds, _audio, maxLineLength: 6);
+
+            Assert.That(Where(fitsIssues, ScriptIssueKind.LongLine), Is.Empty);
+            Assert.That(Where(tooLongIssues, ScriptIssueKind.LongLine), Has.Length.EqualTo(1));
+        }
+
+        [Test]
         public void LongChoice_61FlaggedAnd60Fits()
         {
             string tooLong = new string('б', 61), fits = new string('б', 60);

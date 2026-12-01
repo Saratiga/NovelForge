@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using NovelForge.Runtime;
 
@@ -372,14 +373,34 @@ namespace NovelForge.Editor
             Match dialogue = DslLinePatterns.DialogueLine.Match(text);
             Match option = DslLinePatterns.ChoiceOptionLine.Match(text);
             if (narration.Success)
-                shown = ScriptCompiler.ParseNarrationRest(narration.Groups[1].Value).text;
+                shown = StripEffectMarkers(ScriptCompiler.ParseNarrationRest(narration.Groups[1].Value).text);
             else if (dialogue.Success)
-                shown = ScriptCompiler.ParseDialogueRest(dialogue.Groups[2].Value).text;
+                shown = StripEffectMarkers(ScriptCompiler.ParseDialogueRest(dialogue.Groups[2].Value).text);
             else if (option.Success && option.Groups[1].Value.Length > maxChoice)
                 issues.Add(new ScriptIssue(number, ScriptIssueKind.LongChoice,
                     $"choice text is {option.Groups[1].Value.Length} characters, more than {maxChoice}", file));
             if (shown != null && shown.Length > maxLine)
                 issues.Add(new ScriptIssue(number, ScriptIssueKind.LongLine, $"{shown.Length} characters, more than {maxLine}", file));
+        }
+
+        // Removes only the known-effect markers, so they do not count toward the line length. Unknown
+        // markers like "[foo]" stay literal text because ResolveText re-emits them.
+        private static string StripEffectMarkers(string text)
+        {
+            var result = new StringBuilder(text.Length);
+            int i = 0;
+            while (i < text.Length)
+            {
+                if (text[i] == '[' && TextEffectSyntax.TryParseMarker(text, i, out int length, out string name, out _)
+                    && TextEffectSyntax.IsKnownEffect(name))
+                {
+                    i += length;
+                    continue;
+                }
+                result.Append(text[i]);
+                i++;
+            }
+            return result.ToString();
         }
 
         private static void CheckContent(int number, string text, CharacterLibrary characters, BackgroundLibrary backgrounds,

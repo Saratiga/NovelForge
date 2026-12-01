@@ -65,6 +65,9 @@ namespace NovelForge.UI
                 yield break;
             }
 
+            // Each line starts its animation phase from zero (spec §Рендеринг: a new line resets the phase).
+            _effectTime = 0f;
+
             string visible = resolved.Text;
 
             nameText.text = speakerName;

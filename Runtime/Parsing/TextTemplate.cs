@@ -95,7 +95,7 @@ namespace NovelForge.Runtime
         }
 
         // Resolves the visible characters and the effect ranges over them. Known effects become
-        // spans; an unknown effect, or a close marker without its open, stays literal text.
+        // spans; an unknown effect stays literal text, and a stray close marker is ignored.
         public ResolvedText ResolveText(EvalContext ctx)
         {
             var text = new StringBuilder();
